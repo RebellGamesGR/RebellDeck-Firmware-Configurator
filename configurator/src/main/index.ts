@@ -1,0 +1,133 @@
+import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron'
+import { join } from 'path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { spawn } from 'child_process'
+
+const isDev = process.env.NODE_ENV === 'development'
+
+let mainWindow: BrowserWindow | null = null
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 1024,
+    minHeight: 720,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#1a1a2e',
+      symbolColor: '#ffffff',
+      height: 40,
+    },
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+    icon: join(__dirname, '../../assets/icon.ico'),
+    show: false,
+  })
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show()
+    if (isDev) mainWindow?.webContents.openDevTools()
+  })
+
+  if (isDev) {
+    mainWindow.loadURL('http://localhost:5173')
+  } else {
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+}
+
+app.whenReady().then(() => {
+  createWindow()
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+
+// IPC Handlers
+ipcMain.handle('dialog:openFile', async (_, options) => {
+  const result = await dialog.showOpenDialog(mainWindow!, options)
+  return result
+})
+
+ipcMain.handle('dialog:saveFile', async (_, options) => {
+  const result = await dialog.showSaveDialog(mainWindow!, options)
+  return result
+})
+
+ipcMain.handle('shell:openExternal', async (_, url) => {
+  await shell.openExternal(url)
+})
+
+// Run external command and stream output
+ipcMain.handle('process:spawn', async (_, command, args, options = {}) => {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(command, args, {
+      cwd: options.cwd || process.cwd(),
+      windowsHide: true,
+      ...options,
+    })
+
+    let stdout = ''
+    let stderr = ''
+
+    proc.stdout?.on('data', (data) => {
+      stdout += data.toString()
+      mainWindow?.webContents.send('process:stdout', data.toString())
+    })
+
+    proc.stderr?.on('data', (data) => {
+      stderr += data.toString()
+      mainWindow?.webContents.send('process:stderr', data.toString())
+    })
+
+    proc.on('close', (code) => {
+      resolve({ code, stdout, stderr })
+    })
+
+    proc.on('error', (err) => {
+      reject(err)
+    })
+  })
+})
+
+// Get app paths
+ipcMain.handle('app:getPaths', () => {
+  return {
+    userData: app.getPath('userData'),
+    temp: app.getPath('temp'),
+    exe: app.getPath('exe'),
+  }
+})
+
+// File operations
+ipcMain.handle('fs:readFile', async (_, filePath) => {
+  try {
+    const content = readFileSync(filePath, 'utf-8')
+    return { success: true, content }
+  } catch (err: any) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('fs:writeFile', async (_, filePath, content) => {
+  try {
+    writeFileSync(filePath, content, 'utf-8')
+    return { success: true }
+  } catch (err: any) {
+    return { success: false, error: err.message }
+  }
+})

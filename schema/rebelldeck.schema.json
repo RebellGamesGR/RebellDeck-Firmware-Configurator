@@ -1,0 +1,194 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/agalitsas/RebellDeck-Firmware-Configurator/rebelldeck.schema.json",
+  "title": "RebellDeck Hardware Layout Specification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["metadata", "master", "slave", "i2c", "midi"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "required": ["name", "version", "description", "author"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "description": { "type": "string" },
+        "author": { "type": "string" },
+        "date": { "type": "string", "format": "date" }
+      }
+    },
+    "i2c": {
+      "type": "object",
+      "required": ["address", "frequency_khz", "sda_gpio", "scl_gpio"],
+      "additionalProperties": false,
+      "properties": {
+        "address": { "type": "integer", "minimum": 8, "maximum": 119, "default": 36 },
+        "frequency_khz": { "type": "integer", "enum": [100, 400, 1000], "default": 400 },
+        "sda_gpio": { "type": "integer", "minimum": 0, "maximum": 29 },
+        "scl_gpio": { "type": "integer", "minimum": 0, "maximum": 29 }
+      }
+    },
+    "midi": {
+      "type": "object",
+      "required": ["usb_product_name", "vendor_id", "product_id", "channel_base"],
+      "additionalProperties": false,
+      "properties": {
+        "usb_product_name": { "type": "string", "maxLength": 31 },
+        "vendor_id": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 4617 },
+        "product_id": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 1 },
+        "channel_base": { "type": "integer", "minimum": 0, "maximum": 15, "default": 0 }
+      }
+    },
+    "master": {
+      "type": "object",
+      "required": ["display", "encoder", "faders", "leds"],
+      "additionalProperties": false,
+      "properties": {
+        "display": {
+          "type": "object",
+          "required": ["controller", "width", "height", "rotation", "spi", "pins"],
+          "additionalProperties": false,
+          "properties": {
+            "controller": { "type": "string", "enum": ["ST7789V2"], "default": "ST7789V2" },
+            "width": { "type": "integer", "default": 240 },
+            "height": { "type": "integer", "default": 280 },
+            "rotation": { "type": "integer", "enum": [0, 1, 2, 3], "default": 1 },
+            "spi": {
+              "type": "object",
+              "required": ["frequency_mhz"],
+              "additionalProperties": false,
+              "properties": {
+                "frequency_mhz": { "type": "integer", "minimum": 1, "maximum": 80, "default": 24 }
+              }
+            },
+            "pins": {
+              "type": "object",
+              "required": ["cs", "dc", "rst", "sck", "mosi", "blk"],
+              "additionalProperties": false,
+              "properties": {
+                "cs": { "type": "integer", "minimum": 0, "maximum": 29 },
+                "dc": { "type": "integer", "minimum": 0, "maximum": 29 },
+                "rst": { "type": "integer", "minimum": 0, "maximum": 29 },
+                "sck": { "type": "integer", "minimum": 0, "maximum": 29 },
+                "mosi": { "type": "integer", "minimum": 0, "maximum": 29 },
+                "blk": { "type": "integer", "minimum": 0, "maximum": 29 }
+              }
+            }
+          }
+        },
+        "encoder": {
+          "type": "object",
+          "required": ["pin_a", "pin_b", "pin_btn", "pulses_per_revolution", "quadrature_states_per_detent"],
+          "additionalProperties": false,
+          "properties": {
+            "pin_a": { "type": "integer", "minimum": 0, "maximum": 29 },
+            "pin_b": { "type": "integer", "minimum": 0, "maximum": 29 },
+            "pin_btn": { "type": "integer", "minimum": 0, "maximum": 29 },
+            "pulses_per_revolution": { "type": "integer", "enum": [20, 24, 30], "default": 20 },
+            "quadrature_states_per_detent": { "type": "integer", "enum": [4], "default": 4 },
+            "pullup_external": { "type": "boolean", "default": true },
+            "voltage_supply": { "type": "string", "enum": ["3V3", "5V"], "default": "3V3" }
+          }
+        },
+        "faders": {
+          "type": "object",
+          "required": ["count", "pins", "adc_bits", "calibration"],
+          "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 1, "maximum": 3, "default": 3 },
+            "pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 1, "maxItems": 3 },
+            "adc_bits": { "type": "integer", "enum": [10, 12], "default": 12 },
+            "calibration": {
+              "type": "object",
+              "required": ["min_raw", "max_raw"],
+              "additionalProperties": false,
+              "properties": {
+                "min_raw": { "type": "integer", "minimum": 0, "maximum": 4095 },
+                "max_raw": { "type": "integer", "minimum": 0, "maximum": 4095 }
+              }
+            }
+          }
+        },
+        "leds": {
+          "type": "object",
+          "required": ["count", "pins"],
+          "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 0, "maximum": 6, "default": 6 },
+            "pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 0, "maxItems": 6 }
+          }
+        }
+      }
+    },
+    "slave": {
+      "type": "object",
+      "required": ["keypad", "buttons", "leds", "faders", "ws2812"],
+      "additionalProperties": false,
+      "properties": {
+        "keypad": {
+          "type": "object",
+          "required": ["rows", "cols", "row_pins", "col_pins", "diodes"],
+          "additionalProperties": false,
+          "properties": {
+            "rows": { "type": "integer", "enum": [4], "default": 4 },
+            "cols": { "type": "integer", "enum": [4], "default": 4 },
+            "row_pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 4, "maxItems": 4 },
+            "col_pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 4, "maxItems": 4 },
+            "diodes": { "type": "boolean", "default": true }
+          }
+        },
+        "buttons": {
+          "type": "object",
+          "required": ["count", "pins"],
+          "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 0, "maximum": 6, "default": 6 },
+            "pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 0, "maxItems": 6 }
+          }
+        },
+        "faders": {
+          "type": "object",
+          "required": ["count", "pins", "adc_bits", "calibration"],
+          "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 1, "maximum": 3, "default": 3 },
+            "pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 1, "maxItems": 3 },
+            "adc_bits": { "type": "integer", "enum": [10, 12], "default": 12 },
+            "calibration": {
+              "type": "object",
+              "required": ["min_raw", "max_raw"],
+              "additionalProperties": false,
+              "properties": {
+                "min_raw": { "type": "integer", "minimum": 0, "maximum": 4095 },
+                "max_raw": { "type": "integer", "minimum": 0, "maximum": 4095 }
+              }
+            }
+          }
+        },
+        "ws2812": {
+          "type": "object",
+          "required": ["pin", "pixel_count", "voltage", "brightness_limit", "led_zero_sacrificial"],
+          "additionalProperties": false,
+          "properties": {
+            "pin": { "type": "integer", "minimum": 0, "maximum": 29 },
+            "pixel_count": { "type": "integer", "minimum": 1, "maximum": 32, "default": 17 },
+            "voltage": { "type": "string", "enum": ["5V", "3V3"], "default": "5V" },
+            "brightness_limit": { "type": "integer", "minimum": 1, "maximum": 255, "default": 64 },
+            "led_zero_sacrificial": { "type": "boolean", "default": true },
+            "pixel_order": { "type": "string", "enum": ["GRB", "RGB", "BRG", "BGR"], "default": "GRB" }
+          }
+        },
+        "leds": {
+          "type": "object",
+          "required": ["count", "pins"],
+          "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 0, "maximum": 6, "default": 0 },
+            "pins": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 29 }, "minItems": 0, "maxItems": 6 }
+          }
+        }
+      }
+    }
+  }
+}

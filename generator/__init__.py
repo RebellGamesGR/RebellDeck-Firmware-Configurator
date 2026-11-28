@@ -1,0 +1,1 @@
+"""RebellDeck Firmware Generator package."""

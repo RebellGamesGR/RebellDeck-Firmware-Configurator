@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.venv
+venv/
+
+# Build outputs
+build/
+dist/
+.pio/
+
+# Electron / Node
+configurator/node_modules/
+configurator/out/
+configurator/dist/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

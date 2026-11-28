@@ -1,0 +1,85 @@
+{
+  "metadata": {
+    "name": "dual_pico_st7789",
+    "version": "1.0.0",
+    "description": "Dual RP2040 RebellDeck v2 with ST7789V2 display, 4x4 diode keypad, 6 faders, 20-pulse encoder, WS2812 LED strip",
+    "author": "Rebell",
+    "date": "2026-11-28"
+  },
+  "i2c": {
+    "address": 36,
+    "frequency_khz": 400,
+    "sda_gpio": 0,
+    "scl_gpio": 1
+  },
+  "midi": {
+    "usb_product_name": "RebellDeck v2",
+    "vendor_id": 4617,
+    "product_id": 1,
+    "channel_base": 0
+  },
+  "master": {
+    "display": {
+      "controller": "ST7789V2",
+      "width": 240,
+      "height": 280,
+      "rotation": 1,
+      "spi": { "frequency_mhz": 24 },
+      "pins": {
+        "cs": 13,
+        "dc": 14,
+        "rst": 15,
+        "sck": 18,
+        "mosi": 19,
+        "blk": 12
+      }
+    },
+    "encoder": {
+      "pin_a": 2,
+      "pin_b": 3,
+      "pin_btn": 4,
+      "pulses_per_revolution": 20,
+      "quadrature_states_per_detent": 4,
+      "pullup_external": true,
+      "voltage_supply": "3V3"
+    },
+    "faders": {
+      "count": 3,
+      "pins": [26, 27, 28],
+      "adc_bits": 12,
+      "calibration": { "min_raw": 64, "max_raw": 4030 }
+    },
+    "leds": {
+      "count": 6,
+      "pins": [6, 7, 8, 9, 10, 11]
+    }
+  },
+  "slave": {
+    "keypad": {
+      "rows": 4,
+      "cols": 4,
+      "row_pins": [2, 3, 4, 5],
+      "col_pins": [6, 7, 8, 9],
+      "diodes": true
+    },
+    "buttons": {
+      "count": 6,
+      "pins": [10, 11, 12, 13, 14, 15]
+    },
+    "faders": {
+      "count": 3,
+      "pins": [26, 27, 28],
+      "adc_bits": 12,
+      "calibration": { "min_raw": 64, "max_raw": 4030 }
+    },
+    "ws2812": {
+      "pin": 16,
+      "pixel_count": 17,
+      "voltage": "5V",
+      "brightness_limit": 64,
+      "led_zero_sacrificial": true,
+      "pixel_order": "GRB"
+    },
+    "leds": { "count": 0, "pins": [] }
+  }
+}
