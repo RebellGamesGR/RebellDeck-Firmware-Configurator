@@ -1,9 +1,32 @@
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron'
-import { join } from 'path'
+import { join, dirname } from 'path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { spawn } from 'child_process'
 
 const isDev = process.env.NODE_ENV === 'development'
+const isPackaged = app.isPackaged
+
+// Resolve resource paths for both dev and packaged (installer) modes
+function getResourcesPath(): string {
+  if (isPackaged) {
+    // In packaged app, resources are in process.resourcesPath
+    return join(process.resourcesPath)
+  }
+  // In dev, resources are at project root
+  return join(__dirname, '../../..')
+}
+
+function getGeneratorPath(): string {
+  return join(getResourcesPath(), 'generator')
+}
+
+function getSchemaPath(): string {
+  return join(getResourcesPath(), 'schema')
+}
+
+function getExamplesPath(): string {
+  return join(getResourcesPath(), 'examples')
+}
 
 let mainWindow: BrowserWindow | null = null
 
@@ -110,6 +133,10 @@ ipcMain.handle('app:getPaths', () => {
     userData: app.getPath('userData'),
     temp: app.getPath('temp'),
     exe: app.getPath('exe'),
+    resources: getResourcesPath(),
+    generator: getGeneratorPath(),
+    schema: getSchemaPath(),
+    examples: getExamplesPath(),
   }
 })
 

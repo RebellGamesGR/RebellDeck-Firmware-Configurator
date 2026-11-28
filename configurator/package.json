@@ -2,11 +2,14 @@
   "name": "rebelldeck-configurator",
   "version": "1.0.0",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
-  "main": "dist-electron/main/index.js",
+  "main": "out/main/index.js",
+  "author": "RebellDeck",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "preview": "electron-vite preview"
+    "preview": "electron-vite preview",
+    "build:installer": "electron-builder --win --x64",
+    "build:installer:msi": "electron-builder --win --x64 msi"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -24,5 +27,70 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "vite": "^5.4.11"
+  },
+  "build": {
+    "appId": "com.rebeldeck.configurator",
+    "productName": "RebellDeck Firmware Configurator",
+    "copyright": "Copyright © 2026 RebellDeck",
+    "directories": {
+      "output": "dist-installer",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../generator",
+        "to": "generator",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../schema",
+        "to": "schema",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../examples",
+        "to": "examples",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "msi",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build-resources/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RebellDeck Firmware Configurator",
+      "uninstallDisplayName": "RebellDeck Firmware Configurator",
+      "license": "build-resources/LICENSE.txt",
+      "installerIcon": "build-resources/icon.ico",
+      "uninstallerIcon": "build-resources/icon.ico",
+      "include": "build-resources/installer.nsh",
+      "artifactName": "RebellDeck-Configurator-Setup-${version}.${ext}"
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RebellDeck Firmware Configurator",
+      "artifactName": "RebellDeck-Configurator-Setup-${version}.${ext}"
+    },
+    "publish": null
   }
 }

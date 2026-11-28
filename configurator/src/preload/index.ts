@@ -48,7 +48,15 @@ declare global {
         removeListeners: () => void
       }
       app: {
-        getPaths: () => Promise<{ userData: string; temp: string; exe: string }>
+        getPaths: () => Promise<{
+          userData: string
+          temp: string
+          exe: string
+          resources: string
+          generator: string
+          schema: string
+          examples: string
+        }>
       }
       fs: {
         readFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>

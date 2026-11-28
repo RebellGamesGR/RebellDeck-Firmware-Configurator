@@ -286,9 +286,8 @@ export default function App() {
         throw new Error(`Failed to write config: ${writeResult.error}`)
       }
 
-      // Run generator
-      const projectRoot = paths.temp.replace(/\\AppData\\Local\\Temp.*/, '') // get project root from temp path
-      const generatorPath = `${projectRoot}\\Documents\\AI Projects\\RebellDeck-Firmware-Configurator\\generator\\cli.py`
+      // Run generator using bundled resources path
+      const generatorPath = `${paths.generator}\\cli.py`
       const outDir = `${paths.temp}\\build`
       
       // Ensure output directory exists
@@ -322,7 +321,7 @@ export default function App() {
 
     try {
       const paths = await window.electron.app.getPaths()
-      const projectRoot = paths.temp.replace(/\\AppData\\Local\\Temp.*/, '')
+      const projectRoot = paths.resources
       
       // Build master
       const result = await window.electron.process.spawn('pio', ['run', '-e', 'master'], {
