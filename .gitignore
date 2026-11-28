@@ -15,6 +15,7 @@ dist/
 configurator/node_modules/
 configurator/out/
 configurator/dist/
+configurator/dist-installer/
 
 # IDE & OS
 .vscode/
