@@ -14,7 +14,8 @@ import {
   Zap, Settings, Monitor, Keyboard, SlidersHorizontal, Radio, HardDrive, Play, CheckCircle, XCircle,
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
-  LayoutDashboard, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3
+  LayoutDashboard, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { HardwarePreview } from './components/preview/HardwarePreview'
@@ -33,7 +34,7 @@ type ArchitectureId = typeof ARCHITECTURES[number]['id']
 interface BoardComponents {
   display: { enabled: boolean; controller: string; width: number; height: number; rotation: number; spi: { frequency_mhz: number }; pins: { cs: number; dc: number; rst: number; sck: number; mosi: number; blk: number } }
   encoder: { enabled: boolean; pin_a: number; pin_b: number; pin_btn: number; pulses_per_revolution: number; quadrature_states_per_detent: number; pullup_external: boolean; voltage_supply: string }
-  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number } }
+  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number } }
   leds: { enabled: boolean; count: number; pins: number[] }
   ws2812: { enabled: boolean; pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
   keypad: { enabled: boolean; rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean }
@@ -49,6 +50,7 @@ interface BaseConfig {
   midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number }
   obs_midi_mg: { enabled: boolean; profile_name: string; scene_collection: string }
   features: Record<string, boolean>
+  pullup_global: { enabled: boolean; voltage: string }
 }
 
 type Config = BaseConfig & {
@@ -61,6 +63,12 @@ const DISPLAY_CONTROLLERS = ['ST7789V2', 'ST7789V3']
 const I2C_FREQ = [100, 400, 1000]
 const VOLTAGE_OPTIONS = ['3V3', '5V']
 const PIXEL_ORDERS = ['GRB', 'RGB', 'BRG', 'BGR']
+const ROTATION_OPTIONS = [
+  { value: 0, label: '0° (Default)' },
+  { value: 1, label: '90°' },
+  { value: 2, label: '180°' },
+  { value: 3, label: '270°' },
+]
 
 const COMPONENT_DEFINITIONS_MASTER = [
   { key: 'display', label: 'Display', icon: Monitor, desc: 'SPI display (ST7789, ILI9341, etc.)', defaultEnabled: true },
@@ -107,6 +115,7 @@ function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
       pins: isPico2 ? [26, 27, 28, 29] : [26, 27, 28],
       adc_bits: 12,
       calibration: { min_raw: 64, max_raw: 4030 },
+      noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 },
     },
     leds: {
       enabled: true,
@@ -132,7 +141,7 @@ function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
   return {
     display: { enabled: false, controller: 'ST7789V2', width: 240, height: 280, rotation: 0, spi: { frequency_mhz: 24 }, pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 } },
     encoder: { enabled: false, pin_a: 2, pin_b: 3, pin_btn: 4, pulses_per_revolution: 20, quadrature_states_per_detent: 4, pullup_external: true, voltage_supply: '3V3' },
-    faders: { enabled: false, count: 0, pins: [], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 } },
+    faders: { enabled: false, count: 0, pins: [], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 }, noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 } },
     leds: { enabled: false, count: 0, pins: [] },
     ws2812: { enabled: false, pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
     keypad: {
@@ -165,10 +174,11 @@ function createDefaultConfig(arch: ArchitectureId): Config {
       macro_support: false, sys_ex_support: false, nrpn_support: false, bluetooth_midi: false,
       wifi_config: false, eeprom_persistence: true, boot_animation: true, idle_screensaver: true,
     },
+    pullup_global: { enabled: true, voltage: '3V3' },
   }
 
   const isDual = arch.startsWith('dual_')
-  
+
   return {
     ...base,
     architecture: arch,
@@ -177,7 +187,76 @@ function createDefaultConfig(arch: ArchitectureId): Config {
   }
 }
 
-// UI Components
+// PinGrid Component - Visual GPIO pin selector with checkboxes
+function PinGrid({
+  label,
+  value,
+  onChange,
+  maxPin = 29,
+  requiredCount,
+  disabled = false,
+  showPinNumbers = true,
+}: {
+  label: string
+  value: number[]
+  onChange: (v: number[]) => void
+  maxPin?: number
+  requiredCount?: number
+  disabled?: boolean
+  showPinNumbers?: boolean
+}) {
+  const pins = Array.from({ length: maxPin + 1 }, (_, i) => i)
+  const selectedSet = new Set(value)
+  const count = value.length
+
+  const togglePin = (pin: number) => {
+    const next = selectedSet.has(pin)
+      ? value.filter((p) => p !== pin)
+      : [...value, pin].slice(0, requiredCount ?? value.length + 1)
+    onChange(next)
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
+        {requiredCount && (
+          <span className={cn('text-xs font-mono px-2 py-0.5 rounded', count === requiredCount ? 'bg-green-500/20 text-green-500' : 'bg-amber-500/20 text-amber-500')}>
+            {count} / {requiredCount}
+          </span>
+        )}
+      </div>
+      <div className="grid grid-cols-10 gap-1.5 max-h-40 overflow-y-auto p-2 bg-muted/30 rounded-lg border border-border/50">
+        {pins.map((pin) => (
+          <button
+            key={pin}
+            type="button"
+            disabled={disabled || (!selectedSet.has(pin) && count >= (requiredCount ?? Infinity))}
+            onClick={() => togglePin(pin)}
+            className={cn(
+              'relative h-8 w-8 rounded border-2 transition-all flex items-center justify-center text-xs font-mono',
+              selectedSet.has(pin)
+                ? 'bg-primary border-primary text-primary-foreground shadow-sm'
+                : 'bg-background border-border/50 hover:border-primary/50 hover:bg-primary/5 disabled:opacity-30 disabled:cursor-not-allowed',
+              disabled && 'opacity-50 cursor-not-allowed'
+            )}
+            title={`GPIO ${pin}`}
+          >
+            {showPinNumbers && <span>{pin}</span>}
+            {selectedSet.has(pin) && <CheckCircleIcon className="h-3.5 w-3.5" />}
+          </button>
+        ))}
+      </div>
+      {value.length > 0 && (
+        <div className="text-xs text-muted-foreground flex flex-wrap gap-1">
+          Selected: <span className="font-mono text-foreground">{value.join(', ')}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Single Pin Select - Dropdown for single pin selection
 function PinSelect({ label, value, onChange, disabled = false, maxPin = 29 }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean; maxPin?: number }) {
   const pins = Array.from({ length: maxPin + 1 }, (_, i) => i)
   return (
@@ -286,9 +365,9 @@ export default function App() {
     const masterEnabled = Object.entries(config.master)
       .filter(([_, v]) => typeof v === 'object' && v !== null && 'enabled' in v && (v as any).enabled)
       .map(([k]) => k)
-    
+
     // Slave enabled component configs
-    const slaveEnabled = isDual && config.slave 
+    const slaveEnabled = isDual && config.slave
       ? Object.entries(config.slave)
           .filter(([_, v]) => typeof v === 'object' && v !== null && 'enabled' in v && (v as any).enabled)
           .map(([k]) => k)
@@ -400,14 +479,14 @@ export default function App() {
       // Architecture Selection
       case 'arch': {
         return (
-          <StepContent title="Hardware Setup" icon={GitBranch} description="Select your board layout. Expanders have been removed — choosing between Single or Dual Raspberry Pi Pico / Pico 2 setup.">
+          <StepContent title="Hardware Setup" icon={GitBranch} description="Select your board layout. Choose between Single or Dual Raspberry Pi Pico / Pico 2 setup.">
             <div className="grid gap-4 sm:grid-cols-2">
               {ARCHITECTURES.map((a) => (
                 <Button
                   key={a.id}
                   variant={arch === a.id ? 'default' : 'outline'}
                   className={cn(
-                    'h-36 flex-col items-start justify-between text-left p-5 transition-all relative overflow-hidden',
+                    'h-40 flex-col items-start justify-between text-left p-5 transition-all relative overflow-hidden',
                     arch === a.id && 'border-primary bg-primary/10 shadow-md ring-2 ring-primary'
                   )}
                   onClick={() => handleArchitectureChange(a.id)}
@@ -430,6 +509,34 @@ export default function App() {
                 </Button>
               ))}
             </div>
+
+            {/* Pull-up Resistor Settings - NEW */}
+            <Separator className="my-4" />
+            <Section title="Global Pull-up Resistor Settings" icon={Battery} description="Configure internal pull-up resistors for GPIO inputs. Most buttons/encoders need pull-ups unless external resistors are fitted on your PCB.">
+              <FormGrid>
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <Checkbox checked={config.pullup_global.enabled} onCheckedChange={(c) => updateConfig('pullup_global.enabled', c)} />
+                  <Label className="text-sm font-medium">Enable Internal Pull-up Resistors (all input GPIOs)</Label>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Pull-up Voltage</Label>
+                  <Select value={config.pullup_global.voltage} onValueChange={(v) => updateConfig('pullup_global.voltage', v)}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="sm:col-span-2 p-3 bg-muted/40 rounded-lg border border-border/50 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5 mb-1"><Battery className="h-3.5 w-3.5" /><span className="font-medium">Note:</span></div>
+                  <div className="space-y-1 ml-5">
+                    <p>• Internal pull-ups (~40kΩ) work for most mechanical switches/buttons</p>
+                    <p>• Disable if you have external pull-up resistors on your PCB</p>
+                    <p>• Encoder pull-ups are configured separately in Encoder settings</p>
+                    <p>• Keypad matrix uses row pull-ups internally when diodes are enabled</p>
+                  </div>
+                </div>
+              </FormGrid>
+            </Section>
+
             {selArch && (
               <div className="p-4 bg-muted/40 border border-border rounded-lg text-sm flex items-center gap-3">
                 <Sparkles className="h-5 w-5 text-primary shrink-0" />
@@ -534,7 +641,20 @@ export default function App() {
               </div>
               <NumberInput label="Width (px)" value={m.display.width} onChange={(v) => updateConfig('master.display.width', v)} min={1} max={480} />
               <NumberInput label="Height (px)" value={m.display.height} onChange={(v) => updateConfig('master.display.height', v)} min={1} max={480} />
-              <NumberInput label="Rotation (0-3)" value={m.display.rotation} onChange={(v) => updateConfig('master.display.rotation', v)} min={0} max={3} />
+              
+              {/* Rotation as Degrees Dropdown - CHANGED */}
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <Label className="text-xs font-medium text-muted-foreground">Rotation</Label>
+                <Select value={m.display.rotation.toString()} onValueChange={(v) => updateConfig('master.display.rotation', parseInt(v))}>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {ROTATION_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value.toString()}>{opt.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
               <NumberInput label="SPI Freq (MHz)" value={m.display.spi.frequency_mhz} onChange={(v) => updateConfig('master.display.spi.frequency_mhz', v)} min={1} max={60} />
             </FormGrid>
             <Separator />
@@ -573,41 +693,90 @@ export default function App() {
               </div>
               <div className="flex items-center gap-2 sm:col-span-2 pt-2">
                 <Checkbox checked={m.encoder.pullup_external} onCheckedChange={(c) => updateConfig('master.encoder.pullup_external', c)} />
-                <Label className="text-xs text-muted-foreground">External pull-up resistors fitted</Label>
+                <Label className="text-xs text-muted-foreground">External pull-up resistors fitted on PCB</Label>
               </div>
             </FormGrid>
           </StepContent>
         )
       }
 
-      // Master Faders Config
+      // Master Faders Config - UPDATED with noise filter
       case 'master_faders': {
         return (
           <StepContent title="Master Faders Config" icon={SlidersHorizontal} description="ADC analog channels for faders on Master Board">
             <FormGrid>
               <NumberInput label="Fader Count" value={m.faders.count} onChange={(v) => updateConfig('master.faders.count', v)} min={0} max={8} />
               <NumberInput label="ADC Resolution (bits)" value={m.faders.adc_bits} onChange={(v) => updateConfig('master.faders.adc_bits', v)} min={8} max={16} step={2} />
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">ADC GPIO Pins (comma-separated, e.g. 26,27,28)</Label>
-                <Input value={m.faders.pins.join(',')} onChange={(e) => updateConfig('master.faders.pins', e.target.value.split(',').map((s) => parseInt(s.trim())).filter((n) => !isNaN(n)))} placeholder="26,27,28" />
-              </div>
+              
+              {/* Pin Grid for Fader Pins - REPLACED comma input */}
+              <PinGrid
+                label="ADC GPIO Pins (select exactly Fader Count pins)"
+                value={m.faders.pins}
+                onChange={(v) => updateConfig('master.faders.pins', v)}
+                requiredCount={m.faders.count}
+                maxPin={29}
+              />
+              
               <NumberInput label="Min Raw ADC Value" value={m.faders.calibration.min_raw} onChange={(v) => updateConfig('master.faders.calibration.min_raw', v)} min={0} max={65535} />
               <NumberInput label="Max Raw ADC Value" value={m.faders.calibration.max_raw} onChange={(v) => updateConfig('master.faders.calibration.max_raw', v)} min={0} max={65535} />
             </FormGrid>
+
+            {/* Noise Filter / Capacitor Options - NEW */}
+            <Separator className="my-4" />
+            <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Add RC low-pass filter on fader ADC inputs to reduce noise. Requires external capacitor + resistor on each fader pin.">
+              <FormGrid>
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <Checkbox checked={m.faders.noise_filter.enabled} onCheckedChange={(c) => updateConfig('master.faders.noise_filter.enabled', c)} />
+                  <Label className="text-sm font-medium">Enable Noise Filter Capacitors on Fader ADC Pins</Label>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
+                  <Select value={m.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[0.01, 0.047, 0.1, 0.22, 0.47, 1.0].map((c) => <SelectItem key={c} value={c.toString()}>{c} µF</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Series Resistor (kΩ)</Label>
+                  <Select value={m.faders.noise_filter.resistor_kohm.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.resistor_kohm', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[1, 2.2, 4.7, 10, 22, 47, 100].map((r) => <SelectItem key={r} value={r.toString()}>{r} kΩ</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="sm:col-span-2 p-3 bg-muted/40 rounded-lg border border-border/50 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5 mb-1"><BatteryCharging className="h-3.5 w-3.5" /><span className="font-medium">RC Filter:</span></div>
+                  <div className="space-y-1 ml-5">
+                    <p>• Capacitor from ADC pin to GND, Resistor in series with fader wiper</p>
+                    <p>• Cutoff frequency: fc = 1 / (2π × R × C)</p>
+                    <p>• Example: 10 kΩ + 0.1 µF → fc ≈ 159 Hz (good for slow faders)</p>
+                    <p>• Larger C = more filtering but slower response</p>
+                  </div>
+                </div>
+              </FormGrid>
+            </Section>
           </StepContent>
         )
       }
 
-      // Master Discrete LEDs Config
+      // Master Discrete LEDs Config - UPDATED with PinGrid
       case 'master_leds': {
         return (
           <StepContent title="Master Discrete LEDs Config" icon={Sparkles} description="Discrete LED indicators connected to Master GPIO pins">
             <FormGrid>
               <NumberInput label="LED Count" value={m.leds.count} onChange={(v) => updateConfig('master.leds.count', v)} min={0} max={16} />
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">GPIO Pins (comma-separated)</Label>
-                <Input value={m.leds.pins.join(',')} onChange={(e) => updateConfig('master.leds.pins', e.target.value.split(',').map((s) => parseInt(s.trim())).filter((n) => !isNaN(n)))} placeholder="6,7,8,9,10,11" />
-              </div>
+              
+              {/* Pin Grid for LED Pins - REPLACED comma input */}
+              <PinGrid
+                label="GPIO Pins (select exactly LED Count pins)"
+                value={m.leds.pins}
+                onChange={(v) => updateConfig('master.leds.pins', v)}
+                requiredCount={m.leds.count}
+                maxPin={29}
+              />
             </FormGrid>
           </StepContent>
         )
@@ -644,7 +813,7 @@ export default function App() {
         )
       }
 
-      // Slave Keypad Config
+      // Slave Keypad Config - UPDATED with PinGrid
       case 'slave_keypad': {
         if (!isDual || !s) return <div>Not applicable</div>
         return (
@@ -656,36 +825,51 @@ export default function App() {
                 <Checkbox checked={s.keypad.diodes} onCheckedChange={(c) => updateConfig('slave.keypad.diodes', c)} />
                 <Label className="text-xs text-muted-foreground">Anti-ghosting diodes installed (N-key rollover)</Label>
               </div>
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">Row Pins (comma-separated)</Label>
-                <Input value={s.keypad.row_pins.join(',')} onChange={(e) => updateConfig('slave.keypad.row_pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="2,3,4,5" />
-              </div>
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">Column Pins (comma-separated)</Label>
-                <Input value={s.keypad.col_pins.join(',')} onChange={(e) => updateConfig('slave.keypad.col_pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="6,7,8,9" />
-              </div>
+              
+              {/* Pin Grid for Row Pins - REPLACED comma input */}
+              <PinGrid
+                label="Row Pins (select exactly Rows count pins)"
+                value={s.keypad.row_pins}
+                onChange={(v) => updateConfig('slave.keypad.row_pins', v)}
+                requiredCount={s.keypad.rows}
+                maxPin={29}
+              />
+              
+              {/* Pin Grid for Column Pins - REPLACED comma input */}
+              <PinGrid
+                label="Column Pins (select exactly Columns count pins)"
+                value={s.keypad.col_pins}
+                onChange={(v) => updateConfig('slave.keypad.col_pins', v)}
+                requiredCount={s.keypad.cols}
+                maxPin={29}
+              />
             </FormGrid>
           </StepContent>
         )
       }
 
-      // Slave Buttons Config
+      // Slave Buttons Config - UPDATED with PinGrid
       case 'slave_buttons': {
         if (!isDual || !s) return <div>Not applicable</div>
         return (
           <StepContent title="Slave Extra Buttons Config" icon={Keyboard} description="Discrete buttons on Slave Board">
             <FormGrid>
               <NumberInput label="Button Count" value={s.buttons.count} onChange={(v) => updateConfig('slave.buttons.count', v)} min={0} max={16} />
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">GPIO Pins (comma-separated)</Label>
-                <Input value={s.buttons.pins.join(',')} onChange={(e) => updateConfig('slave.buttons.pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="10,11,12,13,14,15" />
-              </div>
+              
+              {/* Pin Grid for Button Pins - REPLACED comma input */}
+              <PinGrid
+                label="GPIO Pins (select exactly Button Count pins)"
+                value={s.buttons.pins}
+                onChange={(v) => updateConfig('slave.buttons.pins', v)}
+                requiredCount={s.buttons.count}
+                maxPin={29}
+              />
             </FormGrid>
           </StepContent>
         )
       }
 
-      // Slave Faders Config
+      // Slave Faders Config - UPDATED with PinGrid and noise filter
       case 'slave_faders': {
         if (!isDual || !s) return <div>Not applicable</div>
         return (
@@ -693,28 +877,76 @@ export default function App() {
             <FormGrid>
               <NumberInput label="Fader Count" value={s.faders.count} onChange={(v) => updateConfig('slave.faders.count', v)} min={0} max={8} />
               <NumberInput label="ADC Bits" value={s.faders.adc_bits} onChange={(v) => updateConfig('slave.faders.adc_bits', v)} min={8} max={16} step={2} />
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">GPIO Pins</Label>
-                <Input value={s.faders.pins.join(',')} onChange={(e) => updateConfig('slave.faders.pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="26,27,28" />
-              </div>
+              
+              {/* Pin Grid for Fader Pins - REPLACED comma input */}
+              <PinGrid
+                label="GPIO Pins (select exactly Fader Count pins)"
+                value={s.faders.pins}
+                onChange={(v) => updateConfig('slave.faders.pins', v)}
+                requiredCount={s.faders.count}
+                maxPin={29}
+              />
+              
               <NumberInput label="Cal Min" value={s.faders.calibration.min_raw} onChange={(v) => updateConfig('slave.faders.calibration.min_raw', v)} min={0} max={65535} />
               <NumberInput label="Cal Max" value={s.faders.calibration.max_raw} onChange={(v) => updateConfig('slave.faders.calibration.max_raw', v)} min={0} max={65535} />
             </FormGrid>
+
+            {/* Noise Filter / Capacitor Options - NEW */}
+            <Separator className="my-4" />
+            <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Add RC low-pass filter on fader ADC inputs to reduce noise.">
+              <FormGrid>
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <Checkbox checked={s.faders.noise_filter.enabled} onCheckedChange={(c) => updateConfig('slave.faders.noise_filter.enabled', c)} />
+                  <Label className="text-sm font-medium">Enable Noise Filter Capacitors on Fader ADC Pins</Label>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
+                  <Select value={s.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('slave.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!s.faders.noise_filter.enabled}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[0.01, 0.047, 0.1, 0.22, 0.47, 1.0].map((c) => <SelectItem key={c} value={c.toString()}>{c} µF</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Series Resistor (kΩ)</Label>
+                  <Select value={s.faders.noise_filter.resistor_kohm.toString()} onValueChange={(v) => updateConfig('slave.faders.noise_filter.resistor_kohm', parseFloat(v))} disabled={!s.faders.noise_filter.enabled}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[1, 2.2, 4.7, 10, 22, 47, 100].map((r) => <SelectItem key={r} value={r.toString()}>{r} kΩ</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="sm:col-span-2 p-3 bg-muted/40 rounded-lg border border-border/50 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5 mb-1"><BatteryCharging className="h-3.5 w-3.5" /><span className="font-medium">RC Filter:</span></div>
+                  <div className="space-y-1 ml-5">
+                    <p>• Capacitor from ADC pin to GND, Resistor in series with fader wiper</p>
+                    <p>• Cutoff frequency: fc = 1 / (2π × R × C)</p>
+                    <p>• Example: 10 kΩ + 0.1 µF → fc ≈ 159 Hz (good for slow faders)</p>
+                  </div>
+                </div>
+              </FormGrid>
+            </Section>
           </StepContent>
         )
       }
 
-      // Slave Discrete LEDs Config
+      // Slave Discrete LEDs Config - UPDATED with PinGrid
       case 'slave_leds': {
         if (!isDual || !s) return <div>Not applicable</div>
         return (
           <StepContent title="Slave Discrete LEDs Config" icon={Sparkles} description="Discrete LED indicators connected to Slave GPIO pins">
             <FormGrid>
               <NumberInput label="LED Count" value={s.leds.count} onChange={(v) => updateConfig('slave.leds.count', v)} min={0} max={16} />
-              <div className="sm:col-span-2">
-                <Label className="text-xs font-medium text-muted-foreground">GPIO Pins</Label>
-                <Input value={s.leds.pins.join(',')} onChange={(e) => updateConfig('slave.leds.pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="18,19,20" />
-              </div>
+              
+              {/* Pin Grid for LED Pins - REPLACED comma input */}
+              <PinGrid
+                label="GPIO Pins (select exactly LED Count pins)"
+                value={s.leds.pins}
+                onChange={(v) => updateConfig('slave.leds.pins', v)}
+                requiredCount={s.leds.count}
+                maxPin={29}
+              />
             </FormGrid>
           </StepContent>
         )
@@ -1031,8 +1263,8 @@ export default function App() {
 
           {/* Live Hardware Preview Sidebar Panel */}
           <div className="w-[420px] shrink-0 bg-muted/10 flex flex-col h-full overflow-hidden hidden xl:flex">
-            <HardwarePreview 
-              config={config} 
+            <HardwarePreview
+              config={config}
               architecture={config.architecture}
               selectedBoard={activePreviewBoard}
             />
