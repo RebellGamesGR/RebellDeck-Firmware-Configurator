@@ -1,10 +1,23 @@
-# RebellDeck Firmware Configurator
+# RebellDeck Firmware Configurator v1.1.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
 
+## What's New in v1.1.0
+
+- **Pin Grid Selection**: Visual checkbox grid (28 GPIOs per board) grouped by function — no typing required
+- **Display Rotation in Degrees**: Dropdown with 0°, 90°, 180°, 270° — replaces numeric input
+- **Pull-up Resistor Settings**: Global pull-up configuration per pin group (SPI, I2C, Buttons, Encoders) in Architecture step
+- **Fader Noise Filter**: RC filter capacitor selection (none / 10nF / 100nF / 1µF) with series resistor
+- **Architecture Cleanup**: Removed I/O expander variants — only 4 architectures remain (`single_pico`, `dual_pico`, `single_pico2`, `dual_pico2`)
+- **Per-Board Configuration**: Master (board 0) and Slave (board 1) configured separately in wizard
+- **Schema & Generator**: Added `pullup_global` and `faders.noise_filter` validation; new C++ constants emitted
+- **Live Hardware Preview**: Pinout visualization updates in real-time as you configure
+
+---
+
 ## Overview
 
-The RebellDeck Firmware Configurator is a professional **Electron + React + TypeScript** desktop application that lets you visually configure every aspect of your RebellDeck hardware — from display and encoder on the master board to keypad, faders, buttons, and WS2812 LEDs on the slave board or I/O expander — then generates production-ready C++ firmware headers and builds/flashes them via bundled PlatformIO.
+The RebellDeck Firmware Configurator is a professional **Electron + React + TypeScript** desktop application that lets you visually configure every aspect of your RebellDeck hardware — from display and encoder on the master board to keypad, faders, buttons, and WS2812 LEDs on the slave board — then generates production-ready C++ firmware headers and builds/flashes them via bundled PlatformIO.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -14,7 +27,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 │  ┌──────────────────┐         ┌────────────────────────────────────────┐  │
 │  │  STEP WIZARD     │         │  LIVE HARDWARE PREVIEW (Right Panel)   │  │
 │  │  ┌────────────┐  │         │  ┌──────────────┐ ┌────────────────┐  │  │
-│  │  │ 1.Architecture│◄─┼────────┼─►│ Master Board │ │ Slave/Expander │  │  │
+│  │  │ 1.Architecture│◄─┼────────┼─►│ Master Board │ │ Slave Board    │  │  │
 │  │  │ 2.Controls  │  │         │  │ • Display    │ │ • Keypad 4×4   │  │  │
 │  │  │ 3.I²C/MIDI  │  │         │  │ • Encoder    │ │ • Buttons 8×   │  │  │
 │  │  │ 4.Features  │  │         │  │ • Faders 4×  │ │ • Faders 3×    │  │  │
@@ -39,39 +52,41 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 | **🔧 Full Control Config** | Display (SPI/I2C), Encoder, Faders (slider/rotary/motorized), LEDs, Keypad, Buttons, WS2812 |
 | **🎵 MIDI Mapping** | Per-control CC, Note, Pitch Bend, NRPN, Relative/Absolute encoder modes |
 | **📺 OBS MIDI-MG Export** | Generate profiles for `obs-midi-mg` plugin with scene/feedback mapping |
-| **📦 Self-Contained Installer** | Bundled Python 3.12.8 + PlatformIO 6.2.0 — **no system installs required** |
+| **Self-Contained Installer** | Bundled Python 3.12.8 + PlatformIO 6.2.0 — **no system installs required** |
 | **💾 Import/Export JSON** | Save/load complete configurations, share with team, version control |
 | **🪟 Draggable Window** | Custom title bar with step indicator, fully draggable |
 
 ## Supported Architectures
 
-| ID | Label | MCU | Boards | Expander | Slave | Chips |
-|----|-------|-----|--------|----------|-------|-------|
-| `single_pico` | Single RP2040 Pico | RP2040 | 1 | ❌ | ❌ | 1 × RP2040 |
-| `pico_with_io_expander` | RP2040 + I/O Expander | RP2040 | 1 | MCP23017 | ❌ | 1 × RP2040 + MCP23017 |
-| `dual_pico` | Dual RP2040 (Master/Slave) | RP2040 | 2 | ❌ | ✅ | 2 × RP2040 |
-| `single_pico2` | Single RP2350 Pico 2 | RP2350 | 1 | ❌ | ❌ | 1 × RP2350 |
-| `pico2_with_io_expander` | RP2350 + I/O Expander | RP2350 | 1 | TCA9555 | ❌ | 1 × RP2350 + TCA9555 |
-| `dual_pico2` | Dual RP2350 (Master/Slave) | RP2350 | 2 | ❌ | ✅ | 2 × RP2350 |
+| ID | Label | MCU | Boards | Chips |
+|----|-------|-----|--------|-------|
+| `single_pico` | Single RP2040 Pico | RP2040 | 1 | 1 × RP2040 |
+| `dual_pico` | Dual RP2040 (Master/Slave) | RP2040 | 2 | 2 × RP2040 |
+| `single_pico2` | Single RP2350 Pico 2 | RP2350 | 1 | 1 × RP2350 |
+| `dual_pico2` | Dual RP2350 (Master/Slave) | RP2350 | 2 | 2 × RP2350 |
+
+*I/O expander architectures removed in v1.1.0 — use dual architecture for additional I/O*
 
 ## Control Types & Targets
 
-| Control | Master | Slave | Expander | Description |
-|---------|--------|-------|----------|-------------|
-| **Display** | ✅ | ❌ | ❌ | ST7789/ILI9341/SSD1306 via SPI or I2C |
-| **Encoder** | ✅ | ❌ | ❌ | Quadrature with button, MIDI CC/Note |
-| **Faders** | ✅ | ✅ | ✅ | Slider/rotary/motorized, 10/12-bit ADC |
-| **LEDs** | ✅ | ✅ | ✅ | Simple, PWM, RGB common anode/cathode |
-| **Keypad** | ❌ | ✅ | ✅ | Diode matrix, per-key WS2812, MIDI Note/CC |
-| **Buttons** | ❌ | ✅ | ✅ | Momentary/latching/toggle, LED feedback |
-| **WS2812** | ✅ | ✅ | ✅ | GRB/RGB/BRG/BGR, segments, sacrificial LED |
+| Control | Master | Slave | Description |
+|---------|--------|-------|-------------|
+| **Display** | ✅ | ❌ | ST7789/ILI9341/SSD1306 via SPI or I2C |
+| **Encoder** | ✅ | ❌ | Quadrature with button, MIDI CC/Note |
+| **Faders** | ✅ | ✅ | Slider/rotary/motorized, 10/12-bit ADC, RC noise filter (10nF–1µF) |
+| **LEDs** | ✅ | ✅ | Simple, PWM, RGB common anode/cathode |
+| **Keypad** | ❌ | ✅ | Diode matrix, per-key WS2812, MIDI Note/CC |
+| **Buttons** | ❌ | ✅ | Momentary/latching/toggle, LED feedback |
+| **WS2812** | ✅ | ✅ | GRB/RGB/BRG/BGR, segments, sacrificial LED |
+
+*Per-board configuration in v1.1.0 — each control assigned to Master (board 0) or Slave (board 1)*
 
 ## Quick Start
 
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.0.0.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-1.1.0.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -165,12 +180,11 @@ Located in `examples/`:
 
 | File | Architecture | Description |
 |------|--------------|-------------|
-| `dual_pico2.json` | `dual_pico2` | Full dual RP2350 with display, encoder, 4 faders, 8 LEDs, 4×4 keypad, 8 buttons, 3 faders, WS2812 |
+| `dual_pico2.json` | `dual_pico2` | Full dual RP2350 with display, encoder, 4 faders, 8 LEDs, 4×4 keypad, 8 buttons, WS2812 |
 | `dual_pico.json` | `dual_pico` | Same as above for RP2040 |
 | `single_pico2.json` | `single_pico2` | Single RP2350 with all master controls |
-| `pico2_with_io_expander.json` | `pico2_with_io_expander` | RP2350 + TCA9555 expander with keypad/buttons |
-| `single_pico.json` | `single_pico` | Single RP2040 basic |
-| `pico_with_io_expander.json` | `pico_with_io_expander` | RP2040 + MCP23017 expander |
+
+*Expander examples removed in v1.1.0*
 
 ## Building from Source
 
@@ -182,8 +196,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.0.0.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.0.0.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.1.0.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.1.0.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
