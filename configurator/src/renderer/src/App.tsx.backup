@@ -1,0 +1,945 @@
+import React, { useState, useCallback, useMemo } from 'react'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs'
+import { Button } from './components/ui/button'
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './components/ui/card'
+import { Input } from './components/ui/input'
+import { Label } from './components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select'
+import { Checkbox } from './components/ui/checkbox'
+import { Textarea } from './components/ui/textarea'
+import { Separator } from './components/ui/separator'
+import { Progress } from './components/ui/progress'
+import { Badge } from './components/ui/badge'
+import {
+  Zap,
+  Settings,
+  Monitor,
+  Keyboard,
+  SlidersHorizontal,
+  Radio,
+  HardDrive,
+  Play,
+  CheckCircle,
+  XCircle,
+  Loader2,
+  FileJson,
+  FolderOpen,
+  ChevronLeft,
+  ChevronRight,
+  Microchip,
+  Cpu,
+  PanelLeft,
+  GitBranch,
+  Cpu as CpuIcon,
+  Wrench,
+  Upload,
+  Download,
+  HelpCircle,
+  ArrowLeft,
+  ArrowRight,
+  Sparkles,
+  LayoutDashboard,
+} from 'lucide-react'
+import { cn } from './lib/utils'
+
+const ARCHITECTURES = [
+  { id: 'single_pico', label: 'Single RP2040 Pico', icon: Microchip, desc: 'One board with display, encoder, faders, LEDs', chips: '1 × RP2040', hasKeypad: false, hasExpander: false },
+  { id: 'pico_with_io_expander', label: 'RP2040 + I/O Expander', icon: PanelLeft, desc: 'One board with MCP23017 expander for keypad/buttons', chips: '1 × RP2040 + MCP23017', hasKeypad: true, hasExpander: true },
+  { id: 'dual_pico', label: 'Dual RP2040 (Master/Slave)', icon: GitBranch, desc: 'Two boards — master with display, slave with keypad', chips: '2 × RP2040', hasKeypad: true, hasExpander: false },
+  { id: 'single_pico2', label: 'Single RP2350 Pico 2', icon: CpuIcon, desc: 'One board with display, encoder, faders, LEDs (faster)', chips: '1 × RP2350', hasKeypad: false, hasExpander: false },
+  { id: 'pico2_with_io_expander', label: 'RP2350 + I/O Expander', icon: PanelLeft, desc: 'One board with TCA9555 expander for keypad/buttons', chips: '1 × RP2350 + TCA9555', hasKeypad: true, hasExpander: true },
+  { id: 'dual_pico2', label: 'Dual RP2350 (Master/Slave)', icon: GitBranch, desc: 'Two boards — master with display, slave with keypad (faster)', chips: '2 × RP2350', hasKeypad: true, hasExpander: false },
+] as const
+
+type ArchitectureId = typeof ARCHITECTURES[number]['id']
+
+interface BaseConfig {
+  metadata: { name: string; version: string; description: string; author: string; date: string }
+  i2c: { address: number; frequency_khz: number; sda_gpio: number; scl_gpio: number }
+  midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number }
+  obs_midi_mg: { enabled: boolean; profile_name: string; scene_collection: string }
+  features: Record<string, boolean>
+}
+
+interface BoardConfig {
+  display: { controller: string; width: number; height: number; rotation: number; spi: { frequency_mhz: number }; pins: { cs: number; dc: number; rst: number; sck: number; mosi: number; blk: number } }
+  encoder: { pin_a: number; pin_b: number; pin_btn: number; pulses_per_revolution: number; quadrature_states_per_detent: number; pullup_external: boolean; voltage_supply: string }
+  faders: { count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number } }
+  leds: { count: number; pins: number[] }
+  ws2812?: { pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
+}
+
+interface SlaveConfig {
+  keypad: { rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean }
+  buttons: { count: number; pins: number[] }
+  faders: { count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number } }
+  ws2812?: { pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
+  leds: { count: number; pins: number[] }
+}
+
+interface IOExpanderConfig {
+  type: 'MCP23017' | 'TCA9555'
+  i2c_address: number
+  keypad: { rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean }
+  buttons: { count: number; pins: number[] }
+  faders: { count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number } }
+  ws2812?: { pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
+  leds: { count: number; pins: number[] }
+}
+
+type ArchitectureConfig =
+  | { architecture: 'single_pico'; master: BoardConfig; io_expander?: never; slave?: never }
+  | { architecture: 'pico_with_io_expander'; master: BoardConfig; io_expander: IOExpanderConfig; slave?: never }
+  | { architecture: 'dual_pico'; master: BoardConfig; io_expander?: never; slave: SlaveConfig }
+  | { architecture: 'single_pico2'; master: BoardConfig; io_expander?: never; slave?: never }
+  | { architecture: 'pico2_with_io_expander'; master: BoardConfig; io_expander: IOExpanderConfig; slave?: never }
+  | { architecture: 'dual_pico2'; master: BoardConfig; io_expander?: never; slave: SlaveConfig }
+
+type Config = BaseConfig & ArchitectureConfig
+
+const GPIO_PINS = Array.from({ length: 30 }, (_, i) => i)
+const DISPLAY_CONTROLLERS = ['ST7789V2', 'ST7789V3']
+const ADC_BITS = [10, 12]
+const I2C_FREQ = [100, 400, 1000]
+const VOLTAGE_OPTIONS = ['3V3', '5V']
+const PIXEL_ORDERS = ['GRB', 'RGB', 'BRG', 'BGR']
+const IO_EXPANDER_TYPES = ['MCP23017', 'TCA9555'] as const
+const ARCHITECTURE_DEFAULTS: Record<ArchitectureId, Partial<Config>> = {
+  single_pico: { architecture: 'single_pico' },
+  pico_with_io_expander: { architecture: 'pico_with_io_expander' },
+  dual_pico: { architecture: 'dual_pico' },
+  single_pico2: { architecture: 'single_pico2' },
+  pico2_with_io_expander: { architecture: 'pico2_with_io_expander' },
+  dual_pico2: { architecture: 'dual_pico2' },
+}
+
+function createDefaultConfig(arch: ArchitectureId): Config {
+  const base: BaseConfig = {
+    metadata: { name: '', version: '1.0.0', description: '', author: '', date: new Date().toISOString().split('T')[0] },
+    i2c: { address: 0x08, frequency_khz: 400, sda_gpio: 20, scl_gpio: 21 },
+    midi: { usb_product_name: 'RebellDeck', vendor_id: 0x1209, product_id: 0x4D44, channel_base: 0 },
+    obs_midi_mg: { enabled: false, profile_name: 'RebellDeck', scene_collection: '' },
+    features: {
+      master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,
+      slave_keypad: false, slave_buttons: false, slave_faders: false, slave_ws2812: false, slave_leds: false,
+      io_expander_keypad: false, io_expander_buttons: false, io_expander_faders: false, io_expander_ws2812: false, io_expander_leds: false,
+    },
+  }
+
+  const boardDefaults: BoardConfig = {
+    display: { controller: arch.includes('pico2') ? 'ST7789V3' : 'ST7789V2', width: 240, height: 280, rotation: 0, spi: { frequency_mhz: 24 }, pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 } },
+    encoder: { pin_a: 2, pin_b: 3, pin_btn: 4, pulses_per_revolution: arch.includes('pico2') ? 24 : 20, quadrature_states_per_detent: 4, pullup_external: true, voltage_supply: '3V3' },
+    faders: { count: arch.includes('pico2') ? 4 : 3, pins: arch.includes('pico2') ? [26, 27, 28, 29] : [26, 27, 28], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 } },
+    leds: { count: arch.includes('pico2') ? 8 : 6, pins: arch.includes('pico2') ? [6, 7, 8, 9, 10, 11, 12, 13] : [6, 7, 8, 9, 10, 11] },
+  }
+
+  if (arch === 'single_pico') return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: { ...boardDefaults, faders: { ...boardDefaults.faders, count: 3, pins: [26, 27, 28] }, leds: { ...boardDefaults.leds, count: 6, pins: [6, 7, 8, 9, 10, 11] } } }
+  if (arch === 'single_pico2') return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: { ...boardDefaults, faders: { ...boardDefaults.faders, count: 4, pins: [26, 27, 28, 29] }, leds: { ...boardDefaults.leds, count: 8, pins: [6, 7, 8, 9, 10, 11, 12, 13] } } }
+
+  const slaveDefaults: SlaveConfig = {
+    keypad: { rows: 4, cols: 4, row_pins: [2, 3, 4, 5], col_pins: [6, 7, 8, 9], diodes: true },
+    buttons: { count: arch.includes('pico2') ? 8 : 6, pins: arch.includes('pico2') ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 13, 14, 15] },
+    faders: { count: 3, pins: [26, 27, 28], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 } },
+    ws2812: { pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
+    leds: { count: arch.includes('pico2') ? 8 : 0, pins: arch.includes('pico2') ? [18, 19, 20, 21, 22, 23, 24, 25] : [] },
+  }
+
+  if (arch === 'dual_pico') return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: { ...boardDefaults, faders: { ...boardDefaults.faders, count: 3, pins: [26, 27, 28] }, leds: { ...boardDefaults.leds, count: 6, pins: [6, 7, 8, 9, 10, 11] } }, slave: { ...slaveDefaults, buttons: { ...slaveDefaults.buttons, count: 6, pins: [10, 11, 12, 13, 14, 15] }, leds: { ...slaveDefaults.leds, count: 0, pins: [] } } }
+  if (arch === 'dual_pico2') return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: { ...boardDefaults, faders: { ...boardDefaults.faders, count: 4, pins: [26, 27, 28, 29] }, leds: { ...boardDefaults.leds, count: 8, pins: [6, 7, 8, 9, 10, 11, 12, 13] } }, slave: { ...slaveDefaults, buttons: { ...slaveDefaults.buttons, count: 8, pins: [10, 11, 12, 13, 14, 15, 16, 17] }, leds: { ...slaveDefaults.leds, count: 8, pins: [18, 19, 20, 21, 22, 23, 24, 25] } } }
+
+  const expanderDefaults: IOExpanderConfig = {
+    type: arch.includes('pico2') ? 'TCA9555' : 'MCP23017',
+    i2c_address: arch.includes('pico2') ? 0x20 : 0x20,
+    keypad: { rows: 4, cols: 4, row_pins: [0, 1, 2, 3], col_pins: [4, 5, 6, 7], diodes: true },
+    buttons: { count: arch.includes('pico2') ? 8 : 6, pins: arch.includes('pico2') ? [8, 9, 10, 11, 12, 13, 14, 15] : [8, 9, 10, 11, 12, 13] },
+    faders: { count: 0, pins: [], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 } },
+    ws2812: { pin: 0, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
+    leds: { count: 0, pins: [] },
+  }
+
+  if (arch === 'pico_with_io_expander') return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: { ...boardDefaults, faders: { ...boardDefaults.faders, count: 3, pins: [26, 27, 28] }, leds: { ...boardDefaults.leds, count: 6, pins: [6, 7, 8, 9, 10, 11] } }, io_expander: expanderDefaults }
+  if (arch === 'pico2_with_io_expander') return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: { ...boardDefaults, faders: { ...boardDefaults.faders, count: 4, pins: [26, 27, 28, 29] }, leds: { ...boardDefaults.leds, count: 8, pins: [6, 7, 8, 9, 10, 11, 12, 13] } }, io_expander: { ...expanderDefaults, type: 'TCA9555', buttons: { ...expanderDefaults.buttons, count: 8, pins: [8, 9, 10, 11, 12, 13, 14, 15] } } }
+
+  return { ...base, ...ARCHITECTURE_DEFAULTS[arch], master: boardDefaults }
+}
+
+function PinSelect({ label, value, onChange, disabled = false }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
+      <Select value={value.toString()} onValueChange={(v) => onChange(parseInt(v))} disabled={disabled}>
+        <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select GPIO" /></SelectTrigger>
+        <SelectContent>{GPIO_PINS.map((pin) => <SelectItem key={pin} value={pin.toString()}>GPIO {pin}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function NumberInput({ label, value, onChange, min, max, step = 1, disabled = false, className }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; className?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-1', className)}>
+      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
+      <Input type="number" value={value} onChange={(e) => { const n = parseInt(e.target.value) || 0; onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, n))) }} min={min} max={max} step={step} disabled={disabled} className="text-sm" />
+    </div>
+  )
+}
+
+function Section({ title, icon: Icon, children, description, className }: { title: string; icon: React.ComponentType<{ className?: string }>; children: React.ReactNode; description?: string; className?: string }) {
+  return (
+    <Card className={cn('bg-card border-border', className)}>
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-muted-foreground" />
+          <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        </div>
+        {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
+      </CardHeader>
+      <CardContent className="pt-0">{children}</CardContent>
+    </Card>
+  )
+}
+
+function FormGrid({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('grid gap-4 sm:grid-cols-2 lg:grid-cols-3', className)}>{children}</div>
+}
+
+function StepContent({ title, icon: Icon, description, children }: { title: string; icon: React.ComponentType<{ className?: string }>; description?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start gap-3">
+        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+          <Icon className="h-5 w-5 text-primary" />
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold">{title}</h2>
+          {description && <p className="text-muted-foreground text-sm mt-1">{description}</p>}
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function App() {
+  const [config, setConfig] = useState<Config>(() => createDefaultConfig('dual_pico'))
+  const [step, setStep] = useState(0)
+  const [buildStatus, setBuildStatus] = useState<'idle' | 'building' | 'success' | 'error'>('idle')
+  const [buildOutput, setBuildOutput] = useState('')
+  const [buildProgress, setBuildProgress] = useState(0)
+  const [firmwarePath, setFirmwarePath] = useState<string | null>(null)
+
+  const updateConfig = useCallback((path: string, value: any) => {
+    setConfig((prev) => {
+      const next = JSON.parse(JSON.stringify(prev))
+      const keys = path.split('.')
+      let obj: any = next
+      for (let i = 0; i < keys.length - 1; i++) obj = obj[keys[i]]
+      obj[keys[keys.length - 1]] = value
+      return next
+    })
+  }, [])
+
+  const handleArchitectureChange = useCallback((arch: ArchitectureId) => {
+    setConfig(createDefaultConfig(arch))
+    setStep(0)
+    setBuildStatus('idle')
+    setBuildOutput('')
+    setBuildProgress(0)
+    setFirmwarePath(null)
+  }, [])
+
+  const isDual = config.architecture.startsWith('dual_')
+  const hasExpander = config.architecture.includes('_with_io_expander')
+  const isPico2 = config.architecture.includes('pico2')
+  const hasKeypad = isDual || hasExpander
+
+  // Wizard steps - dynamically include/exclude keypad step
+  const steps = useMemo(() => {
+    const s = [
+      { id: 'arch', label: 'Architecture', icon: GitBranch, desc: 'Choose your hardware setup' },
+      { id: 'display', label: 'Display', icon: Monitor, desc: 'Screen controller, size & pins' },
+      { id: 'encoder', label: 'Encoder', icon: SlidersHorizontal, desc: 'Rotary encoder pins & behavior' },
+      { id: 'faders', label: 'Faders', icon: SlidersHorizontal, desc: 'Motorized fader count & calibration' },
+      { id: 'leds', label: 'LEDs', icon: Sparkles, desc: 'Discrete LEDs & WS2812 strip' },
+    ] as const
+    if (hasKeypad) {
+      s.push({ id: 'keypad', label: 'Keypad & Buttons', icon: Keyboard, desc: 'Matrix keypad & extra buttons' })
+    }
+    s.push(
+      { id: 'advanced', label: 'Advanced', icon: Wrench, desc: 'I²C, MIDI, features & OBS' },
+      { id: 'build', label: 'Build & Flash', icon: HardDrive, desc: 'Generate headers & flash boards' }
+    )
+    return s
+  }, [hasKeypad])
+
+  const currentStep = steps[step]
+
+  const goNext = () => setStep((s) => Math.min(s + 1, steps.length - 1))
+  const goBack = () => setStep((s) => Math.max(s - 1, 0))
+
+  const handleBuild = async () => {
+    setBuildStatus('building')
+    setBuildOutput('Generating firmware headers...')
+    setBuildProgress(10)
+    try {
+      const paths = await window.electron.app.getPaths()
+      const generatorPath = `${paths.resources}\generator\cli.py`
+      const pythonExe = `${paths.resources}\runtime\python\python.exe`
+      const pythonCheck = await window.electron.fs.readFile(pythonExe)
+      const pythonCmd = pythonCheck.success ? pythonExe : 'python'
+      const outDir = `${paths.userData}\generated_headers_${Date.now()}`
+
+      const result = await window.electron.process.spawn(pythonCmd, [generatorPath, '--config', '-', '--out', outDir], {
+        input: JSON.stringify(config, null, 2),
+      })
+      if (result.code !== 0) throw new Error(result.stderr)
+      setBuildProgress(50)
+      setBuildOutput('Headers generated successfully!')
+      setFirmwarePath(outDir)
+      setBuildStatus('success')
+      setBuildProgress(100)
+    } catch (e: any) {
+      setBuildStatus('error')
+      setBuildOutput(`Error: ${e.message}`)
+    }
+  }
+
+  const handleFlash = async () => {
+    if (!firmwarePath) return
+    setBuildStatus('building')
+    setBuildOutput('Starting PlatformIO build and flash...')
+    setBuildProgress(10)
+    try {
+      const paths = await window.electron.app.getPaths()
+      const projectRoot = paths.resources
+      const pythonExe = `${paths.resources}\runtime\python\python.exe`
+      const pythonCheck = await window.electron.fs.readFile(pythonExe)
+      const useBundled = pythonCheck.success
+      const pioCmd = useBundled ? pythonExe : 'pio'
+      const pioArgs = useBundled ? ['-m', 'platformio'] : []
+
+      const result = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'master'], { cwd: projectRoot })
+      if (result.code !== 0) throw new Error('Master build failed: ' + result.stderr)
+      setBuildProgress(50)
+      setBuildOutput('✓ Master build complete\nBuilding slave...')
+
+      const result2 = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'slave'], { cwd: projectRoot })
+      if (result2.code !== 0) throw new Error('Slave build failed: ' + result2.stderr)
+      setBuildProgress(80)
+      setBuildOutput('✓ Slave build complete\nFlashing...')
+
+      const result3 = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'master', '-t', 'upload'], { cwd: projectRoot })
+      if (result3.code !== 0) throw new Error('Master flash failed: ' + result3.stderr)
+      const result4 = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'slave', '-t', 'upload'], { cwd: projectRoot })
+      if (result4.code !== 0) throw new Error('Slave flash failed: ' + result4.stderr)
+
+      setBuildProgress(100)
+      setBuildOutput('✓ Flash complete!')
+      setBuildStatus('success')
+    } catch (e: any) {
+      setBuildStatus('error')
+      setBuildOutput(`Error: ${e.message}`)
+    }
+  }
+
+  // ──────────────────────────────────────────────────────────────────
+  // Render step content
+  // ──────────────────────────────────────────────────────────────────
+  const renderStep = () => {
+    const m = config.master
+    const arch = config.architecture
+    const selArch = ARCHITECTURES.find((a) => a.id === arch)
+
+    switch (currentStep.id) {
+      case 'arch': {
+        return (
+          <div className="space-y-4">
+            <p className="text-muted-foreground">Select the hardware kit you're building. This sets all the defaults.</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ARCHITECTURES.map((a) => (
+                <Button
+                  key={a.id}
+                  variant={arch === a.id ? 'default' : 'outline'}
+                  className={cn('h-28 flex-col items-start text-left gap-2 p-4', arch === a.id && 'border-primary bg-primary/5 shadow-[0_0_0_1px_hsl(var(--primary))]')}
+                  onClick={() => handleArchitectureChange(a.id)}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <a.icon className="h-5 w-5" />
+                    <span className="font-medium text-sm">{a.label}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{a.desc}</p>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
+                    <Microchip className="h-3 w-3" />
+                    <span>{a.chips}</span>
+                  </div>
+                </Button>
+              ))}
+            </div>
+            {selArch && (
+              <div className="p-3 bg-muted/50 rounded-lg text-sm">
+                <strong>Selected:</strong> {selArch.label} — {selArch.desc}
+              </div>
+            )}
+          </div>
+        )
+      }
+
+      case 'display': {
+        return (
+          <StepContent title="Display" icon={Monitor} description="Configure the master board display (SPI)">
+            <FormGrid>
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <Label className="text-xs font-medium text-muted-foreground">Controller</Label>
+                <Select value={m.display.controller} onValueChange={(v) => updateConfig('master.display.controller', v)}>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>{DISPLAY_CONTROLLERS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <NumberInput label="Width (px)" value={m.display.width} onChange={(v) => updateConfig('master.display.width', v)} min={1} max={480} />
+              <NumberInput label="Height (px)" value={m.display.height} onChange={(v) => updateConfig('master.display.height', v)} min={1} max={480} />
+              <NumberInput label="Rotation" value={m.display.rotation} onChange={(v) => updateConfig('master.display.rotation', v)} min={0} max={3} />
+              <NumberInput label="SPI Frequency (MHz)" value={m.display.spi.frequency_mhz} onChange={(v) => updateConfig('master.display.spi.frequency_mhz', v)} min={1} max={60} />
+            </FormGrid>
+            <Separator />
+            <p className="text-xs text-muted-foreground">Display SPI pins (all on master board):</p>
+            <FormGrid>
+              {['cs', 'dc', 'rst', 'sck', 'mosi', 'blk'].map((pin) => (
+                <PinSelect key={pin} label={pin.toUpperCase()} value={m.display.pins[pin as keyof typeof m.display.pins]} onChange={(v) => updateConfig(`master.display.pins.${pin}`, v)} />
+              ))}
+            </FormGrid>
+          </StepContent>
+        )
+      }
+
+      case 'encoder': {
+        return (
+          <StepContent title="Encoder" icon={SlidersHorizontal} description="Rotary encoder pins, pulses per revolution, and voltage">
+            <FormGrid>
+              <PinSelect label="Pin A" value={m.encoder.pin_a} onChange={(v) => updateConfig('master.encoder.pin_a', v)} />
+              <PinSelect label="Pin B" value={m.encoder.pin_b} onChange={(v) => updateConfig('master.encoder.pin_b', v)} />
+              <PinSelect label="Button Pin" value={m.encoder.pin_btn} onChange={(v) => updateConfig('master.encoder.pin_btn', v)} />
+              <NumberInput label="Pulses per Revolution" value={m.encoder.pulses_per_revolution} onChange={(v) => updateConfig('master.encoder.pulses_per_revolution', v)} min={1} max={100} />
+              <Select value={m.encoder.quadrature_states_per_detent.toString()} onValueChange={(v) => updateConfig('master.encoder.quadrature_states_per_detent', parseInt(v))} className="sm:col-span-2">
+                <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>{[1, 2, 4].map((q) => <SelectItem key={q} value={q.toString()}>{q} states/detent</SelectItem>)}</SelectContent>
+              </Select>
+              <Select value={m.encoder.voltage_supply} onValueChange={(v) => updateConfig('master.encoder.voltage_supply', v)} className="sm:col-span-2">
+                <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+              </Select>
+              <div className="flex items-center gap-2 sm:col-span-2">
+                <Checkbox checked={m.encoder.pullup_external} onCheckedChange={(c) => updateConfig('master.encoder.pullup_external', c)} />
+                <Label className="text-xs text-muted-foreground">External pull-up resistors</Label>
+              </div>
+            </FormGrid>
+          </StepContent>
+        )
+      }
+
+      case 'faders': {
+        return (
+          <StepContent title="Faders" icon={SlidersHorizontal} description="Motorized fader count, ADC pins & calibration">
+            <FormGrid>
+              <NumberInput label="Number of Faders" value={m.faders.count} onChange={(v) => updateConfig('master.faders.count', v)} min={0} max={8} />
+              <NumberInput label="ADC Bits" value={m.faders.adc_bits} onChange={(v) => updateConfig('master.faders.adc_bits', v)} min={8} max={16} step={2} />
+              <div className="sm:col-span-2">
+                <Label className="text-xs font-medium text-muted-foreground">GPIO Pins (comma-separated)</Label>
+                <Input value={m.faders.pins.join(',')} onChange={(e) => updateConfig('master.faders.pins', e.target.value.split(',').map((s) => parseInt(s.trim())).filter((n) => !isNaN(n)))} placeholder="26,27,28" />
+              </div>
+              <NumberInput label="Calibration Min Raw" value={m.faders.calibration.min_raw} onChange={(v) => updateConfig('master.faders.calibration.min_raw', v)} min={0} max={65535} />
+              <NumberInput label="Calibration Max Raw" value={m.faders.calibration.max_raw} onChange={(v) => updateConfig('master.faders.calibration.max_raw', v)} min={0} max={65535} />
+            </FormGrid>
+          </StepContent>
+        )
+      }
+
+      case 'leds': {
+        return (
+          <StepContent title="LEDs" icon={Sparkles} description="Discrete indicator LEDs and optional WS2812 strip">
+            <FormGrid>
+              <NumberInput label="LED Count" value={m.leds.count} onChange={(v) => updateConfig('master.leds.count', v)} min={0} max={16} />
+              <div className="sm:col-span-2">
+                <Label className="text-xs font-medium text-muted-foreground">GPIO Pins (comma-separated)</Label>
+                <Input value={m.leds.pins.join(',')} onChange={(e) => updateConfig('master.leds.pins', e.target.value.split(',').map((s) => parseInt(s.trim())).filter((n) => !isNaN(n)))} placeholder="6,7,8,9,10,11" />
+              </div>
+            </FormGrid>
+            {m.ws2812 && (
+              <>
+                <Separator />
+                <h4 className="text-sm font-medium">WS2812 LED Strip</h4>
+                <FormGrid>
+                  <PinSelect label="Data Pin" value={m.ws2812.pin} onChange={(v) => updateConfig('master.ws2812.pin', v)} />
+                  <NumberInput label="Pixel Count" value={m.ws2812.pixel_count} onChange={(v) => updateConfig('master.ws2812.pixel_count', v)} min={1} max={256} />
+                  <Select value={m.ws2812.voltage} onValueChange={(v) => updateConfig('master.ws2812.voltage', v)}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <NumberInput label="Brightness Limit (0-255)" value={m.ws2812.brightness_limit} onChange={(v) => updateConfig('master.ws2812.brightness_limit', v)} min={0} max={255} />
+                  <Select value={m.ws2812.pixel_order} onValueChange={(v) => updateConfig('master.ws2812.pixel_order', v)} className="sm:col-span-2">
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{PIXEL_ORDERS.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <div className="flex items-center gap-2 sm:col-span-2">
+                    <Checkbox checked={m.ws2812.led_zero_sacrificial} onCheckedChange={(c) => updateConfig('master.ws2812.led_zero_sacrificial', c)} />
+                    <Label className="text-xs text-muted-foreground">Sacrificial LED 0 (recommended)</Label>
+                  </div>
+                </FormGrid>
+              </>
+            )}
+          </StepContent>
+        )
+      }
+
+      case 'keypad': {
+        if (isDual && config.slave) {
+          const s = config.slave
+          return (
+            <StepContent title="Slave Board — Keypad & Buttons" icon={Keyboard} description="Second board: matrix keypad, extra buttons, faders, LEDs">
+              <Tabs defaultValue="keypad" className="w-full">
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="keypad">Keypad</TabsTrigger>
+                  <TabsTrigger value="buttons">Buttons</TabsTrigger>
+                  <TabsTrigger value="faders">Faders</TabsTrigger>
+                  <TabsTrigger value="leds">LEDs</TabsTrigger>
+                </TabsList>
+                <TabsContent value="keypad" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="Rows" value={s.keypad.rows} onChange={(v) => updateConfig('slave.keypad.rows', v)} min={1} max={8} />
+                    <NumberInput label="Cols" value={s.keypad.cols} onChange={(v) => updateConfig('slave.keypad.cols', v)} min={1} max={8} />
+                    <div className="flex items-center gap-2 sm:col-span-2">
+                      <Checkbox checked={s.keypad.diodes} onCheckedChange={(c) => updateConfig('slave.keypad.diodes', c)} />
+                      <Label className="text-xs text-muted-foreground">Diodes on keypad</Label>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Row Pins</Label>
+                      <Input value={s.keypad.row_pins.join(',')} onChange={(e) => updateConfig('slave.keypad.row_pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="2,3,4,5" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Column Pins</Label>
+                      <Input value={s.keypad.col_pins.join(',')} onChange={(e) => updateConfig('slave.keypad.col_pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="6,7,8,9" />
+                    </div>
+                  </FormGrid>
+                </TabsContent>
+                <TabsContent value="buttons" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="Button Count" value={s.buttons.count} onChange={(v) => updateConfig('slave.buttons.count', v)} min={0} max={16} />
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">GPIO Pins</Label>
+                      <Input value={s.buttons.pins.join(',')} onChange={(e) => updateConfig('slave.buttons.pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="10,11,12,13..." />
+                    </div>
+                  </FormGrid>
+                </TabsContent>
+                <TabsContent value="faders" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="Count" value={s.faders.count} onChange={(v) => updateConfig('slave.faders.count', v)} min={0} max={8} />
+                    <NumberInput label="ADC Bits" value={s.faders.adc_bits} onChange={(v) => updateConfig('slave.faders.adc_bits', v)} min={8} max={16} step={2} />
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">GPIO Pins</Label>
+                      <Input value={s.faders.pins.join(',')} onChange={(e) => updateConfig('slave.faders.pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="26,27,28" />
+                    </div>
+                    <NumberInput label="Cal Min" value={s.faders.calibration.min_raw} onChange={(v) => updateConfig('slave.faders.calibration.min_raw', v)} min={0} max={65535} />
+                    <NumberInput label="Cal Max" value={s.faders.calibration.max_raw} onChange={(v) => updateConfig('slave.faders.calibration.max_raw', v)} min={0} max={65535} />
+                  </FormGrid>
+                </TabsContent>
+                <TabsContent value="leds" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="LED Count" value={s.leds.count} onChange={(v) => updateConfig('slave.leds.count', v)} min={0} max={16} />
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">GPIO Pins</Label>
+                      <Input value={s.leds.pins.join(',')} onChange={(e) => updateConfig('slave.leds.pins', e.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="18,19,20..." />
+                    </div>
+                  </FormGrid>
+                  {s.ws2812 && (
+                    <>
+                      <Separator />
+                      <h4 className="text-sm font-medium">WS2812 Strip</h4>
+                      <FormGrid>
+                        <PinSelect label="Data Pin" value={s.ws2812.pin} onChange={(v) => updateConfig('slave.ws2812.pin', v)} />
+                        <NumberInput label="Pixel Count" value={s.ws2812.pixel_count} onChange={(v) => updateConfig('slave.ws2812.pixel_count', v)} min={1} max={256} />
+                        <Select value={s.ws2812.voltage} onValueChange={(v) => updateConfig('slave.ws2812.voltage', v)}>
+                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <NumberInput label="Brightness Limit" value={s.ws2812.brightness_limit} onChange={(v) => updateConfig('slave.ws2812.brightness_limit', v)} min={0} max={255} />
+                        <Select value={s.ws2812.pixel_order} onValueChange={(v) => updateConfig('slave.ws2812.pixel_order', v)} className="sm:col-span-2">
+                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>{PIXEL_ORDERS.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <div className="flex items-center gap-2 sm:col-span-2">
+                          <Checkbox checked={s.ws2812.led_zero_sacrificial} onCheckedChange={(c) => updateConfig('slave.ws2812.led_zero_sacrificial', c)} />
+                          <Label className="text-xs text-muted-foreground">Sacrificial LED 0</Label>
+                        </div>
+                      </FormGrid>
+                    </>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </StepContent>
+          )
+        } else if (hasExpander && config.io_expander) {
+          const e = config.io_expander
+          return (
+            <StepContent title="I/O Expander — Keypad & Buttons" icon={PanelLeft} description={`${e.type} on I²C: adds keypad, buttons, optional faders/WS2812`}>
+              <FormGrid>
+                <Select value={e.type} onValueChange={(v) => updateConfig('io_expander.type', v)}>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>{IO_EXPANDER_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                </Select>
+                <NumberInput label="I²C Address (hex)" value={e.i2c_address} onChange={(v) => updateConfig('io_expander.i2c_address', v)} min={0x08} max={0x77} />
+              </FormGrid>
+              <Separator />
+              <Tabs defaultValue="keypad" className="w-full">
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="keypad">Keypad</TabsTrigger>
+                  <TabsTrigger value="buttons">Buttons</TabsTrigger>
+                  <TabsTrigger value="faders">Faders</TabsTrigger>
+                  <TabsTrigger value="leds">LEDs</TabsTrigger>
+                </TabsList>
+                <TabsContent value="keypad" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="Rows" value={e.keypad.rows} onChange={(v) => updateConfig('io_expander.keypad.rows', v)} min={1} max={8} />
+                    <NumberInput label="Cols" value={e.keypad.cols} onChange={(v) => updateConfig('io_expander.keypad.cols', v)} min={1} max={8} />
+                    <div className="flex items-center gap-2 sm:col-span-2">
+                      <Checkbox checked={e.keypad.diodes} onCheckedChange={(c) => updateConfig('io_expander.keypad.diodes', c)} />
+                      <Label className="text-xs text-muted-foreground">Diodes</Label>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Row Pins (expander)</Label>
+                      <Input value={e.keypad.row_pins.join(',')} onChange={(e2) => updateConfig('io_expander.keypad.row_pins', e2.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="0,1,2,3" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Col Pins (expander)</Label>
+                      <Input value={e.keypad.col_pins.join(',')} onChange={(e2) => updateConfig('io_expander.keypad.col_pins', e2.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="4,5,6,7" />
+                    </div>
+                  </FormGrid>
+                </TabsContent>
+                <TabsContent value="buttons" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="Button Count" value={e.buttons.count} onChange={(v) => updateConfig('io_expander.buttons.count', v)} min={0} max={16} />
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Expander Pins</Label>
+                      <Input value={e.buttons.pins.join(',')} onChange={(e2) => updateConfig('io_expander.buttons.pins', e2.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="8,9,10,11..." />
+                    </div>
+                  </FormGrid>
+                </TabsContent>
+                <TabsContent value="faders" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="Count" value={e.faders.count} onChange={(v) => updateConfig('io_expander.faders.count', v)} min={0} max={8} />
+                    <NumberInput label="ADC Bits" value={e.faders.adc_bits} onChange={(v) => updateConfig('io_expander.faders.adc_bits', v)} min={8} max={16} step={2} />
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Expander Pins</Label>
+                      <Input value={e.faders.pins.join(',')} onChange={(e2) => updateConfig('io_expander.faders.pins', e2.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="" />
+                    </div>
+                    <NumberInput label="Cal Min" value={e.faders.calibration.min_raw} onChange={(v) => updateConfig('io_expander.faders.calibration.min_raw', v)} min={0} max={65535} />
+                    <NumberInput label="Cal Max" value={e.faders.calibration.max_raw} onChange={(v) => updateConfig('io_expander.faders.calibration.max_raw', v)} min={0} max={65535} />
+                  </FormGrid>
+                </TabsContent>
+                <TabsContent value="leds" className="space-y-4 pt-4">
+                  <FormGrid>
+                    <NumberInput label="LED Count" value={e.leds.count} onChange={(v) => updateConfig('io_expander.leds.count', v)} min={0} max={16} />
+                    <div className="sm:col-span-2">
+                      <Label className="text-xs font-medium text-muted-foreground">Expander Pins</Label>
+                      <Input value={e.leds.pins.join(',')} onChange={(e2) => updateConfig('io_expander.leds.pins', e2.target.value.split(',').map((p) => parseInt(p.trim())).filter((n) => !isNaN(n)))} placeholder="" />
+                    </div>
+                  </FormGrid>
+                  {e.ws2812 && (
+                    <>
+                      <Separator />
+                      <h4 className="text-sm font-medium">WS2812 Strip</h4>
+                      <FormGrid>
+                        <NumberInput label="Data Pin (expander)" value={e.ws2812.pin} onChange={(v) => updateConfig('io_expander.ws2812.pin', v)} min={0} max={15} />
+                        <NumberInput label="Pixel Count" value={e.ws2812.pixel_count} onChange={(v) => updateConfig('io_expander.ws2812.pixel_count', v)} min={1} max={256} />
+                        <Select value={e.ws2812.voltage} onValueChange={(v) => updateConfig('io_expander.ws2812.voltage', v)}>
+                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <NumberInput label="Brightness Limit" value={e.ws2812.brightness_limit} onChange={(v) => updateConfig('io_expander.ws2812.brightness_limit', v)} min={0} max={255} />
+                        <Select value={e.ws2812.pixel_order} onValueChange={(v) => updateConfig('io_expander.ws2812.pixel_order', v)} className="sm:col-span-2">
+                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>{PIXEL_ORDERS.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <div className="flex items-center gap-2 sm:col-span-2">
+                          <Checkbox checked={e.ws2812.led_zero_sacrificial} onCheckedChange={(c) => updateConfig('io_expander.ws2812.led_zero_sacrificial', c)} />
+                          <Label className="text-xs text-muted-foreground">Sacrificial LED 0</Label>
+                        </div>
+                      </FormGrid>
+                    </>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </StepContent>
+          )
+        }
+        return (
+          <StepContent title="Keypad & Buttons" icon={Keyboard} description="This architecture doesn't include a keypad or extra buttons.">
+            <Card className="bg-muted/50 border-border">
+              <CardContent className="py-8 text-center">
+                <Keyboard className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
+                <p className="text-muted-foreground">The selected architecture ({ARCHITECTURES.find(a => a.id === arch)?.label}) doesn't have a separate keypad or button board.</p>
+                <p className="text-xs text-muted-foreground mt-2">Click <strong>Next</strong> to continue.</p>
+              </CardContent>
+            </Card>
+          </StepContent>
+        )
+      }
+
+      case 'advanced': {
+        return (
+          <StepContent title="Advanced Settings" icon={Wrench} description="I²C bus, USB MIDI identity, feature toggles, OBS MIDI-MG">
+            <div className="space-y-6">
+              <Section title="Project Info" icon={FileJson} description="Metadata stored in generated headers">
+                <FormGrid>
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Name</Label>
+                    <Input value={config.metadata.name} onChange={(e) => updateConfig('metadata.name', e.target.value)} placeholder="my_reballdeck" />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs font-medium text-muted-foreground">Version</Label>
+                    <Input value={config.metadata.version} onChange={(e) => updateConfig('metadata.version', e.target.value)} placeholder="1.0.0" />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs font-medium text-muted-foreground">Author</Label>
+                    <Input value={config.metadata.author} onChange={(e) => updateConfig('metadata.author', e.target.value)} />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs font-medium text-muted-foreground">Date</Label>
+                    <Input value={config.metadata.date} onChange={(e) => updateConfig('metadata.date', e.target.value)} type="date" />
+                  </div>
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Description</Label>
+                    <Textarea value={config.metadata.description} onChange={(e) => updateConfig('metadata.description', e.target.value)} rows={2} className="min-h-[60px]" />
+                  </div>
+                </FormGrid>
+              </Section>
+
+              <Section title="I²C Bus" icon={SlidersHorizontal} description="Communication between boards">
+                <FormGrid>
+                  <NumberInput label="Address (hex)" value={config.i2c.address} onChange={(v) => updateConfig('i2c.address', v)} min={8} max={119} />
+                  <Select value={config.i2c.frequency_khz.toString()} onValueChange={(v) => updateConfig('i2c.frequency_khz', parseInt(v))}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{I2C_FREQ.map((f) => <SelectItem key={f} value={f.toString()}>{f} kHz</SelectItem>)}</SelectContent>
+                  </Select>
+                  <PinSelect label="SDA GPIO" value={config.i2c.sda_gpio} onChange={(v) => updateConfig('i2c.sda_gpio', v)} />
+                  <PinSelect label="SCL GPIO" value={config.i2c.scl_gpio} onChange={(v) => updateConfig('i2c.scl_gpio', v)} />
+                </FormGrid>
+              </Section>
+
+              <Section title="USB MIDI Identity" icon={Keyboard} description="How the deck appears to your computer">
+                <FormGrid>
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Product Name</Label>
+                    <Input value={config.midi.usb_product_name} onChange={(e) => updateConfig('midi.usb_product_name', e.target.value)} />
+                  </div>
+                  <NumberInput label="Vendor ID (hex)" value={config.midi.vendor_id} onChange={(v) => updateConfig('midi.vendor_id', v)} min={0} max={0xFFFF} />
+                  <NumberInput label="Product ID (hex)" value={config.midi.product_id} onChange={(v) => updateConfig('midi.product_id', v)} min={0} max={0xFFFF} />
+                  <NumberInput label="Channel Base (0-15)" value={config.midi.channel_base} onChange={(v) => updateConfig('midi.channel_base', v)} min={0} max={15} />
+                </FormGrid>
+              </Section>
+
+              <Section title="Feature Toggles" icon={SlidersHorizontal} description="Enable/disable hardware features in generated firmware">
+                <div className="space-y-4">
+                  {[
+                    { title: 'Master Board', features: ['master_display', 'master_encoder', 'master_faders', 'master_leds', 'master_ws2812'] },
+                    { title: 'Slave / Expander', features: ['slave_keypad', 'slave_buttons', 'slave_faders', 'slave_ws2812', 'slave_leds', 'io_expander_keypad', 'io_expander_buttons', 'io_expander_faders', 'io_expander_ws2812', 'io_expander_leds'] },
+                  ].map((group) => (
+                    <div key={group.title} className="space-y-2">
+                      <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{group.title}</h4>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                        {group.features.map((feat) => (
+                          <label key={feat} className="flex items-center gap-2 cursor-pointer">
+                            <Checkbox checked={config.features[feat]} onCheckedChange={(c) => updateConfig(`features.${feat}`, c)} />
+                            <span className="text-sm">{feat.replace(/_/g, ' ').replace(/\w/g, (c) => c.toUpperCase())}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Section>
+
+              <Section title="OBS MIDI-MG Profile" icon={Radio} description="Export MIDI mapping for OBS Studio MIDI-MG plugin">
+                <FormGrid>
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={config.obs_midi_mg.enabled} onCheckedChange={(c) => updateConfig('obs_midi_mg.enabled', c)} />
+                    <span className="text-sm">Enable OBS MIDI-MG Export</span>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Profile Name</Label>
+                    <Input value={config.obs_midi_mg.profile_name} onChange={(e) => updateConfig('obs_midi_mg.profile_name', e.target.value)} placeholder="RebellDeck" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Scene Collection</Label>
+                    <Input value={config.obs_midi_mg.scene_collection} onChange={(e) => updateConfig('obs_midi_mg.scene_collection', e.target.value)} placeholder="Default" />
+                  </div>
+                </FormGrid>
+              </Section>
+            </div>
+          </StepContent>
+        )
+      }
+
+      case 'build': {
+        return (
+          <StepContent title="Build & Flash" icon={HardDrive} description="Generate C headers, compile with PlatformIO, flash to both boards">
+            <div className="space-y-6">
+              <Card className="bg-card border-border">
+                <CardHeader>
+                  <CardTitle className="text-base font-medium flex items-center gap-2">
+                    <Play className="h-4 w-4" /> Generate Headers
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">Runs the Python generator to produce C++ header files from your configuration</p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Button onClick={handleBuild} disabled={buildStatus === 'building'} className="w-full py-3 text-lg">
+                    {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
+                    {buildStatus !== 'building' && <Play className="h-5 w-5 mr-2" />}
+                    {buildStatus === 'building' ? 'Generating...' : 'Generate Headers'}
+                  </Button>
+                  <Progress value={buildProgress} className="h-2" />
+                  {firmwarePath && (
+                    <div className="text-xs text-muted-foreground flex items-center gap-2">
+                      <CheckCircle className="h-3 w-3 text-green-500" />
+                      <span>Headers written to: {firmwarePath}</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {buildStatus === 'success' && firmwarePath && (
+                <Card className="bg-card border-border">
+                  <CardHeader>
+                    <CardTitle className="text-base font-medium flex items-center gap-2">
+                      <Upload className="h-4 w-4" /> Flash Firmware
+                    </CardTitle>
+                    <p className="text-xs text-muted-foreground">Compile with PlatformIO and flash both boards via USB (hold BOOTSEL while plugging in)</p>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <Button onClick={handleFlash} disabled={buildStatus === 'building'} className="w-full py-3 text-lg bg-primary hover:bg-primary/90">
+                      {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
+                      {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
+                      {buildStatus === 'building' ? 'Building & Flashing...' : 'Build & Flash Both Boards'}
+                    </Button>
+                    <Progress value={buildProgress} className="h-2" />
+                  </CardContent>
+                </Card>
+              )}
+
+              {buildOutput && (
+                <Card className="bg-card border-border">
+                  <CardHeader>
+                    <CardTitle className="text-base font-medium flex items-center gap-2">
+                      {buildStatus === 'error' ? <XCircle className="h-4 w-4 text-red-500" /> : buildStatus === 'success' ? <CheckCircle className="h-4 w-4 text-green-500" /> : <Loader2 className="h-4 w-4 animate-spin" />}
+                      Build Output
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <pre className="bg-muted p-3 rounded text-xs font-mono max-h-64 overflow-auto whitespace-pre-wrap text-foreground">{buildOutput}</pre>
+                  </CardContent>
+                </Card>
+              )}
+
+              <Card className="bg-card border-border">
+                <CardHeader>
+                  <CardTitle className="text-base font-medium">Requirements</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Portable Python 3.12 + PlatformIO 6.2 bundled (no install needed)</div>
+                  <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Boards in BOOTSEL mode for flashing (hold BOOTSEL while plugging USB)</div>
+                  <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Firmware repo at <code>../RebellDeck/RebellDeck-v2-Firmware-beta/</code></div>
+                </CardContent>
+              </Card>
+            </div>
+          </StepContent>
+        )
+      }
+
+      default:
+        return <div>Unknown step</div>
+    }
+  }
+
+  return (
+    <div className="flex h-screen bg-background font-sans antialiased">
+      {/* Custom Title Bar - draggable region */}
+      <div className="drag-region fixed top-0 left-0 right-0 h-10 flex items-center justify-between px-4 z-50 bg-background/80 backdrop-blur-sm border-b border-border">
+        <div className="flex items-center gap-2 no-drag">
+          <Zap className="h-5 w-5 text-primary" />
+          <span className="font-semibold text-sm">RebellDeck Configurator</span>
+        </div>
+        <div className="flex items-center gap-1 no-drag">
+          {steps.map((s, i) => (
+            <span key={s.id} className={cn('px-2 py-1 text-xs rounded', i === step ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground/60')}>
+              {i + 1}. {s.label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex h-full pt-10">
+        {/* Left Sidebar - Steps Navigation */}
+        <aside className="w-56 border-r border-border bg-card/50 flex flex-col hidden lg:flex">
+          <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+            {steps.map((s, i) => (
+              <Button
+                key={s.id}
+                variant={i === step ? 'default' : 'ghost'}
+                className={cn('w-full justify-start gap-3 text-left', i === step && 'bg-primary/10 border-l-2 border-l-primary')}
+                onClick={() => setStep(i)}
+              >
+                <div className="flex items-center gap-2 w-6">
+                  {i < step ? (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <span className="w-4 h-4 flex items-center justify-center text-xs font-medium text-muted-foreground">
+                      {i + 1}
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{s.label}</p>
+                  <p className="text-xs text-muted-foreground truncate">{s.desc}</p>
+                </div>
+                <s.icon className="h-4 w-4 text-muted-foreground" />
+              </Button>
+            ))}
+          </nav>
+          <div className="p-3 border-t border-border text-xs text-muted-foreground flex items-center gap-2">
+            <FileJson className="h-3 w-3" />
+            <span>Config: {config.architecture.replace(/_/g, ' ')}</span>
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <main className="flex-1 flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
+            {renderStep()}
+          </div>
+
+          {/* Bottom Navigation Bar */}
+          <div className="p-4 border-t border-border bg-card/50 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => { const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${config.metadata.name || 'config'}.json`; a.click(); URL.revokeObjectURL(url) }}><FileJson className="h-4 w-4 mr-2" />Export</Button>
+              <Button variant="outline" onClick={() => { const input = document.createElement('input'); input.type = 'file'; input.accept = '.json'; input.onchange = (e) => { const file = (e.target as HTMLInputElement).files?.[0]; if (file) { const reader = new FileReader(); reader.onload = () => { try { const loaded = JSON.parse(reader.result as string); setConfig(loaded); setStep(0) } catch { alert('Invalid JSON') } }; reader.readAsText(file) } }; input.click() }}><FolderOpen className="h-4 w-4 mr-2" />Import</Button>
+            </div>
+            <div className="flex items-center gap-2">
+              {step > 0 && (
+                <Button variant="outline" onClick={goBack} className="gap-2"><ArrowLeft className="h-4 w-4" />Back</Button>
+              )}
+              {step < steps.length - 1 ? (
+                <Button onClick={goNext} className="gap-2">Next<ArrowRight className="h-4 w-4" /></Button>
+              ) : (
+                <Button onClick={handleBuild} disabled={buildStatus === 'building'} className="gap-2 bg-primary hover:bg-primary/90">
+                  {buildStatus === 'building' && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {buildStatus !== 'building' && <Play className="h-4 w-4" />}
+                  Generate & Build
+                </Button>
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export default App

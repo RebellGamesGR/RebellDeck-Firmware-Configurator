@@ -44,6 +44,13 @@
     ],
     "extraResources": [
       {
+        "from": "build-resources/runtime",
+        "to": "runtime",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
         "from": "../generator",
         "to": "generator",
         "filter": [
