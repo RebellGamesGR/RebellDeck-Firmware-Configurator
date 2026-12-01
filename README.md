@@ -155,8 +155,12 @@ Keypad matrix (rows, columns, row/column pins, diodes) and extra buttons.
 I²C bus, USB MIDI identity, feature flags and the OBS MIDI-MG profile.
 
 ### Step 11: Build & Flash
-- **Generate Headers** — pipes the live wizard state into `generator/cli.py` and writes the C++ headers
-- **Build & Flash** — PlatformIO compiles and uploads both firmwares
+- **Generate Headers** — pipes the live wizard state into `generator/cli.py` and writes the C++ headers to `%APPDATA%`
+- **Firmware Project** — pick your RebellDeck firmware checkout (the folder with `platformio.ini`); the generated
+  headers are copied into its `include/` folder
+- **Build & Flash** — PlatformIO compiles `master` (and `slave` on dual architectures) and uploads over USB
+
+Put the boards in BOOTSEL mode before flashing.
 
 ## Configuration Schema
 

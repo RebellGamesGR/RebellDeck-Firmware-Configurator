@@ -319,6 +319,7 @@ function StepContent({ title, icon: Icon, description, children }: { title: stri
 export default function App() {
   const [config, setConfig] = useState<Config>(() => createDefaultConfig('dual_pico'))
   const [step, setStep] = useState(0)
+  const [firmwareProject, setFirmwareProject] = useState<string>(() => localStorage.getItem('rebelldeck.firmwareProject') || '')
   const [buildStatus, setBuildStatus] = useState<'idle' | 'building' | 'success' | 'error'>('idle')
   const [buildOutput, setBuildOutput] = useState('')
   const [buildProgress, setBuildProgress] = useState(0)
@@ -432,35 +433,66 @@ export default function App() {
 
   const handleFlash = async () => {
     if (!firmwarePath) return
+    if (!firmwareProject) {
+      setBuildStatus('error')
+      setBuildOutput('Select your RebellDeck firmware folder first (the one containing platformio.ini).')
+      return
+    }
     setBuildStatus('building')
-    setBuildOutput('Starting PlatformIO build and flash...')
-    setBuildProgress(10)
+    setBuildOutput('Copying generated headers into the firmware project...')
+    setBuildProgress(5)
     try {
       const paths = await window.electron.app.getPaths()
-      const projectRoot = paths.resources
+
+      // The firmware project must be a real PlatformIO project
+      const pioIni = await window.electron.fs.readFile(`${firmwareProject}\\platformio.ini`)
+      if (!(pioIni as any).success) {
+        throw new Error(`No platformio.ini in ${firmwareProject} — pick the RebellDeck firmware folder`)
+      }
+
+      // Copy generated headers into <project>/include
+      const HEADER_NAMES = [
+        'rebeldeck_common_config.h',
+        'rebeldeck_board0_config.h',
+        'rebeldeck_board1_config.h',
+        'rebeldeck_controls_config.h',
+        'rebeldeck_obs_config.h',
+      ]
+      for (const name of HEADER_NAMES) {
+        const src = await window.electron.fs.readFile(`${firmwarePath}\\${name}`)
+        if (!(src as any).success) throw new Error(`Missing generated header: ${name}`)
+        const dst = await window.electron.fs.writeFile(`${firmwareProject}\\include\\${name}`, (src as any).content)
+        if (!(dst as any).success) throw new Error(`Could not write ${name}: ${(dst as any).error}`)
+      }
+      setBuildProgress(15)
+      setBuildOutput('\u2713 Headers installed\nStarting PlatformIO...')
+
       const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
       const pythonCheck = await window.electron.fs.readFile(pythonExe)
-      const useBundled = pythonCheck.success
+      const useBundled = (pythonCheck as any).success
       const pioCmd = useBundled ? pythonExe : 'pio'
       const pioArgs = useBundled ? ['-m', 'platformio'] : []
 
-      const result = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'master'], { cwd: projectRoot })
-      if (result.code !== 0) throw new Error('Master build failed: ' + result.stderr)
-      setBuildProgress(50)
-      setBuildOutput('\u2713 Master build complete\nBuilding slave...')
+      const envs = config.architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
+      let progress = 20
+      for (const env of envs) {
+        setBuildOutput(`Building ${env}...`)
+        const build = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env], { cwd: firmwareProject })
+        if (build.code !== 0) throw new Error(`${env} build failed:\n${build.stderr || build.stdout}`)
+        progress += 20
+        setBuildProgress(progress)
 
-      const result2 = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'slave'], { cwd: projectRoot })
-      if (result2.code !== 0) throw new Error('Slave build failed: ' + result2.stderr)
-      setBuildProgress(80)
-      setBuildOutput('\u2713 Slave build complete\nFlashing...')
-
-      const result3 = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'master', '-t', 'upload'], { cwd: projectRoot })
-      if (result3.code !== 0) throw new Error('Master flash failed: ' + result3.stderr)
-      const result4 = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', 'slave', '-t', 'upload'], { cwd: projectRoot })
-      if (result4.code !== 0) throw new Error('Slave flash failed: ' + result4.stderr)
+        setBuildOutput(`\u2713 ${env} built\nFlashing ${env}...`)
+        const upload = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env, '-t', 'upload'], { cwd: firmwareProject })
+        if (upload.code !== 0) {
+          throw new Error(`${env} upload failed (is the board in BOOTSEL mode?):\n${upload.stderr || upload.stdout}`)
+        }
+        progress += 20
+        setBuildProgress(progress)
+      }
 
       setBuildProgress(100)
-      setBuildOutput('\u2713 Flash complete!')
+      setBuildOutput(`\u2713 Flash complete (${envs.join(' + ')})`)
       setBuildStatus('success')
     } catch (e: any) {
       setBuildStatus('error')
@@ -1090,20 +1122,58 @@ export default function App() {
                 </CardContent>
               </Card>
 
-              {buildStatus === 'success' && firmwarePath && (
+              <Card className="bg-card border-border shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base font-semibold flex items-center gap-2">
+                    <FolderOpen className="h-4 w-4 text-primary" /> Step 2: Firmware Project
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">Folder containing platformio.ini — generated headers are copied into its include/ before building</p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={async () => {
+                      const res: any = await window.electron.dialog.openFile({
+                        properties: ['openDirectory'],
+                        title: 'Select the RebellDeck firmware folder',
+                      })
+                      if (!res?.canceled && res?.filePaths?.[0]) {
+                        setFirmwareProject(res.filePaths[0])
+                        localStorage.setItem('rebelldeck.firmwareProject', res.filePaths[0])
+                      }
+                    }}
+                  >
+                    <FolderOpen className="h-4 w-4 mr-2" />{firmwareProject ? 'Change Firmware Folder' : 'Select Firmware Folder'}
+                  </Button>
+                  {firmwareProject ? (
+                    <div className="text-xs text-muted-foreground flex items-center gap-2 p-3 bg-muted/30 rounded border border-border">
+                      <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
+                      <code className="text-foreground break-all">{firmwareProject}</code>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-amber-500">Not selected — flashing is disabled until you pick the firmware folder.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {firmwarePath && (
                 <Card className="bg-card border-border shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
-                      <Upload className="h-4 w-4 text-primary" /> Step 2: Compile & Flash (PlatformIO)
+                      <Upload className="h-4 w-4 text-primary" /> Step 3: Compile & Flash (PlatformIO)
                     </CardTitle>
-                    <p className="text-xs text-muted-foreground">Compiles firmware and flashes RP2040 / RP2350 boards via USB</p>
+                    <p className="text-xs text-muted-foreground">
+                      Builds {config.architecture.startsWith('dual') ? 'master + slave' : 'master'} and uploads over USB
+                    </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <Button onClick={handleFlash} disabled={buildStatus === 'building'} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
+                    <Button onClick={handleFlash} disabled={buildStatus === 'building' || !firmwareProject} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
-                      {buildStatus === 'building' ? 'Compiling & Flashing...' : 'Build & Flash Both Boards'}
+                      {buildStatus === 'building' ? 'Compiling & Flashing...' : `Build & Flash ${config.architecture.startsWith('dual') ? 'Both Boards' : 'Board'}`}
                     </Button>
+                    <p className="text-xs text-muted-foreground">Put the board(s) in BOOTSEL mode before flashing.</p>
                   </CardContent>
                 </Card>
               )}
