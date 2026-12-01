@@ -155,6 +155,84 @@ function findPinConflicts(uses: PinUse[]): Array<{ board: PinUse['board']; pin: 
     .sort((a, b) => (a.board === b.board ? a.pin - b.pin : a.board.localeCompare(b.board)))
 }
 
+/** A self-contained, print-friendly wiring sheet: pin tables per board, the
+ * I2C link, spare pins and the MIDI map. Hand it to whoever is soldering. */
+function buildWiringSheet(config: Config): string {
+  const uses = collectPinUses(config)
+  const boards: Array<[BoardComponents | undefined, 'Master' | 'Slave']> = [
+    [config.master, 'Master'],
+    [config.slave, 'Slave'],
+  ]
+
+  const rowsFor = (name: 'Master' | 'Slave', board: BoardComponents) => {
+    const byPin = new Map<number, string[]>()
+    for (const use of uses.filter((u) => u.board === name)) {
+      byPin.set(use.pin, [...(byPin.get(use.pin) ?? []), use.label])
+    }
+    const pins = [...byPin.entries()].sort((a, b) => a[0] - b[0])
+    const spare = Array.from({ length: 30 }, (_, i) => i).filter((p) => !byPin.has(p))
+    return { pins, spare, board }
+  }
+
+  const boardSection = (name: 'Master' | 'Slave', board: BoardComponents) => {
+    const { pins, spare } = rowsFor(name, board)
+    return `<section>
+      <h2>${name} board <span class="muted">(${config.architecture.includes('pico2') ? 'RP2350 Pico 2' : 'RP2040 Pico'})</span></h2>
+      <table>
+        <thead><tr><th>GPIO</th><th>Connected to</th></tr></thead>
+        <tbody>
+          ${pins.map(([pin, labels]) => `<tr><td class="pin">GP${pin}</td><td>${labels.join(' · ')}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      <p class="muted">Spare GPIO: ${spare.map((p) => `GP${p}`).join(', ') || 'none'}</p>
+    </section>`
+  }
+
+  const masterSection = config.master ? boardSection('Master', config.master) : ''
+  const slaveSection = config.slave ? boardSection('Slave', config.slave) : ''
+
+  const map = config.midi.mappings as any
+  const midiRows = Object.entries(map || {})
+    .map(([group, m]: [string, any]) => {
+      const address = m.base_note !== undefined ? `notes ${m.base_note}+` : `CC ${m.base_cc ?? m.cc ?? '?'}+`
+      return `<tr><td>${group.replace(/_/g, ' ')}</td><td>${address}</td><td>ch ${Number(m.channel ?? 0) + 1}</td></tr>`
+    })
+    .join('')
+
+  return `<!doctype html>
+<html><head><meta charset="utf-8">
+<title>${config.metadata.name} — wiring sheet</title>
+<style>
+  body { font: 13px/1.5 -apple-system, Segoe UI, Roboto, sans-serif; margin: 32px; color: #111; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; }
+  .muted { color: #666; font-weight: 400; }
+  table { border-collapse: collapse; width: 100%; max-width: 640px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  .pin { font-family: ui-monospace, Consolas, monospace; width: 80px; }
+  .note { margin-top: 28px; padding: 10px 12px; background: #f6f6f6; border-left: 3px solid #999; max-width: 640px; }
+  @media print { body { margin: 12mm; } }
+</style></head>
+<body>
+  <h1>${config.metadata.name}</h1>
+  <p class="muted">${config.architecture} · ${config.metadata.description || ''}</p>
+  ${masterSection}
+  ${slaveSection}
+  <section>
+    <h2>Interconnect</h2>
+    <table><tbody>
+      <tr><td class="pin">GP${config.i2c.sda_gpio} / GP${config.i2c.scl_gpio}</td><td>I2C bus, address 0x${config.i2c.address.toString(16).toUpperCase()}, ${config.i2c.frequency_khz} kHz, 4.7k pull-ups</td></tr>
+    </tbody></table>
+  </section>
+  <section>
+    <h2>MIDI map</h2>
+    <table><thead><tr><th>Control</th><th>Address</th><th>Channel</th></tr></thead><tbody>${midiRows}</tbody></table>
+  </section>
+  <p class="note">Pin assignments are recorded from the physical board. Changing them here does not move the wiring.</p>
+</body></html>`
+}
+
 function PinConflictBanner({ conflicts }: { conflicts: Array<{ board: PinUse['board']; pin: number; uses: PinUse[] }> }) {
   if (conflicts.length === 0) return null
   return (
@@ -1672,6 +1750,16 @@ export default function App() {
                   }
                   input.click()
                 }}><FolderOpen className="h-3.5 w-3.5 mr-1.5" />Import</Button>
+                <Button variant="outline" size="sm" title="Open a printable wiring sheet" onClick={() => {
+                  const html = buildWiringSheet(config)
+                  const blob = new Blob([html], { type: 'text/html' })
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = `${(config.metadata.name || 'rebelldeck').replace(/\s+/g, '_')}_wiring.html`
+                  a.click()
+                  URL.revokeObjectURL(url)
+                }}><Grid3X3 className="h-3.5 w-3.5 mr-1.5" />Wiring</Button>
                 <Button variant="outline" size="sm" onClick={undo} title="Undo (Ctrl+Z)">
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
