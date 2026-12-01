@@ -188,13 +188,19 @@ board under `master` and `slave`; `slave` is only present for dual architectures
     "buttons": { "enabled": false, "count": 0, "pins": [] }
   },
   "slave": { "...": "same seven blocks" },
-  "i2c": { "address": 8, "frequency_khz": 400, "sda_gpio": 20, "scl_gpio": 21 },
+  "i2c": { "address": 8, "frequency_khz": 400, "sda_gpio": 0, "scl_gpio": 1 },
   "midi": { "usb_product_name": "RebellDeck", "vendor_id": 4609, "product_id": 19780, "channel_base": 0 },
-  "features": { "midi_output": true, "layer_support": true, "...": "..." },
+  "features": { "midi_output": true, "obs_integration": true, "...": "..." },
   "pullup_global": { "enabled": true, "voltage": "3V3" },
   "obs_midi_mg": { "enabled": true, "profile_name": "RebellDeck Profile", "scene_collection": "Main" }
 }
 ```
+
+Feature flags cover only what the firmware implements. Layers, macros, SysEx, NRPN,
+Bluetooth MIDI, Wi-Fi and fader motorisation were removed from the schema in v1.2.0 —
+the firmware has no code for them, so a toggle would have been a lie. The firmware's
+`capabilities.json` lists them under `not_implemented`, and the app reads that file to
+grey out anything the selected build does not honour.
 
 **Rotation** is stored as `0` / `1` / `2` / `3` (= 0° / 90° / 180° / 270°) so the generated
 headers stay firmware-compatible; the UI shows degrees.

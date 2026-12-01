@@ -209,7 +209,7 @@
     },
     "features": {
       "type": "object",
-      "description": "Firmware feature flags - user chooses what functionality to include",
+      "description": "Feature flags consumed by the generator. Only capabilities the firmware actually implements are listed; layers, macros, SysEx, NRPN, Bluetooth MIDI, Wi-Fi and fader motorisation were removed because the firmware has no code for them.",
       "additionalProperties": false,
       "properties": {
         "midi_output": {
@@ -237,45 +237,10 @@
           "default": true,
           "description": "Use encoder for menu navigation"
         },
-        "fader_motorization": {
-          "type": "boolean",
-          "default": false,
-          "description": "Support for motorized faders (future)"
-        },
         "led_feedback": {
           "type": "boolean",
           "default": true,
           "description": "LED visual feedback for controls"
-        },
-        "layer_support": {
-          "type": "boolean",
-          "default": true,
-          "description": "Multiple MIDI layers/pages"
-        },
-        "macro_support": {
-          "type": "boolean",
-          "default": false,
-          "description": "Macro/sequence recording"
-        },
-        "sys_ex_support": {
-          "type": "boolean",
-          "default": false,
-          "description": "SysEx message support"
-        },
-        "nrpn_support": {
-          "type": "boolean",
-          "default": false,
-          "description": "NRPN parameter control"
-        },
-        "bluetooth_midi": {
-          "type": "boolean",
-          "default": false,
-          "description": "BLE MIDI (requires Pico W)"
-        },
-        "wifi_config": {
-          "type": "boolean",
-          "default": false,
-          "description": "WiFi configuration portal (requires Pico W)"
         },
         "eeprom_persistence": {
           "type": "boolean",

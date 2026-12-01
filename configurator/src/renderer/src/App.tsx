@@ -210,9 +210,8 @@ function createDefaultConfig(arch: ArchitectureId): Config {
       master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,
       slave_keypad: true, slave_buttons: true, slave_faders: false, slave_ws2812: false, slave_leds: false,
       midi_output: true, midi_input: false, obs_integration: true, display_menu_system: true,
-      encoder_navigation: true, fader_motorization: false, led_feedback: true, layer_support: true,
-      macro_support: false, sys_ex_support: false, nrpn_support: false, bluetooth_midi: false,
-      wifi_config: false, eeprom_persistence: true, boot_animation: true, idle_screensaver: true,
+      encoder_navigation: true, led_feedback: true,
+      eeprom_persistence: true, boot_animation: true, idle_screensaver: true,
     },
     pullup_global: { enabled: true, voltage: '3V3' },
   }
