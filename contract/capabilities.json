@@ -1,0 +1,173 @@
+{
+  "contract_version": 1,
+  "description": "Machine-readable capability contract between this firmware and the RebellDeck Firmware Configurator. The configurator reads this file from the firmware folder and refuses to offer options this build does not honour. Bump contract_version only together with kExpectedContractVersion in include/rebeldeck_contract.h and the generator's emitted REBELDECK_CONTRACT_VERSION.",
+  "firmware_name": "RebellDeck v2 Firmware",
+  "firmware_version": "2.0.0",
+  "architectures": [
+    "single_pico",
+    "dual_pico",
+    "single_pico2",
+    "dual_pico2"
+  ],
+  "boards": {
+    "count_max": 2,
+    "roles": [
+      "master",
+      "slave"
+    ],
+    "note": "Both PlatformIO environments always compile; a single-board build still needs a board 1 header because include/rebeldeck_config.h includes it unconditionally."
+  },
+  "features": {
+    "boot_animation": true,
+    "display_menu_system": true,
+    "eeprom_persistence": true,
+    "encoder_navigation": true,
+    "idle_screensaver": true,
+    "led_feedback": true,
+    "master_display": true,
+    "master_encoder": true,
+    "master_faders": true,
+    "master_leds": true,
+    "master_ws2812": true,
+    "midi_input": true,
+    "midi_output": true,
+    "obs_integration": true,
+    "slave_buttons": true,
+    "slave_faders": true,
+    "slave_keypad": true,
+    "slave_leds": true,
+    "slave_ws2812": true
+  },
+  "components": {
+    "display": {
+      "supported": true,
+      "controllers": [
+        "ST7789V2",
+        "ST7789V3"
+      ],
+      "note": "ST77xx only; the controller choice is informational, the pins and size are used"
+    },
+    "encoder": {
+      "supported": true,
+      "count_per_board": 1
+    },
+    "faders": {
+      "supported": true,
+      "count_per_board_max": 3,
+      "adc_bits": 12
+    },
+    "leds": {
+      "supported": true,
+      "count_per_board_max": 6
+    },
+    "ws2812": {
+      "supported": true,
+      "pixel_orders": [
+        "GRB",
+        "RGB",
+        "BRG",
+        "BGR"
+      ],
+      "note": "pixel order and pixel count are compile-time; brightness, power limit and effect are runtime/preset-owned"
+    },
+    "keypad": {
+      "supported": true,
+      "rows": 4,
+      "cols": 4
+    },
+    "buttons": {
+      "supported": true,
+      "count_per_board_max": 6
+    }
+  },
+  "config_honoured": [
+    "architecture",
+    "i2c.address",
+    "i2c.frequency_khz",
+    "midi.usb_product_name",
+    "midi.vendor_id",
+    "midi.product_id",
+    "midi.channel_base",
+    "obs_midi_mg.enabled",
+    "obs_midi_mg.profile_name",
+    "master.display.width",
+    "master.display.height",
+    "master.display.rotation",
+    "master.display.pins.*",
+    "master.display.spi.frequency_mhz",
+    "master.encoder.pin_a",
+    "master.encoder.pin_b",
+    "master.encoder.pin_btn",
+    "master.encoder.quadrature_states_per_detent",
+    "master.encoder.pulses_per_revolution",
+    "master.faders.count",
+    "master.faders.pins",
+    "master.faders.adc_bits",
+    "master.faders.calibration.*",
+    "master.leds.count",
+    "master.leds.pins",
+    "master.ws2812.pin",
+    "master.ws2812.pixel_count",
+    "master.ws2812.pixel_order",
+    "slave.faders.pins",
+    "slave.faders.calibration.*",
+    "slave.keypad.rows",
+    "slave.keypad.cols",
+    "slave.keypad.row_pins",
+    "slave.keypad.col_pins",
+    "slave.buttons.count",
+    "slave.buttons.pins",
+    "slave.ws2812.pin",
+    "slave.ws2812.pixel_count",
+    "slave.ws2812.pixel_order",
+    "slave.ws2812.led_zero_sacrificial",
+    "i2c.sda_gpio",
+    "i2c.scl_gpio",
+    "midi.mappings.encoder",
+    "midi.mappings.master_faders",
+    "midi.mappings.slave_faders",
+    "midi.mappings.slave_buttons",
+    "midi.mappings.slave_keypad"
+  ],
+  "config_ignored": {
+    "features.*": "The firmware reads no kFeature* constants; the feature block is documentation until wired.",
+    "pullup_global.*": "Inputs are configured with internal pull-ups in code; the value is not read.",
+    "master.encoder.pullup_external": "Encoder pins are always INPUT_PULLUP in code.",
+    "master.encoder.voltage_supply": "Not read.",
+    "slave.buttons.pullup": "Buttons are always INPUT_PULLUP in code.",
+    "master.faders.noise_filter": "Filtering is a software moving average (kFaderFilterShift); the RC values document the hardware and are not read.",
+    "slave.faders.noise_filter": "Filtering is a software moving average (kFaderFilterShift); the RC values document the hardware and are not read.",
+    "*.leds.brightness_limit": "RGB brightness is runtime/preset-owned and pushed over I2C.",
+    "slave.keypad.diodes": "Read but assumed; the scan drives one row low at a time either way.",
+    "slave.ws2812.voltage": "Not read."
+  },
+  "hardware_fixed": {
+    "i2c_pins": {
+      "sda": 0,
+      "scl": 1,
+      "pullup": "external 4.7k"
+    },
+    "pullups": "internal",
+    "neopixel_timing": "NEO_KHZ800",
+    "display_bus": "SPI",
+    "source": "Measured from the physical RebellDeck v2 prototype by its builder: I2C on GP0/GP1 with 4.7k external pull-ups."
+  },
+  "persistence": {
+    "preset_slots": 4,
+    "storage": "EEPROM",
+    "note": "Presets are seeded from the compile-time constants on first boot and persist afterwards, so regenerated MIDI mappings only take effect after a factory reset or preset migration.",
+    "config_revision": "A regenerated config reapplies the MIDI mappings on boot when its revision differs; brightness, RGB and view settings survive."
+  },
+  "not_implemented": {
+    "note": "Removed from the config schema on the maintainer's instruction: the firmware has no code for these, so shipping a toggle was misleading.",
+    "flags": [
+      "layer_support",
+      "macro_support",
+      "sys_ex_support",
+      "nrpn_support",
+      "bluetooth_midi",
+      "wifi_config",
+      "fader_motorization"
+    ]
+  }
+}

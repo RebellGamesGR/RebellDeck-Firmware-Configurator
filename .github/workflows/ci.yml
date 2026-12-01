@@ -11,12 +11,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  generator:
+  contract:
     name: Generator + contract
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -24,28 +23,11 @@ jobs:
       - name: Install dependencies
         run: pip install jsonschema
 
-      # The firmware owns the symbol contract; the generator has to match it.
-      - name: Fetch firmware contract
-        run: |
-          git clone --depth 1 https://github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git firmware
-          cd firmware
-          git fetch --depth 1 origin gen-firm && git checkout gen-firm || echo "gen-firm not published yet; using the default branch"
-          test -f capabilities.json
-
-      - name: Validate and generate every example
-        run: |
-          set -euo pipefail
-          for cfg in examples/*.json; do
-            out="$(mktemp -d)"
-            python generator/cli.py --config "$cfg" --out "$out"
-            test "$(ls "$out" | wc -l)" -eq 5
-          done
-
-      - name: Header contract
-        run: python scripts/verify_headers.py --firmware firmware
-
-      - name: Capability manifest
-        run: python firmware/scripts/test_capabilities.py --schema schema/rebelldeck.schema.json
+      # The firmware repo is private, so its symbol list and capability manifest
+      # travel with this repo under contract/. Refresh them with
+      # scripts/sync_firmware_contract.py after changing the firmware.
+      - name: Validate examples against the firmware contract
+        run: python scripts/check_contract.py
 
   renderer:
     name: Renderer build
@@ -65,24 +47,42 @@ jobs:
   firmware-compile:
     name: Compile generated headers
     runs-on: ubuntu-latest
-    needs: generator
+    needs: contract
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      # Cloning the private firmware needs a token. Without the secret this job
+      # reports a skip rather than failing.
+      - name: Check for firmware token
+        id: token
+        env:
+          FIRMWARE_TOKEN: ${{ secrets.FIRMWARE_TOKEN }}
+        run: |
+          if [ -n "$FIRMWARE_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::FIRMWARE_TOKEN is not set, so compilation is skipped. Add a token with read access to RebellDeck-v2-Firmware to enable it."
+          fi
+
       - name: Install PlatformIO
+        if: steps.token.outputs.available == 'true'
         run: pip install platformio jsonschema
 
-      - name: Fetch firmware
+      - name: Clone firmware
+        if: steps.token.outputs.available == 'true'
+        env:
+          FIRMWARE_TOKEN: ${{ secrets.FIRMWARE_TOKEN }}
         run: |
-          git clone https://github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git firmware
+          git clone --quiet "https://x-access-token:${FIRMWARE_TOKEN}@github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git" firmware
           cd firmware
-          git fetch origin gen-firm && git checkout gen-firm || echo "gen-firm not published yet; using the default branch"
+          git fetch --quiet origin gen-firm && git checkout --quiet gen-firm || echo "gen-firm not published; using the default branch"
 
       - name: Cache PlatformIO
+        if: steps.token.outputs.available == 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -92,10 +92,10 @@ jobs:
           restore-keys: pio-${{ runner.os }}-
 
       - name: Resolve dependencies
+        if: steps.token.outputs.available == 'true'
         run: pio pkg install -e master
         working-directory: firmware
 
-      # Each example is swapped into include/ with restore, so this proves the
-      # generated headers actually build the firmware, not just parse.
       - name: Swap in generated headers and compile
-        run: python scripts/verify_headers.py --firmware firmware --compile
+        if: steps.token.outputs.available == 'true'
+        run: python scripts/check_contract.py --compile --firmware firmware
