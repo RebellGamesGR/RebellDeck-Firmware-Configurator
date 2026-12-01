@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react'
+import React, { useState, useCallback, useEffect, useMemo } from 'react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs'
 import { Button } from './components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './components/ui/card'
@@ -57,6 +57,46 @@ type Config = BaseConfig & {
   architecture: ArchitectureId
   master: MasterConfig
   slave?: SlaveConfig
+}
+
+// Contract between the generator and the firmware. capabilities.json ships in
+// the firmware folder; the app reads it to stop offering options that build
+// does not honour. Bump together with CONTRACT_VERSION in generator/cli.py and
+// kExpectedContractVersion in the firmware's include/rebeldeck_contract.h.
+const APP_CONTRACT_VERSION = 1
+
+interface FirmwareCapabilities {
+  contract_version: number
+  firmware_name?: string
+  firmware_version?: string
+  features?: Record<string, boolean>
+  config_honoured?: string[]
+  config_ignored?: Record<string, string>
+}
+
+function matchesConfigPath(pattern: string, path: string): boolean {
+  const patternParts = pattern.split('.')
+  const pathParts = path.split('.')
+  if (patternParts.length !== pathParts.length) return false
+  return patternParts.every((part, i) => part === '*' || part === pathParts[i])
+}
+
+/** Reason the firmware does not read this setting, or null when it does. */
+function firmwareIgnores(caps: FirmwareCapabilities | null, path: string): string | null {
+  if (!caps?.config_ignored) return null
+  for (const [pattern, reason] of Object.entries(caps.config_ignored)) {
+    if (path === pattern || path.startsWith(pattern + '.') || matchesConfigPath(pattern, path)) return reason
+  }
+  return null
+}
+
+function FirmwareFixed({ reason }: { reason?: string | null }) {
+  if (!reason) return null
+  return (
+    <p className="text-[11px] leading-snug text-amber-500">
+      Fixed by firmware — {reason}
+    </p>
+  )
 }
 
 const DISPLAY_CONTROLLERS = ['ST7789V2', 'ST7789V3']
@@ -320,6 +360,8 @@ export default function App() {
   const [config, setConfig] = useState<Config>(() => createDefaultConfig('dual_pico'))
   const [step, setStep] = useState(0)
   const [firmwareProject, setFirmwareProject] = useState<string>(() => localStorage.getItem('rebelldeck.firmwareProject') || '')
+  const [capabilities, setCapabilities] = useState<FirmwareCapabilities | null>(null)
+  const [capabilityStatus, setCapabilityStatus] = useState<string>('No firmware folder selected yet.')
   const [buildStatus, setBuildStatus] = useState<'idle' | 'building' | 'success' | 'error'>('idle')
   const [buildOutput, setBuildOutput] = useState('')
   const [buildProgress, setBuildProgress] = useState(0)
@@ -402,6 +444,40 @@ export default function App() {
     if (currentStep.id.startsWith('master_')) return 0
     return selectedPreviewBoard
   }, [currentStep.id, selectedPreviewBoard])
+
+  // Firmware capability contract, read from the chosen firmware folder
+  const loadCapabilities = useCallback(async (dir: string) => {
+    if (!dir) {
+      setCapabilities(null)
+      setCapabilityStatus('No firmware folder selected yet.')
+      return
+    }
+    const res: any = await window.electron.fs.readFile(`${dir}\\capabilities.json`)
+    if (!res?.success) {
+      setCapabilities(null)
+      setCapabilityStatus('No capabilities.json in that folder — options cannot be verified against this firmware.')
+      return
+    }
+    try {
+      const caps = JSON.parse(res.content) as FirmwareCapabilities
+      setCapabilities(caps)
+      const supported = Object.values(caps.features || {}).filter(Boolean).length
+      setCapabilityStatus(
+        caps.contract_version === APP_CONTRACT_VERSION
+          ? `Contract v${caps.contract_version} matches — ${supported} features supported by this firmware.`
+          : `Contract v${caps.contract_version} does not match this app (v${APP_CONTRACT_VERSION}). Regenerate the headers with a matching configurator.`
+      )
+    } catch (e: any) {
+      setCapabilities(null)
+      setCapabilityStatus(`capabilities.json could not be parsed: ${e.message}`)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (firmwareProject) loadCapabilities(firmwareProject)
+  }, [firmwareProject, loadCapabilities])
+
+  const contractMismatch = !!capabilities && capabilities.contract_version !== APP_CONTRACT_VERSION
 
   // Build & Flash
   const handleBuild = async () => {
@@ -547,8 +623,9 @@ export default function App() {
             <Section title="Global Pull-up Resistor Settings" icon={Battery} description="Configure internal pull-up resistors for GPIO inputs. Most buttons/encoders need pull-ups unless external resistors are fitted on your PCB.">
               <FormGrid>
                 <div className="flex items-center gap-2 sm:col-span-2">
-                  <Checkbox checked={config.pullup_global.enabled} onCheckedChange={(c) => updateConfig('pullup_global.enabled', c)} />
+                  <Checkbox checked={config.pullup_global.enabled} disabled={!!firmwareIgnores(capabilities, 'pullup_global.enabled')} onCheckedChange={(c) => updateConfig('pullup_global.enabled', c)} />
                   <Label className="text-sm font-medium">Enable Internal Pull-up Resistors (all input GPIOs)</Label>
+                  <FirmwareFixed reason={firmwareIgnores(capabilities, 'pullup_global.enabled')} />
                 </div>
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Pull-up Voltage</Label>
@@ -724,8 +801,9 @@ export default function App() {
                 </Select>
               </div>
               <div className="flex items-center gap-2 sm:col-span-2 pt-2">
-                <Checkbox checked={m.encoder.pullup_external} onCheckedChange={(c) => updateConfig('master.encoder.pullup_external', c)} />
+                <Checkbox checked={m.encoder.pullup_external} disabled={!!firmwareIgnores(capabilities, 'master.encoder.pullup_external')} onCheckedChange={(c) => updateConfig('master.encoder.pullup_external', c)} />
                 <Label className="text-xs text-muted-foreground">External pull-up resistors fitted on PCB</Label>
+                <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.encoder.pullup_external')} />
               </div>
             </FormGrid>
           </StepContent>
@@ -758,9 +836,10 @@ export default function App() {
             <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Add RC low-pass filter on fader ADC inputs to reduce noise. Requires external capacitor + resistor on each fader pin.">
               <FormGrid>
                 <div className="flex items-center gap-2 sm:col-span-2">
-                  <Checkbox checked={m.faders.noise_filter.enabled} onCheckedChange={(c) => updateConfig('master.faders.noise_filter.enabled', c)} />
+                  <Checkbox checked={m.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'master.faders.noise_filter')} onCheckedChange={(c) => updateConfig('master.faders.noise_filter.enabled', c)} />
                   <Label className="text-sm font-medium">Enable Noise Filter Capacitors on Fader ADC Pins</Label>
                 </div>
+                <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.faders.noise_filter')} />
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={m.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>
@@ -928,9 +1007,10 @@ export default function App() {
             <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Add RC low-pass filter on fader ADC inputs to reduce noise.">
               <FormGrid>
                 <div className="flex items-center gap-2 sm:col-span-2">
-                  <Checkbox checked={s.faders.noise_filter.enabled} onCheckedChange={(c) => updateConfig('slave.faders.noise_filter.enabled', c)} />
+                  <Checkbox checked={s.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'slave.faders.noise_filter')} onCheckedChange={(c) => updateConfig('slave.faders.noise_filter.enabled', c)} />
                   <Label className="text-sm font-medium">Enable Noise Filter Capacitors on Fader ADC Pins</Label>
                 </div>
+                <FirmwareFixed reason={firmwareIgnores(capabilities, 'slave.faders.noise_filter')} />
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={s.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('slave.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!s.faders.noise_filter.enabled}>
@@ -1056,8 +1136,14 @@ export default function App() {
                       <SelectContent>{I2C_FREQ.map((f) => <SelectItem key={f} value={f.toString()}>{f} kHz</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
-                  <PinSelect label="SDA GPIO" value={config.i2c.sda_gpio} onChange={(v) => updateConfig('i2c.sda_gpio', v)} />
-                  <PinSelect label="SCL GPIO" value={config.i2c.scl_gpio} onChange={(v) => updateConfig('i2c.scl_gpio', v)} />
+                  <div className="flex flex-col gap-1">
+                    <PinSelect label="SDA GPIO" value={config.i2c.sda_gpio} disabled={!!firmwareIgnores(capabilities, 'i2c.sda_gpio')} onChange={(v) => updateConfig('i2c.sda_gpio', v)} />
+                    <FirmwareFixed reason={firmwareIgnores(capabilities, 'i2c.sda_gpio')} />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <PinSelect label="SCL GPIO" value={config.i2c.scl_gpio} disabled={!!firmwareIgnores(capabilities, 'i2c.scl_gpio')} onChange={(v) => updateConfig('i2c.scl_gpio', v)} />
+                    <FirmwareFixed reason={firmwareIgnores(capabilities, 'i2c.scl_gpio')} />
+                  </div>
                 </FormGrid>
               </Section>
 
@@ -1107,7 +1193,7 @@ export default function App() {
                   <p className="text-xs text-muted-foreground">Executes generator/cli.py to translate configuration JSON into C++ header files</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Button onClick={handleBuild} disabled={buildStatus === 'building'} className="w-full py-3 text-base font-medium">
+                  <Button onClick={handleBuild} disabled={buildStatus === 'building' || contractMismatch} className="w-full py-3 text-base font-medium">
                     {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                     {buildStatus !== 'building' && <Play className="h-5 w-5 mr-2" />}
                     {buildStatus === 'building' ? 'Generating Headers...' : 'Generate Headers Now'}
@@ -1153,6 +1239,15 @@ export default function App() {
                     </div>
                   ) : (
                     <p className="text-xs text-amber-500">Not selected — flashing is disabled until you pick the firmware folder.</p>
+                  )}
+                  <p className={cn('text-xs', contractMismatch ? 'text-red-400' : 'text-muted-foreground')}>
+                    {capabilityStatus}
+                  </p>
+                  {capabilities?.firmware_name && (
+                    <p className="text-xs text-muted-foreground">
+                      {capabilities.firmware_name} {capabilities.firmware_version || ''} ·{' '}
+                      {Object.values(capabilities.features || {}).filter((v) => !v).length} features not supported
+                    </p>
                   )}
                 </CardContent>
               </Card>

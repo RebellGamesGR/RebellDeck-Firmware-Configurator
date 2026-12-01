@@ -21,6 +21,17 @@ except ImportError:
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "rebelldeck.schema.json"
 
+# Bump together with the firmware's include/rebeldeck_contract.h and
+# capabilities.json. A mismatch fails the firmware build on purpose.
+CONTRACT_VERSION = 1
+
+NEOPIXEL_ORDER_MACROS = {
+    "GRB": "NEO_GRB",
+    "RGB": "NEO_RGB",
+    "BRG": "NEO_BRG",
+    "BGR": "NEO_BGR",
+}
+
 
 def load_schema() -> dict:
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
@@ -91,6 +102,16 @@ def generate_cpp_config(config: dict, out_dir: Path) -> None:
     print(f"Generated C++ headers in {out_dir}")
 
 
+def neopixel_order_macro(config: dict) -> str:
+    """Colour order of the addressable chain, taken from whichever board drives it."""
+    slave = config.get("slave") or {}
+    master = config.get("master") or {}
+    order = (slave.get("ws2812") or {}).get("pixel_order") if slave.get("ws2812", {}).get("enabled") else None
+    if not order:
+        order = (master.get("ws2812") or {}).get("pixel_order", "GRB")
+    return NEOPIXEL_ORDER_MACROS.get(order, "NEO_GRB")
+
+
 def generate_common_header(config: dict) -> str:
     i2c = config["i2c"]
     midi = config["midi"]
@@ -104,6 +125,14 @@ def generate_common_header(config: dict) -> str:
         "#pragma once",
         "",
         "#include <cstdint>",
+        "",
+        "// ==== Configurator Contract ====",
+        f"// Must match include/rebeldeck_contract.h and capabilities.json in the firmware.",
+        f"#define REBELDECK_CONTRACT_VERSION {CONTRACT_VERSION}",
+        f"constexpr uint16_t kContractVersion = {CONTRACT_VERSION};",
+        "",
+        "// WS2812 chain colour order (consumed by the slave's Adafruit_NeoPixel)",
+        f"#define REBELDECK_NEOPIXEL_ORDER {neopixel_order_macro(config)}",
         "",
         "// ==== Common Configuration (All Boards) ====",
         "",
