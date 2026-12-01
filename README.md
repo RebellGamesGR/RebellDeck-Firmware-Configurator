@@ -196,6 +196,17 @@ board under `master` and `slave`; `slave` is only present for dual architectures
 }
 ```
 
+GPIO assignments are checked per board as you edit: two components on the same
+Pico pin, or a component sitting on the reserved I2C pins, raise a banner naming the
+board, the pin and both users, and generation stays blocked until you free one. The
+tool never reassigns a pin for you — the defaults and every example mirror the
+physical board, so a fresh configuration starts conflict-free.
+
+The fader RC values are a hardware record: the firmware's filtering is a moving
+average, so the capacitor and resistor document what is fitted rather than changing
+the build. The Advanced step marks controls the selected firmware does not read,
+using its `capabilities.json`.
+
 Feature flags cover only what the firmware implements. Layers, macros, SysEx, NRPN,
 Bluetooth MIDI, Wi-Fi and fader motorisation were removed from the schema in v1.2.0 —
 the firmware has no code for them, so a toggle would have been a lie. The firmware's

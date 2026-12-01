@@ -90,6 +90,94 @@ function firmwareIgnores(caps: FirmwareCapabilities | null, path: string): strin
   return null
 }
 
+interface PinUse {
+  pin: number
+  board: 'Master' | 'Slave'
+  label: string
+}
+
+/** Every GPIO the current config assigns, per physical board.
+ *
+ * The two Pico boards are independent apart from the I2C link, so GP2 on the
+ * master and GP2 on the slave are different wires. Only the I2C bus pins are
+ * shared, and they are reserved on both boards.
+ */
+function collectPinUses(config: Config): PinUse[] {
+  const uses: PinUse[] = []
+  const add = (board: PinUse['board'], pin: number | undefined, label: string) => {
+    if (typeof pin === 'number' && pin >= 0 && pin <= 29) uses.push({ pin, board, label })
+  }
+
+  const boards: Array<[BoardComponents | undefined, PinUse['board']]> = [
+    [config.master, 'Master'],
+    [config.slave, 'Slave'],
+  ]
+  for (const [board, name] of boards) {
+    if (!board) continue
+    // The bus exists on every board that participates.
+    add(name, config.i2c.sda_gpio, 'I2C SDA')
+    add(name, config.i2c.scl_gpio, 'I2C SCL')
+    if (board.display.enabled) {
+      const p = board.display.pins
+      add(name, p.cs, 'display CS'); add(name, p.dc, 'display DC'); add(name, p.rst, 'display RST')
+      add(name, p.sck, 'display SCK'); add(name, p.mosi, 'display MOSI'); add(name, p.blk, 'display BLK')
+    }
+    if (board.encoder.enabled) {
+      add(name, board.encoder.pin_a, 'encoder A')
+      add(name, board.encoder.pin_b, 'encoder B')
+      add(name, board.encoder.pin_btn, 'encoder button')
+    }
+    if (board.faders.enabled) board.faders.pins.forEach((pin, i) => add(name, pin, `fader ${i + 1}`))
+    if (board.leds.enabled) board.leds.pins.forEach((pin, i) => add(name, pin, `LED ${i + 1}`))
+    if (board.ws2812.enabled) add(name, board.ws2812.pin, 'WS2812 data')
+    if (board.keypad.enabled) {
+      board.keypad.row_pins.forEach((pin, i) => add(name, pin, `keypad row ${i + 1}`))
+      board.keypad.col_pins.forEach((pin, i) => add(name, pin, `keypad col ${i + 1}`))
+    }
+    if (board.buttons.enabled) board.buttons.pins.forEach((pin, i) => add(name, pin, `button ${i + 1}`))
+  }
+  return uses
+}
+
+/** Pins used twice on the same board. Physical wiring is never guessed. */
+function findPinConflicts(uses: PinUse[]): Array<{ board: PinUse['board']; pin: number; uses: PinUse[] }> {
+  const byKey = new Map<string, { board: PinUse['board']; pin: number; uses: PinUse[] }>()
+  for (const use of uses) {
+    const key = `${use.board}:${use.pin}`
+    const entry = byKey.get(key) ?? { board: use.board, pin: use.pin, uses: [] }
+    entry.uses.push(use)
+    byKey.set(key, entry)
+  }
+  return [...byKey.values()]
+    .filter((entry) => entry.uses.length > 1)
+    .sort((a, b) => (a.board === b.board ? a.pin - b.pin : a.board.localeCompare(b.board)))
+}
+
+function PinConflictBanner({ conflicts }: { conflicts: Array<{ board: PinUse['board']; pin: number; uses: PinUse[] }> }) {
+  if (conflicts.length === 0) return null
+  return (
+    <Card className="border-amber-500/60 bg-amber-500/5">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-amber-400">
+          <XCircle className="h-4 w-4" />
+          {conflicts.length} GPIO conflict{conflicts.length > 1 ? 's' : ''} — generation is blocked
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        {conflicts.map(({ board, pin, uses }) => (
+          <p key={`${board}:${pin}`} className="text-xs text-muted-foreground">
+            <span className="font-mono text-foreground">{board} GP{pin}</span>{' '}
+            {uses.map((u) => u.label).join(' · ')}
+          </p>
+        ))}
+        <p className="pt-1 text-[11px] text-muted-foreground">
+          Assignments are taken from your physical board and are never changed automatically — free one of them.
+        </p>
+      </CardContent>
+    </Card>
+  )
+}
+
 function FirmwareFixed({ reason }: { reason?: string | null }) {
   if (!reason) return null
   return (
@@ -128,39 +216,42 @@ const COMPONENT_DEFINITIONS_SLAVE = [
 
 // Default Configurations
 function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
-  const isPico2 = arch.includes('pico2')
+  // Defaults mirror the physical RebellDeck v2 board: ST7789 on GP5/6/7/18/19
+  // with BLK on GP8, encoder on GP2/3/4, three faders on GP26-28, six LEDs on
+  // GP9-14. They are conflict-free by construction; the wizard refuses to
+  // generate when an assignment clashes.
   return {
     display: {
       enabled: true,
-      controller: isPico2 ? 'ST7789V3' : 'ST7789V2',
+      controller: arch.includes('pico2') ? 'ST7789V3' : 'ST7789V2',
       width: 240,
       height: 280,
-      rotation: 0,
+      rotation: 1,
       spi: { frequency_mhz: 24 },
-      pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 },
+      pins: { cs: 5, dc: 6, rst: 7, sck: 18, mosi: 19, blk: 8 },
     },
     encoder: {
       enabled: true,
       pin_a: 2,
       pin_b: 3,
       pin_btn: 4,
-      pulses_per_revolution: isPico2 ? 24 : 20,
+      pulses_per_revolution: 20,
       quadrature_states_per_detent: 4,
       pullup_external: true,
       voltage_supply: '3V3',
     },
     faders: {
       enabled: true,
-      count: isPico2 ? 4 : 3,
-      pins: isPico2 ? [26, 27, 28, 29] : [26, 27, 28],
+      count: 3,
+      pins: [26, 27, 28],
       adc_bits: 12,
       calibration: { min_raw: 64, max_raw: 4030 },
       noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 },
     },
     leds: {
       enabled: true,
-      count: isPico2 ? 8 : 6,
-      pins: isPico2 ? [6, 7, 8, 9, 10, 11, 12, 13] : [6, 7, 8, 9, 10, 11],
+      count: 6,
+      pins: [9, 10, 11, 12, 13, 14],
     },
     ws2812: {
       enabled: false,
@@ -177,26 +268,16 @@ function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
 }
 
 function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
-  const isPico2 = arch.includes('pico2')
   return {
     display: { enabled: false, controller: 'ST7789V2', width: 240, height: 280, rotation: 0, spi: { frequency_mhz: 24 }, pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 } },
     encoder: { enabled: false, pin_a: 2, pin_b: 3, pin_btn: 4, pulses_per_revolution: 20, quadrature_states_per_detent: 4, pullup_external: true, voltage_supply: '3V3' },
     faders: { enabled: false, count: 0, pins: [], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 }, noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 } },
     leds: { enabled: false, count: 0, pins: [] },
-    ws2812: { enabled: false, pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
-    keypad: {
-      enabled: true,
-      rows: 4,
-      cols: 4,
-      row_pins: [2, 3, 4, 5],
-      col_pins: [6, 7, 8, 9],
-      diodes: true,
-    },
-    buttons: {
-      enabled: true,
-      count: isPico2 ? 8 : 6,
-      pins: isPico2 ? [10, 11, 12, 13, 14, 15, 16, 17] : [10, 11, 12, 13, 14, 15],
-    },
+    // Slave WS2812 on GP16 with 17 pixels: 16 keypad LEDs behind a sacrificial
+    // LED 0, plus one status LED. Buttons sit on GP10-15 so nothing clashes.
+    ws2812: { enabled: true, pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
+    keypad: { enabled: true, rows: 4, cols: 4, row_pins: [2, 3, 4, 5], col_pins: [6, 7, 8, 9], diodes: true },
+    buttons: { enabled: true, count: 6, pins: [10, 11, 12, 13, 14, 15] },
   }
 }
 
@@ -486,6 +567,9 @@ export default function App() {
   }, [firmwareProject, loadCapabilities])
 
   const contractMismatch = !!capabilities && capabilities.contract_version !== APP_CONTRACT_VERSION
+
+  const pinConflicts = useMemo(() => findPinConflicts(collectPinUses(config)), [config])
+  const hasPinConflicts = pinConflicts.length > 0
 
   // Build & Flash
   const handleBuild = async () => {
@@ -841,11 +925,11 @@ export default function App() {
 
             {/* Noise Filter / Capacitor Options - NEW */}
             <Separator className="my-4" />
-            <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Add RC low-pass filter on fader ADC inputs to reduce noise. Requires external capacitor + resistor on each fader pin.">
+            <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Record the capacitor and series resistor fitted on the board. The firmware filters in software (a moving average); these values document the hardware and are not read by the build.">
               <FormGrid>
                 <div className="flex items-center gap-2 sm:col-span-2">
                   <Checkbox checked={m.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'master.faders.noise_filter')} onCheckedChange={(c) => updateConfig('master.faders.noise_filter.enabled', c)} />
-                  <Label className="text-sm font-medium">Enable Noise Filter Capacitors on Fader ADC Pins</Label>
+                  <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
                 </div>
                 <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.faders.noise_filter')} />
                 <div className="flex flex-col gap-1">
@@ -1016,7 +1100,7 @@ export default function App() {
               <FormGrid>
                 <div className="flex items-center gap-2 sm:col-span-2">
                   <Checkbox checked={s.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'slave.faders.noise_filter')} onCheckedChange={(c) => updateConfig('slave.faders.noise_filter.enabled', c)} />
-                  <Label className="text-sm font-medium">Enable Noise Filter Capacitors on Fader ADC Pins</Label>
+                  <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
                 </div>
                 <FirmwareFixed reason={firmwareIgnores(capabilities, 'slave.faders.noise_filter')} />
                 <div className="flex flex-col gap-1">
@@ -1263,7 +1347,7 @@ export default function App() {
                   <p className="text-xs text-muted-foreground">Executes generator/cli.py to translate configuration JSON into C++ header files</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Button onClick={handleBuild} disabled={buildStatus === 'building' || contractMismatch} className="w-full py-3 text-base font-medium">
+                  <Button onClick={handleBuild} disabled={buildStatus === 'building' || contractMismatch || hasPinConflicts} className="w-full py-3 text-base font-medium">
                     {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                     {buildStatus !== 'building' && <Play className="h-5 w-5 mr-2" />}
                     {buildStatus === 'building' ? 'Generating Headers...' : 'Generate Headers Now'}
@@ -1333,7 +1417,7 @@ export default function App() {
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <Button onClick={handleFlash} disabled={buildStatus === 'building' || !firmwareProject} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
+                    <Button onClick={handleFlash} disabled={buildStatus === 'building' || !firmwareProject || hasPinConflicts} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
                       {buildStatus === 'building' ? 'Compiling & Flashing...' : `Build & Flash ${config.architecture.startsWith('dual') ? 'Both Boards' : 'Board'}`}
@@ -1435,6 +1519,7 @@ export default function App() {
           {/* Form Wizard Step Content */}
           <div className="flex-1 flex flex-col min-w-0 border-r border-border">
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <PinConflictBanner conflicts={pinConflicts} />
               {renderStep()}
             </div>
 

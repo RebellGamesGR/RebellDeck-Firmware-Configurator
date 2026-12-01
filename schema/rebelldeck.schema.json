@@ -768,7 +768,7 @@
         },
         "noise_filter": {
           "type": "object",
-          "description": "RC noise filter settings for fader ADC inputs",
+          "description": "Hardware documentation for the RC pad fitted on the ADC inputs. The firmware's own filtering is a moving average (kFaderFilterShift); these values do not change it.",
           "required": [
             "enabled",
             "capacitor_uf",
@@ -785,14 +785,14 @@
               "minimum": 0,
               "maximum": 10,
               "default": 0.1,
-              "description": "Capacitor value in microfarads (\u00b5F)"
+              "description": "Value of the component fitted on the board; recorded, not read by the firmware."
             },
             "resistor_kohm": {
               "type": "number",
               "minimum": 0,
               "maximum": 1000,
               "default": 10,
-              "description": "Series resistor value in kilo-ohms (k\u03a9)"
+              "description": "Value of the component fitted on the board; recorded, not read by the firmware."
             }
           }
         }
