@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react'
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs'
 import { Button } from './components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './components/ui/card'
@@ -64,6 +64,8 @@ type Config = BaseConfig & {
 // does not honour. Bump together with CONTRACT_VERSION in generator/cli.py and
 // kExpectedContractVersion in the firmware's include/rebeldeck_contract.h.
 const APP_CONTRACT_VERSION = 1
+const CONFIG_STORAGE_KEY = 'rebelldeck.config'
+const ARCH_IDS: string[] = ['single_pico', 'dual_pico', 'single_pico2', 'dual_pico2']
 
 interface FirmwareCapabilities {
   contract_version: number
@@ -446,7 +448,28 @@ function StepContent({ title, icon: Icon, description, children }: { title: stri
 
 // Main App
 export default function App() {
-  const [config, setConfig] = useState<Config>(() => createDefaultConfig('dual_pico'))
+  const [config, setConfig] = useState<Config>(() => {
+    // Autosave: reopen where the user left off. A stored config of an unknown
+    // architecture (or a legacy one) is ignored rather than half-applied.
+    try {
+      const stored = localStorage.getItem(CONFIG_STORAGE_KEY)
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (ARCH_IDS.includes(parsed?.architecture)) {
+          const defaults = createDefaultConfig(parsed.architecture as ArchitectureId)
+          return {
+            ...defaults,
+            ...parsed,
+            master: { ...defaults.master, ...(parsed.master || {}) },
+            slave: parsed.slave ? { ...(defaults.slave as SlaveConfig), ...parsed.slave } : defaults.slave,
+          }
+        }
+      }
+    } catch {
+      /* a corrupt autosave must not stop the app from opening */
+    }
+    return createDefaultConfig('dual_pico')
+  })
   const [step, setStep] = useState(0)
   const [firmwareProject, setFirmwareProject] = useState<string>(() => localStorage.getItem('rebelldeck.firmwareProject') || '')
   const [capabilities, setCapabilities] = useState<FirmwareCapabilities | null>(null)
@@ -457,8 +480,30 @@ export default function App() {
   const [firmwarePath, setFirmwarePath] = useState<string | null>(null)
   const [selectedPreviewBoard, setSelectedPreviewBoard] = useState<0 | 1 | null>(null)
 
-  const updateConfig = useCallback((path: string, value: any) => {
+  const historyRef = useRef<Config[]>([])
+  const redoRef = useRef<Config[]>([])
+  const lastEditAt = useRef(0)
+
+  /** Every config change goes through here so it can be undone. */
+  const commitConfig = useCallback((mutate: (prev: Config) => Config) => {
     setConfig((prev) => {
+      const next = mutate(prev)
+      if (JSON.stringify(next) === JSON.stringify(prev)) return prev
+      // Coalesce a burst of edits (typing, dragging a number) into one undo step.
+      const now = Date.now()
+      const isBurst = now - lastEditAt.current < 600 && historyRef.current.length > 0
+      if (!isBurst) {
+        historyRef.current.push(prev)
+        if (historyRef.current.length > 100) historyRef.current.shift()
+      }
+      lastEditAt.current = now
+      redoRef.current = []
+      return next
+    })
+  }, [])
+
+  const updateConfig = useCallback((path: string, value: any) => {
+    commitConfig((prev) => {
       const next = JSON.parse(JSON.stringify(prev))
       const keys = path.split('.')
       let obj: any = next
@@ -466,10 +511,55 @@ export default function App() {
       obj[keys[keys.length - 1]] = value
       return next
     })
+  }, [commitConfig])
+
+  const undo = useCallback(() => {
+    const previous = historyRef.current.pop()
+    if (!previous) return
+    setConfig((current) => {
+      redoRef.current.push(current)
+      return previous
+    })
+    lastEditAt.current = 0
   }, [])
 
+  const redo = useCallback(() => {
+    const next = redoRef.current.pop()
+    if (!next) return
+    setConfig((current) => {
+      historyRef.current.push(current)
+      return next
+    })
+    lastEditAt.current = 0
+  }, [])
+
+  // Autosave, and Ctrl/Cmd+Z shortcuts.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config))
+      } catch {
+        /* storage full or unavailable: not fatal */
+      }
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [config])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return
+      const target = event.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA)$/.test(target.tagName)) return
+      event.preventDefault()
+      if (event.shiftKey) redo()
+      else undo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo, redo])
+
   const handleArchitectureChange = useCallback((arch: ArchitectureId) => {
-    setConfig(createDefaultConfig(arch))
+    commitConfig(() => createDefaultConfig(arch))
     setStep(0)
     setBuildStatus('idle')
     setBuildOutput('')
@@ -1547,7 +1637,6 @@ export default function App() {
                         try {
                           const loaded = JSON.parse(reader.result as string)
                           const arch = loaded?.architecture
-                          const ARCH_IDS = ['single_pico', 'dual_pico', 'single_pico2', 'dual_pico2']
                           if (!ARCH_IDS.includes(arch)) {
                             alert(
                               'Invalid RebellDeck configuration file.\n\n' +
@@ -1574,7 +1663,7 @@ export default function App() {
                             features: { ...defaults.features, ...(loaded.features || {}) },
                           }
                           if (!arch.startsWith('dual')) delete (merged as any).slave
-                          setConfig(merged)
+                          commitConfig(() => merged)
                           setStep(0)
                         } catch { alert('Failed to parse JSON file') }
                       }
@@ -1583,6 +1672,12 @@ export default function App() {
                   }
                   input.click()
                 }}><FolderOpen className="h-3.5 w-3.5 mr-1.5" />Import</Button>
+                <Button variant="outline" size="sm" onClick={undo} title="Undo (Ctrl+Z)">
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={redo} title="Redo (Ctrl+Shift+Z)">
+                  <RotateCw className="h-3.5 w-3.5" />
+                </Button>
               </div>
 
               <div className="flex items-center gap-2">
