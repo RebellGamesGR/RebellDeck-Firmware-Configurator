@@ -1554,6 +1554,25 @@ export default function App() {
                   >
                     <FolderOpen className="h-4 w-4 mr-2" />{firmwareProject ? 'Change Firmware Folder' : 'Select Firmware Folder'}
                   </Button>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={async () => {
+                      // The installer ships a firmware copy at resources/firmware.
+                      const paths = await window.electron.app.getPaths()
+                      const bundled = `${paths.resources}\\firmware`
+                      const probe: any = await window.electron.fs.readFile(`${bundled}\\platformio.ini`)
+                      if (!probe?.success) {
+                        setCapabilities(null)
+                        setCapabilityStatus('This build has no bundled firmware — select the folder manually.')
+                        return
+                      }
+                      setFirmwareProject(bundled)
+                      localStorage.setItem('rebelldeck.firmwareProject', bundled)
+                    }}
+                  >
+                    <HardDrive className="h-4 w-4 mr-2" />Use Bundled Firmware
+                  </Button>
                   {firmwareProject ? (
                     <div className="text-xs text-muted-foreground flex items-center gap-2 p-3 bg-muted/30 rounded border border-border">
                       <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />

@@ -8,7 +8,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "build:installer": "electron-builder --win --x64",
+    "build:installer": "node scripts/stage-firmware.mjs && electron-builder --win --x64",
     "build:installer:msi": "electron-builder --win --x64 msi"
   },
   "dependencies": {
@@ -71,6 +71,16 @@
         "to": "examples",
         "filter": [
           "**/*"
+        ]
+      },
+      {
+        "from": "build-resources/firmware",
+        "to": "firmware",
+        "filter": [
+          "**/*",
+          "!**/.pio/**",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
         ]
       }
     ],

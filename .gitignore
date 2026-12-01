@@ -27,3 +27,6 @@ Thumbs.db
 test_build*/
 test_*.json
 configurator/tests/tmp/
+
+# Firmware staged into the installer payload
+configurator/build-resources/firmware/
