@@ -1,6 +1,28 @@
-# RebellDeck Firmware Configurator v1.1.1
+# RebellDeck Firmware Configurator v1.2.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.2.0
+
+- **Capability contract** — the firmware ships `capabilities.json`; the app reads it
+  from the selected firmware folder, shows the contract status, blocks generation on a
+  version mismatch, and greys out settings that build does not read.
+- **MIDI mapping editor** — encoder, faders, buttons and keypad mappings live in the
+  schema. Regenerating writes a config revision, so a reflash re-applies the mappings
+  to the stored presets while leaving brightness, RGB and view settings alone.
+- **GPIO conflict detection** — checked per board; clashes name the pin and both users
+  and block generation. Pins are never reassigned automatically.
+- **Undo, redo and autosave** — Ctrl+Z / Ctrl+Shift+Z, and the wizard reopens where you
+  left off.
+- **Wiring sheet** — one button produces a printable HTML/PDF page with per-board pin
+  tables, spare GPIOs, the I2C link and the MIDI map.
+- **Bundled firmware** — the installer ships the firmware sources, so Step 2 can use a
+  known-good copy instead of asking for a folder.
+- **CI** — every push validates the examples against a vendored contract snapshot and
+  builds the renderer; with a `FIRMWARE_TOKEN` secret it also compiles the firmware.
+- **Housekeeping** — the seven unimplemented feature flags (layers, macros, SysEx, NRPN,
+  Bluetooth MIDI, Wi-Fi, fader motorisation) are gone, and the RC values are documented
+  as a hardware note rather than a setting.
 
 ## What's New in v1.1.1
 
@@ -96,7 +118,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.1.1.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-1.2.0.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -113,6 +135,19 @@ cd configurator && npm install
 # Run in dev mode
 npm run dev
 ```
+
+### Contract and CI helpers
+
+```bash
+python scripts/check_contract.py                      # examples vs the vendored contract
+python scripts/check_contract.py --compile --firmware <firmware dir>
+python scripts/sync_firmware_contract.py --firmware <firmware dir>
+```
+
+`check_contract.py` is what CI runs. `sync_firmware_contract.py` refreshes
+`contract/firmware-symbols.txt` and `contract/capabilities.json` from a firmware
+checkout — run it after changing the firmware and commit the result, because the
+firmware repository is private and CI cannot clone it.
 
 ### CLI Generator (Headless)
 
@@ -240,8 +275,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.1.1.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.1.1.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.2.0.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.2.0.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
