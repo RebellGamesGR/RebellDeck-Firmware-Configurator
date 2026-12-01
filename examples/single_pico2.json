@@ -1,76 +1,50 @@
 {
   "metadata": {
-    "name": "single_pico2_advanced",
-    "version": "1.0.0",
-    "description": "Single RP2350 Pico 2 with ST7789V3 display, 4 faders, 24-pulse encoder, 8 status LEDs — high-performance RebellDeck v2 build leveraging dual-core RP2350",
+    "name": "single_pico2_studio",
+    "version": "1.1.0",
+    "description": "Single RP2350 Pico 2 - all master components on one board",
     "author": "agalitsas",
-    "date": "2026-11-28"
+    "date": "2026-11-29"
   },
-  "controller": {
-    "architecture": "single_pico2",
-    "mcu_type": "RP2350",
-    "board_count": 1
-  },
-  "controls": [
-    {
-      "type": "display",
-      "id": "main_display",
-      "board": 0,
+  "architecture": "single_pico2",
+  "master": {
+    "display": {
       "enabled": true,
       "controller": "ST7789V3",
-      "interface": "SPI",
-      "width": 320,
-      "height": 240,
-      "rotation": 1,
-      "color_mode": "RGB565",
+      "width": 240,
+      "height": 280,
+      "rotation": 0,
       "spi": {
-        "frequency_mhz": 40,
-        "mode": 0
+        "frequency_mhz": 24
       },
       "pins": {
-        "cs": 5,
-        "dc": 6,
-        "rst": 7,
+        "cs": 13,
+        "dc": 14,
+        "rst": 15,
         "sck": 18,
         "mosi": 19,
-        "blk": 8
-      },
-      "backlight": {
-        "pwm_controlled": true,
-        "pwm_pin": 8,
-        "default_brightness": 220
+        "blk": 12
       }
     },
-    {
-      "type": "encoder",
-      "id": "main_encoder",
-      "board": 0,
+    "encoder": {
       "enabled": true,
       "pin_a": 2,
       "pin_b": 3,
       "pin_btn": 4,
       "pulses_per_revolution": 24,
-      "detent_type": "quadrature_4",
       "quadrature_states_per_detent": 4,
       "pullup_external": true,
-      "voltage_supply": "3V3",
-      "invert_direction": false,
-      "midi_mapping": {
-        "type": "relative_cc",
-        "channel": 0,
-        "cc_number": 10,
-        "acceleration": true
-      }
+      "voltage_supply": "3V3"
     },
-    {
-      "type": "fader",
-      "id": "master_faders",
-      "board": 0,
+    "faders": {
       "enabled": true,
       "count": 4,
-      "pins": [26, 27, 28, 29],
-      "fader_type": "slider",
-      "resistance_ohms": 10000,
+      "pins": [
+        26,
+        27,
+        28,
+        29
+      ],
       "adc_bits": 12,
       "calibration": {
         "min_raw": 64,
@@ -78,39 +52,58 @@
       },
       "noise_filter": {
         "enabled": true,
-        "filter_type": "moving_average",
-        "window_size": 8
-      },
-      "midi_mapping": {
-        "type": "cc",
-        "channel": 0,
-        "base_cc": 1,
-        "invert": false
+        "capacitor_uf": 0.1,
+        "resistor_kohm": 10
       }
     },
-    {
-      "type": "led",
-      "id": "master_leds",
-      "board": 0,
+    "leds": {
       "enabled": true,
       "count": 8,
-      "pins": [9, 10, 11, 12, 13, 14, 15, 16],
-      "led_type": "pwm",
-      "default_state": false
+      "pins": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "ws2812": {
+      "enabled": true,
+      "pin": 16,
+      "pixel_count": 17,
+      "voltage": "5V",
+      "brightness_limit": 64,
+      "led_zero_sacrificial": true,
+      "pixel_order": "GRB"
+    },
+    "keypad": {
+      "enabled": false,
+      "rows": 4,
+      "cols": 4,
+      "row_pins": [],
+      "col_pins": [],
+      "diodes": true
+    },
+    "buttons": {
+      "enabled": false,
+      "count": 0,
+      "pins": []
     }
-  ],
+  },
   "i2c": {
-    "address": 36,
+    "address": 8,
     "frequency_khz": 400,
     "sda_gpio": 20,
     "scl_gpio": 21
   },
   "midi": {
-    "usb_product_name": "RebellDeck v2",
-    "vendor_id": 4617,
-    "product_id": 2,
-    "channel_base": 0,
-    "device_name": "RebellDeck Pico2"
+    "usb_product_name": "RebellDeck",
+    "vendor_id": 4609,
+    "product_id": 19780,
+    "channel_base": 0
   },
   "features": {
     "midi_output": true,
@@ -121,46 +114,31 @@
     "fader_motorization": false,
     "led_feedback": true,
     "layer_support": true,
-    "macro_support": true,
+    "macro_support": false,
     "sys_ex_support": false,
     "nrpn_support": false,
     "bluetooth_midi": false,
     "wifi_config": false,
     "eeprom_persistence": true,
     "boot_animation": true,
-    "idle_screensaver": true
+    "idle_screensaver": true,
+    "master_display": true,
+    "master_encoder": true,
+    "master_faders": true,
+    "master_leds": true,
+    "master_ws2812": true,
+    "slave_keypad": false,
+    "slave_buttons": false,
+    "slave_faders": false,
+    "slave_ws2812": false
   },
-  "obs": {
+  "pullup_global": {
     "enabled": true,
-    "plugin_repo": "https://github.com/agalitsas/obs-midi-mg",
-    "profile_name": "RebellDeck",
-    "scene_mapping": [
-      {
-        "control_id": "main_encoder",
-        "obs_action": "trigger_hotkey",
-        "obs_target": "Transition",
-        "midi_cc": 10,
-        "midi_channel": 0
-      },
-      {
-        "control_id": "master_faders",
-        "obs_action": "set_volume",
-        "obs_target": "Mic/Aux",
-        "midi_cc": 1,
-        "midi_channel": 0
-      }
-    ],
-    "feedback_mapping": [
-      {
-        "obs_state": "streaming",
-        "control_id": "master_leds",
-        "led_color": "#FF0000"
-      },
-      {
-        "obs_state": "recording",
-        "control_id": "master_leds",
-        "led_color": "#FF8000"
-      }
-    ]
+    "voltage": "3V3"
+  },
+  "obs_midi_mg": {
+    "enabled": true,
+    "profile_name": "RebellDeck Profile",
+    "scene_collection": "Main"
   }
 }

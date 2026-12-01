@@ -1,6 +1,16 @@
-# RebellDeck Firmware Configurator v1.1.0
+# RebellDeck Firmware Configurator v1.1.1
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.1.1
+
+- **Generator output now compiles against the firmware** — every symbol `include/rebeldeck_config.h`
+  expects is emitted (previously ~98 were missing, and float literals were emitted as invalid `10f`)
+- **"Generate Headers" actually works in the app** — the IPC spawn handler now writes the config
+  to the child's stdin, and the CLI accepts `--config -`
+- **All four shipped examples validate and build** — the old flat-format examples were replaced
+- **Pin/degree/capacitor labels** — dropdowns now read `GPIO 13`, `0° (Default)`, `0.1 µF`, `10 kΩ`
+- **Safer import** — loading a partial or legacy JSON merges onto defaults instead of crashing the wizard
 
 ## What's New in v1.1.0
 
@@ -86,7 +96,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.1.0.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-1.1.1.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -108,7 +118,13 @@ npm run dev
 
 ```bash
 # Uses bundled Python in installer, or system Python
-python -m generator.cli --config examples/dual_pico2.json --out build/
+python generator/cli.py --config examples/dual_pico2.json --out build/
+
+# Validate only, no output
+python generator/cli.py --config examples/dual_pico2.json --validate-only
+
+# Read the config from stdin (this is what the app does)
+cat examples/dual_pico2.json | python generator/cli.py --config - --out build/
 ```
 
 **Bundled runtime paths (after install):**
@@ -117,62 +133,67 @@ python -m generator.cli --config examples/dual_pico2.json --out build/
 
 ## Wizard Walkthrough
 
+The wizard has 11 steps; which ones appear depends on the architecture you pick.
+
 ### Step 1: Architecture
-Choose your hardware kit. This sets available boards, default controls, and expander type.
+Pick one of four layouts — `single_pico`, `dual_pico`, `single_pico2`, `dual_pico2`.
+This step also carries the **global pull-up resistor settings** (enabled, 3V3 or 5V).
 
-### Step 2: Controls
-- **Tabbed by board**: Master / Slave / Expander
-- **Add controls** per board with `+` button
-- **Drag to reorder** (grip handle)
-- **Board selector** on each card — move controls between Master/Slave/Expander
-- **Enable/disable** toggle per control
-- **Full parameter editing** per control type
+### Steps 2-3: Components per board
+Enable the components you actually have, on the master and (for dual architectures) the slave.
+Selecting components adds the matching configuration steps.
 
-### Step 3: I²C & MIDI
-- Project metadata (name, version, author)
-- I²C bus address, frequency, SDA/SCL pins
-- Expander config (type, I²C address, GPIO count, interrupt pin)
-- USB MIDI identity (product name, VID/PID, channel base)
+### Steps 4-7: Master board details
+Display (controller, resolution, rotation in degrees, SPI pins), rotary encoder,
+faders (count, ADC bits, calibration, RC noise-filter capacitor + series resistor),
+discrete LEDs. Every GPIO is chosen from a dropdown or the pin grid — no typing.
 
-### Step 4: Features & OBS
-- **21 feature flags** across 6 categories (MIDI, Display, Hardware, Advanced, Wireless, System)
-- **OBS MIDI-MG** profile export with scene mapping
+### Steps 8-9: Slave board details
+Keypad matrix (rows, columns, row/column pins, diodes) and extra buttons.
 
-### Step 5: Build & Flash
-- **Generate Headers** → runs Python generator → outputs C++ headers
-- **Build & Flash** → PlatformIO compiles both firmwares → flashes via USB (BOOTSEL mode)
+### Step 10: Advanced
+I²C bus, USB MIDI identity, feature flags and the OBS MIDI-MG profile.
+
+### Step 11: Build & Flash
+- **Generate Headers** — pipes the live wizard state into `generator/cli.py` and writes the C++ headers
+- **Build & Flash** — PlatformIO compiles and uploads both firmwares
 
 ## Configuration Schema
 
-The configurator outputs `rebelldeck.schema.json` compliant JSON:
+The configurator reads and writes `schema/rebelldeck.schema.json`. Controls are grouped per
+board under `master` and `slave`; `slave` is only present for dual architectures.
 
 ```json
 {
-  "metadata": { "name": "my_deck", "version": "1.0.0", "author": "Me" },
-  "controller": {
-    "architecture": "dual_pico2",
-    "mcu_type": "RP2350",
-    "board_count": 2,
-    "io_expander": null
+  "metadata": { "name": "my_deck", "version": "1.1.0", "description": "...", "author": "Me" },
+  "architecture": "dual_pico2",
+  "master": {
+    "display": { "enabled": true, "controller": "ST7789V3", "width": 240, "height": 280,
+                 "rotation": 0, "spi": { "frequency_mhz": 24 },
+                 "pins": { "cs": 13, "dc": 14, "rst": 15, "sck": 18, "mosi": 19, "blk": 12 } },
+    "encoder": { "enabled": true, "pin_a": 2, "pin_b": 3, "pin_btn": 4,
+                 "pulses_per_revolution": 24, "quadrature_states_per_detent": 4,
+                 "pullup_external": true, "voltage_supply": "3V3" },
+    "faders": { "enabled": true, "count": 4, "pins": [26, 27, 28, 29], "adc_bits": 12,
+                "calibration": { "min_raw": 64, "max_raw": 4030 },
+                "noise_filter": { "enabled": true, "capacitor_uf": 0.1, "resistor_kohm": 10 } },
+    "leds":   { "enabled": true, "count": 8, "pins": [6, 7, 8, 9, 10, 11, 12, 13] },
+    "ws2812": { "enabled": false, "pin": 16, "pixel_count": 17, "voltage": "5V",
+                "brightness_limit": 64, "led_zero_sacrificial": true, "pixel_order": "GRB" },
+    "keypad":  { "enabled": false, "rows": 4, "cols": 4, "row_pins": [], "col_pins": [], "diodes": true },
+    "buttons": { "enabled": false, "count": 0, "pins": [] }
   },
-  "controls": [
-    { "type": "display", "id": "main_display", "board": 0, "enabled": true, ... },
-    { "type": "encoder", "id": "main_encoder", "board": 0, "enabled": true, ... },
-    { "type": "fader", "id": "master_faders", "board": 0, "enabled": true, "count": 4, ... },
-    { "type": "led", "id": "master_leds", "board": 0, "enabled": true, "count": 8, ... },
-    { "type": "keypad", "id": "slave_keypad", "board": 1, "enabled": true, "rows": 4, "cols": 4, ... },
-    { "type": "button", "id": "slave_buttons", "board": 1, "enabled": true, "count": 8, ... },
-    { "type": "fader", "id": "slave_faders", "board": 1, "enabled": true, "count": 3, ... },
-    { "type": "ws2812", "id": "slave_ws2812", "board": 1, "enabled": true, "pixel_count": 17, ... }
-  ],
-  "i2c": { "address": 0x24, "frequency_khz": 400, "sda_gpio": 20, "scl_gpio": 21 },
-  "midi": { "usb_product_name": "RebellDeck", "vendor_id": 0x1209, "product_id": 0x4D44, "channel_base": 0 },
-  "features": { "midi_output": true, "display_menu_system": true, ... },
-  "obs": { "enabled": true, "profile_name": "RebellDeck", ... }
+  "slave": { "...": "same seven blocks" },
+  "i2c": { "address": 8, "frequency_khz": 400, "sda_gpio": 20, "scl_gpio": 21 },
+  "midi": { "usb_product_name": "RebellDeck", "vendor_id": 4609, "product_id": 19780, "channel_base": 0 },
+  "features": { "midi_output": true, "layer_support": true, "...": "..." },
+  "pullup_global": { "enabled": true, "voltage": "3V3" },
+  "obs_midi_mg": { "enabled": true, "profile_name": "RebellDeck Profile", "scene_collection": "Main" }
 }
 ```
 
-**Key field:** `board` index — `0` = Master, `1` = Slave or Expander
+**Rotation** is stored as `0` / `1` / `2` / `3` (= 0° / 90° / 180° / 270°) so the generated
+headers stay firmware-compatible; the UI shows degrees.
 
 ## Example Configurations
 
@@ -183,8 +204,10 @@ Located in `examples/`:
 | `dual_pico2.json` | `dual_pico2` | Full dual RP2350 with display, encoder, 4 faders, 8 LEDs, 4×4 keypad, 8 buttons, WS2812 |
 | `dual_pico.json` | `dual_pico` | Same as above for RP2040 |
 | `single_pico2.json` | `single_pico2` | Single RP2350 with all master controls |
+| `single_pico.json` | `single_pico` | Single RP2040 with all master controls |
 
-*Expander examples removed in v1.1.0*
+Every example validates against the schema and compiles against the firmware
+(`pio run -e master` and `-e slave`).
 
 ## Building from Source
 
@@ -196,8 +219,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.1.0.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.1.0.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.1.1.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.1.1.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
@@ -205,34 +228,28 @@ Outputs:
 RebellDeck-Firmware-Configurator/
 ├── configurator/                 # Electron + React app
 │   ├── src/
-│   │   ├── main/                # Electron main process
-│   │   ├── preload/             # Preload scripts (IPC)
-│   │   └── renderer/
-│   │       └── src/
-│   │           ├── App.tsx      # Main wizard application
-│   │           ├── components/  # UI components (shadcn-style)
-│   │           ├── lib/utils.ts # cn() helper
-│   │           └── index.css    # Global styles + drag region
-│   ├── resources/
-│   │   ├── generator/           # Python CLI generator
-│   │   └── runtime/             # Bundled Python + PlatformIO
-│   ├── package.json
-│   ├── electron-builder.yml
-│   └── installer.nsh            # NSIS customizations
-├── generator/                    # Python code generator (standalone)
-│   ├── cli.py                   # Entry point
-│   ├── templates/               # Jinja2 C++ templates
-│   └── schema/                  # JSON schema + validation
+│   │   ├── main/index.ts        # Electron main process + IPC (spawn, files, dialogs)
+│   │   ├── preload/index.ts     # contextBridge API
+│   │   └── renderer/src/
+│   │       ├── App.tsx          # Main wizard application
+│   │       ├── components/      # UI components (shadcn-style) + pin grid / preview
+│   │       └── lib/utils.ts     # cn() helper
+│   ├── build-resources/
+│   │   ├── runtime/python/      # Bundled Python 3.12 + PlatformIO
+│   │   └── installer.nsh        # NSIS customizations
+│   ├── tests/                   # Node integration tests (spawn/stdin path)
+│   └── package.json             # electron-builder config lives here
+├── generator/
+│   └── cli.py                   # Config -> C++ header generator
 ├── schema/
 │   └── rebelldeck.schema.json   # Canonical configuration schema
 ├── examples/                     # Example JSON configs
-├── installer.nsh                # NSIS registry associations
 └── README.md
 ```
 
 ## Flashing Instructions
 
-1. **Generate headers** in configurator (Step 5)
+1. **Generate headers** in the configurator (Step 11)
 2. **Put boards in BOOTSEL mode**: Hold BOOTSEL button while plugging USB
 3. **Click "Build & Flash Both Boards"**
 4. Wait for PlatformIO to compile and upload to both boards
@@ -250,7 +267,6 @@ RebellDeck-Firmware-Configurator/
 
 **Target hardware:**
 - Raspberry Pi Pico (RP2040) or Pico 2 (RP2350) × 1 or 2
-- Optional: MCP23017 (RP2040) or TCA9555 (RP2350) I/O expander
 - ST7789 240×280/320 display, rotary encoder, slide potentiometers, WS2812 LEDs, mechanical keypad
 
 ## License

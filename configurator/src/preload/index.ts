@@ -9,8 +9,11 @@ contextBridge.exposeInMainWorld('electron', {
     openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   },
   process: {
-    spawn: (command: string, args: string[], options?: { cwd?: string }) =>
-      ipcRenderer.invoke('process:spawn', command, args, options),
+    spawn: (
+      command: string,
+      args: string[],
+      options?: { cwd?: string; input?: string; env?: Record<string, string> }
+    ) => ipcRenderer.invoke('process:spawn', command, args, options),
     onStdout: (callback: (data: string) => void) => {
       ipcRenderer.on('process:stdout', (_, data) => callback(data))
     },
@@ -42,7 +45,7 @@ declare global {
         openExternal: (url: string) => Promise<void>
       }
       process: {
-        spawn: (command: string, args: string[], options?: { cwd?: string }) => Promise<{ code: number; stdout: string; stderr: string }>
+        spawn: (command: string, args: string[], options?: { cwd?: string; input?: string; env?: Record<string, string> }) => Promise<{ code: number; stdout: string; stderr: string }>
         onStdout: (callback: (data: string) => void) => void
         onStderr: (callback: (data: string) => void) => void
         removeListeners: () => void

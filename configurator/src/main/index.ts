@@ -98,14 +98,22 @@ ipcMain.handle('shell:openExternal', async (_, url) => {
 // Run external command and stream output
 ipcMain.handle('process:spawn', async (_, command, args, options = {}) => {
   return new Promise((resolve, reject) => {
+    // `input` is not a spawn() option — it must be written to the child's stdin,
+    // otherwise the child hangs or exits immediately with no data.
+    const { input, ...spawnOptions } = options || {}
     const proc = spawn(command, args, {
-      cwd: options.cwd || process.cwd(),
+      cwd: spawnOptions.cwd || process.cwd(),
+      ...spawnOptions,
       windowsHide: true,
-      ...options,
     })
 
     let stdout = ''
     let stderr = ''
+
+    if (input !== undefined && proc.stdin) {
+      proc.stdin.write(typeof input === 'string' ? input : String(input))
+      proc.stdin.end()
+    }
 
     proc.stdout?.on('data', (data) => {
       stdout += data.toString()

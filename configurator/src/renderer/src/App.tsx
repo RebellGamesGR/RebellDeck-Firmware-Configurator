@@ -263,7 +263,7 @@ function PinSelect({ label, value, onChange, disabled = false, maxPin = 29 }: { 
     <div className="flex flex-col gap-1">
       <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
       <Select value={value.toString()} onValueChange={(v) => onChange(parseInt(v))} disabled={disabled}>
-        <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select GPIO" /></SelectTrigger>
+        <SelectTrigger className="h-8 text-sm"><SelectValue>{value >= 0 ? `GPIO ${value}` : "Select GPIO"}</SelectValue></SelectTrigger>
         <SelectContent>{pins.map((pin) => <SelectItem key={pin} value={pin.toString()}>GPIO {pin}</SelectItem>)}</SelectContent>
       </Select>
     </div>
@@ -646,7 +646,7 @@ export default function App() {
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label className="text-xs font-medium text-muted-foreground">Rotation</Label>
                 <Select value={m.display.rotation.toString()} onValueChange={(v) => updateConfig('master.display.rotation', parseInt(v))}>
-                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue>{ROTATION_OPTIONS.find(o => o.value === m.display.rotation)?.label ?? `${m.display.rotation}°`}</SelectValue></SelectTrigger>
                   <SelectContent>
                     {ROTATION_OPTIONS.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value.toString()}>{opt.label}</SelectItem>
@@ -680,7 +680,7 @@ export default function App() {
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label className="text-xs font-medium text-muted-foreground">States per Detent</Label>
                 <Select value={m.encoder.quadrature_states_per_detent.toString()} onValueChange={(v) => updateConfig('master.encoder.quadrature_states_per_detent', parseInt(v))}>
-                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue>{m.encoder.quadrature_states_per_detent} states/detent</SelectValue></SelectTrigger>
                   <SelectContent>{[1, 2, 4].map((q) => <SelectItem key={q} value={q.toString()}>{q} states/detent</SelectItem>)}</SelectContent>
                 </Select>
               </div>
@@ -732,7 +732,7 @@ export default function App() {
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={m.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue>{`${m.faders.noise_filter.capacitor_uf} µF`}</SelectValue></SelectTrigger>
                     <SelectContent>
                       {[0.01, 0.047, 0.1, 0.22, 0.47, 1.0].map((c) => <SelectItem key={c} value={c.toString()}>{c} µF</SelectItem>)}
                     </SelectContent>
@@ -741,7 +741,7 @@ export default function App() {
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Series Resistor (kΩ)</Label>
                   <Select value={m.faders.noise_filter.resistor_kohm.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.resistor_kohm', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue>{`${m.faders.noise_filter.resistor_kohm} kΩ`}</SelectValue></SelectTrigger>
                     <SelectContent>
                       {[1, 2.2, 4.7, 10, 22, 47, 100].map((r) => <SelectItem key={r} value={r.toString()}>{r} kΩ</SelectItem>)}
                     </SelectContent>
@@ -902,7 +902,7 @@ export default function App() {
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={s.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('slave.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!s.faders.noise_filter.enabled}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue>{`${s.faders.noise_filter.capacitor_uf} µF`}</SelectValue></SelectTrigger>
                     <SelectContent>
                       {[0.01, 0.047, 0.1, 0.22, 0.47, 1.0].map((c) => <SelectItem key={c} value={c.toString()}>{c} µF</SelectItem>)}
                     </SelectContent>
@@ -911,7 +911,7 @@ export default function App() {
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Series Resistor (kΩ)</Label>
                   <Select value={s.faders.noise_filter.resistor_kohm.toString()} onValueChange={(v) => updateConfig('slave.faders.noise_filter.resistor_kohm', parseFloat(v))} disabled={!s.faders.noise_filter.enabled}>
-                    <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue>{`${s.faders.noise_filter.resistor_kohm} kΩ`}</SelectValue></SelectTrigger>
                     <SelectContent>
                       {[1, 2.2, 4.7, 10, 22, 47, 100].map((r) => <SelectItem key={r} value={r.toString()}>{r} kΩ</SelectItem>)}
                     </SelectContent>
@@ -1020,7 +1020,7 @@ export default function App() {
                   <div className="flex flex-col gap-1">
                     <Label className="text-xs font-medium text-muted-foreground">Frequency</Label>
                     <Select value={config.i2c.frequency_khz.toString()} onValueChange={(v) => updateConfig('i2c.frequency_khz', parseInt(v))}>
-                      <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-8 text-sm"><SelectValue>{`${config.i2c.frequency_khz} kHz`}</SelectValue></SelectTrigger>
                       <SelectContent>{I2C_FREQ.map((f) => <SelectItem key={f} value={f.toString()}>{f} kHz</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
@@ -1226,12 +1226,36 @@ export default function App() {
                       reader.onload = () => {
                         try {
                           const loaded = JSON.parse(reader.result as string)
-                          if (loaded.architecture) {
-                            setConfig(loaded)
-                            setStep(0)
-                          } else {
-                            alert('Invalid RebellDeck configuration file format')
+                          const arch = loaded?.architecture
+                          const ARCH_IDS = ['single_pico', 'dual_pico', 'single_pico2', 'dual_pico2']
+                          if (!ARCH_IDS.includes(arch)) {
+                            alert(
+                              'Invalid RebellDeck configuration file.\n\n' +
+                              'The file must have a top-level "architecture" of: ' + ARCH_IDS.join(', ') +
+                              (loaded?.controller ? '\n\nThis looks like an old (pre-1.1) config — regenerate it in the app.' : '')
+                            )
+                            return
                           }
+                          // Merge onto defaults so a partial/hand-edited file cannot
+                          // leave component objects undefined and crash the wizard.
+                          const defaults = createDefaultConfig(arch as ArchitectureId)
+                          const merged: Config = {
+                            ...defaults,
+                            ...loaded,
+                            master: { ...defaults.master, ...(loaded.master || {}) },
+                            slave: loaded.slave
+                              ? { ...(defaults.slave as SlaveConfig), ...loaded.slave }
+                              : defaults.slave,
+                            metadata: { ...defaults.metadata, ...(loaded.metadata || {}) },
+                            i2c: { ...defaults.i2c, ...(loaded.i2c || {}) },
+                            midi: { ...defaults.midi, ...(loaded.midi || {}) },
+                            obs_midi_mg: { ...defaults.obs_midi_mg, ...(loaded.obs_midi_mg || {}) },
+                            pullup_global: { ...defaults.pullup_global, ...(loaded.pullup_global || {}) },
+                            features: { ...defaults.features, ...(loaded.features || {}) },
+                          }
+                          if (!arch.startsWith('dual')) delete (merged as any).slave
+                          setConfig(merged)
+                          setStep(0)
                         } catch { alert('Failed to parse JSON file') }
                       }
                       reader.readAsText(file)

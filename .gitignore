@@ -22,3 +22,8 @@ configurator/dist-installer/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local test artifacts
+test_build*/
+test_*.json
+configurator/tests/tmp/

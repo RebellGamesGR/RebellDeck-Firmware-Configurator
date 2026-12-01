@@ -1,6 +1,6 @@
 {
   "name": "rebelldeck-configurator",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
   "main": "out/main/index.js",
   "author": "RebellDeck",
@@ -54,7 +54,9 @@
         "from": "../generator",
         "to": "generator",
         "filter": [
-          "**/*"
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
         ]
       },
       {
