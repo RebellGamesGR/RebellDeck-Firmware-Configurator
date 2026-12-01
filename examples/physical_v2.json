@@ -193,7 +193,39 @@
     "usb_product_name": "RebellDeck v2",
     "vendor_id": 4617,
     "product_id": 1,
-    "channel_base": 0
+    "channel_base": 0,
+    "mappings": {
+      "encoder": {
+        "type": "relative_cc",
+        "channel": 0,
+        "cc": 10,
+        "acceleration": true
+      },
+      "master_faders": {
+        "type": "cc",
+        "channel": 0,
+        "base_cc": 21,
+        "invert": false
+      },
+      "slave_faders": {
+        "type": "cc",
+        "channel": 0,
+        "base_cc": 24,
+        "invert": false
+      },
+      "slave_buttons": {
+        "type": "note",
+        "channel": 0,
+        "base_note": 60,
+        "base_cc": 0
+      },
+      "slave_keypad": {
+        "type": "note",
+        "channel": 0,
+        "base_note": 36,
+        "base_cc": 20
+      }
+    }
   },
   "features": {
     "midi_output": true,

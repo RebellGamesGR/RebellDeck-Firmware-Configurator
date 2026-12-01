@@ -11,6 +11,7 @@ with per-board component configuration (expanders removed).
 import argparse
 import json
 import sys
+import zlib
 from pathlib import Path
 
 try:
@@ -112,6 +113,40 @@ def neopixel_order_macro(config: dict) -> str:
     return NEOPIXEL_ORDER_MACROS.get(order, "NEO_GRB")
 
 
+def _mapping(config: dict, group: str, field: str, default):
+    maps = (config.get("midi", {}) or {}).get("mappings", {}) or {}
+    return (maps.get(group, {}) or {}).get(field, default)
+
+
+def midi_type_enum(value: str) -> int:
+    return {"note": 0, "cc": 1, "relative_cc": 2, "absolute_cc": 3, "pitch_bend": 4, "nrpn": 5}.get(value, 0)
+
+
+def config_revision(config: dict) -> int:
+    """CRC-32 of every generated value the firmware seeds presets from.
+
+    The firmware compares this against the revision stored in EEPROM and
+    re-applies the MIDI mappings when it changes, so a reflash takes effect
+    without a factory reset.
+    """
+    midi = config.get("midi", {}) or {}
+    parts = [
+        str(midi.get("channel_base", 0)),
+        str(midi.get("vendor_id", 0)),
+        str(midi.get("product_id", 0)),
+        str(midi.get("usb_product_name", "")),
+        str(config.get("architecture", "")),
+    ]
+    for group in ("encoder", "master_faders", "slave_faders", "slave_buttons", "slave_keypad"):
+        parts.append(
+            group + ":" + ",".join(
+                f"{field}={_mapping(config, group, field, '')}"
+                for field in ("type", "channel", "cc", "acceleration", "base_cc", "base_note", "invert")
+            )
+        )
+    return zlib.crc32("|".join(parts).encode("utf-8")) & 0xFFFFFFFF
+
+
 def generate_common_header(config: dict) -> str:
     i2c = config["i2c"]
     midi = config["midi"]
@@ -130,6 +165,11 @@ def generate_common_header(config: dict) -> str:
         f"// Must match include/rebeldeck_contract.h and capabilities.json in the firmware.",
         f"#define REBELDECK_CONTRACT_VERSION {CONTRACT_VERSION}",
         f"constexpr uint16_t kContractVersion = {CONTRACT_VERSION};",
+        "",
+        "// Revision of the settings below. The firmware compares it with the value",
+        "// stored in EEPROM and re-applies the MIDI mappings when it changes.",
+        f"#define REBELDECK_CONFIG_REVISION 0x{config_revision(config):08X}UL",
+        f"constexpr uint32_t kConfigRevision = 0x{config_revision(config):08X}UL;",
         "",
         "// WS2812 chain colour order (consumed by the slave's Adafruit_NeoPixel)",
         f"#define REBELDECK_NEOPIXEL_ORDER {neopixel_order_macro(config)}",
@@ -424,39 +464,42 @@ def generate_controls_header(config: dict) -> str:
     lines.append(f"constexpr uint8_t kControlCountWs2812 = {1 if has_ws2812 else 0};")
     lines.append("")
 
-    lines.append("// Encoder: main_encoder" )
-    lines.append("constexpr uint8_t kMidiMainEncoderType = 0;      // 0 = relative CC")
-    lines.append(f"constexpr uint8_t kMidiMainEncoderChannel = {channel};")
-    lines.append("constexpr uint8_t kMidiMainEncoderCcNumber = 10;")
-    lines.append("constexpr bool kMidiMainEncoderAcceleration = true;")
+    def mapping_line(group: str, field: str, default):
+        return _mapping(config, group, field, default)
+
+    lines.append("// Encoder: main_encoder")
+    lines.append(f"constexpr uint8_t kMidiMainEncoderType = {midi_type_enum(mapping_line('encoder', 'type', 'relative_cc'))};")
+    lines.append(f"constexpr uint8_t kMidiMainEncoderChannel = {mapping_line('encoder', 'channel', channel)};")
+    lines.append(f"constexpr uint8_t kMidiMainEncoderCcNumber = {mapping_line('encoder', 'cc', 10)};")
+    lines.append(f"constexpr bool kMidiMainEncoderAcceleration = {str(mapping_line('encoder', 'acceleration', True)).lower()};")
     lines.append("")
 
     lines.append("// Fader Group: master_faders")
-    lines.append("constexpr uint8_t kMidiMasterFadersType = 0;     // 0 = CC")
-    lines.append(f"constexpr uint8_t kMidiMasterFadersChannel = {channel};")
-    lines.append("constexpr uint8_t kMidiMasterFadersBaseCc = 1;")
-    lines.append("constexpr bool kMidiMasterFadersInvert = false;")
+    lines.append(f"constexpr uint8_t kMidiMasterFadersType = {midi_type_enum(mapping_line('master_faders', 'type', 'cc'))};")
+    lines.append(f"constexpr uint8_t kMidiMasterFadersChannel = {mapping_line('master_faders', 'channel', channel)};")
+    lines.append(f"constexpr uint8_t kMidiMasterFadersBaseCc = {mapping_line('master_faders', 'base_cc', 1)};")
+    lines.append(f"constexpr bool kMidiMasterFadersInvert = {str(mapping_line('master_faders', 'invert', False)).lower()};")
     lines.append("")
 
     lines.append("// Keypad: slave_keypad")
-    lines.append("constexpr uint8_t kMidiSlaveKeypadType = 0;      // 0 = Note")
-    lines.append(f"constexpr uint8_t kMidiSlaveKeypadChannel = {channel};")
-    lines.append("constexpr uint8_t kMidiSlaveKeypadBaseNote = 48;")
-    lines.append("constexpr uint8_t kMidiSlaveKeypadBaseCc = 20;")
+    lines.append(f"constexpr uint8_t kMidiSlaveKeypadType = {midi_type_enum(mapping_line('slave_keypad', 'type', 'note'))};")
+    lines.append(f"constexpr uint8_t kMidiSlaveKeypadChannel = {mapping_line('slave_keypad', 'channel', channel)};")
+    lines.append(f"constexpr uint8_t kMidiSlaveKeypadBaseNote = {mapping_line('slave_keypad', 'base_note', 48)};")
+    lines.append(f"constexpr uint8_t kMidiSlaveKeypadBaseCc = {mapping_line('slave_keypad', 'base_cc', 20)};")
     lines.append("")
 
     lines.append("// Button Group: slave_buttons")
-    lines.append("constexpr uint8_t kMidiSlaveButtonsType = 0;     // 0 = Note")
-    lines.append(f"constexpr uint8_t kMidiSlaveButtonsChannel = {channel};")
-    lines.append("constexpr uint8_t kMidiSlaveButtonsBaseNote = 60;")
-    lines.append("constexpr uint8_t kMidiSlaveButtonsBaseCc = 0;")
+    lines.append(f"constexpr uint8_t kMidiSlaveButtonsType = {midi_type_enum(mapping_line('slave_buttons', 'type', 'note'))};")
+    lines.append(f"constexpr uint8_t kMidiSlaveButtonsChannel = {mapping_line('slave_buttons', 'channel', channel)};")
+    lines.append(f"constexpr uint8_t kMidiSlaveButtonsBaseNote = {mapping_line('slave_buttons', 'base_note', 60)};")
+    lines.append(f"constexpr uint8_t kMidiSlaveButtonsBaseCc = {mapping_line('slave_buttons', 'base_cc', 0)};")
     lines.append("")
 
     lines.append("// Fader Group: slave_faders")
-    lines.append("constexpr uint8_t kMidiSlaveFadersType = 0;      // 0 = CC")
-    lines.append(f"constexpr uint8_t kMidiSlaveFadersChannel = {channel};")
-    lines.append("constexpr uint8_t kMidiSlaveFadersBaseCc = 4;")
-    lines.append("constexpr bool kMidiSlaveFadersInvert = false;")
+    lines.append(f"constexpr uint8_t kMidiSlaveFadersType = {midi_type_enum(mapping_line('slave_faders', 'type', 'cc'))};")
+    lines.append(f"constexpr uint8_t kMidiSlaveFadersChannel = {mapping_line('slave_faders', 'channel', channel)};")
+    lines.append(f"constexpr uint8_t kMidiSlaveFadersBaseCc = {mapping_line('slave_faders', 'base_cc', 4)};")
+    lines.append(f"constexpr bool kMidiSlaveFadersInvert = {str(mapping_line('slave_faders', 'invert', False)).lower()};")
     lines.append("")
 
     lines.append("// Layer Support")

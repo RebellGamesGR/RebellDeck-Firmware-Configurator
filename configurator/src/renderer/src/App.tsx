@@ -204,7 +204,16 @@ function createDefaultConfig(arch: ArchitectureId): Config {
   const base: BaseConfig = {
     metadata: { name: 'RebellDeck_v2', version: '1.0.0', description: 'RebellDeck MIDI & OBS Controller', author: 'Rebell', date: new Date().toISOString().split('T')[0] },
     i2c: { address: 0x08, frequency_khz: 400, sda_gpio: 0, scl_gpio: 1 },
-    midi: { usb_product_name: 'RebellDeck', vendor_id: 0x1209, product_id: 0x4D44, channel_base: 0 },
+    midi: {
+      usb_product_name: 'RebellDeck', vendor_id: 0x1209, product_id: 0x4D44, channel_base: 0,
+      mappings: {
+        encoder: { type: 'relative_cc', channel: 0, cc: 10, acceleration: true },
+        master_faders: { type: 'cc', channel: 0, base_cc: 21, invert: false },
+        slave_faders: { type: 'cc', channel: 0, base_cc: 24, invert: false },
+        slave_buttons: { type: 'note', channel: 0, base_note: 60, base_cc: 0 },
+        slave_keypad: { type: 'note', channel: 0, base_note: 36, base_cc: 20 },
+      } as any,
+    },
     obs_midi_mg: { enabled: true, profile_name: 'RebellDeck Profile', scene_collection: 'Main' },
     features: {
       master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,
@@ -1144,6 +1153,68 @@ export default function App() {
                     <FirmwareFixed reason={firmwareIgnores(capabilities, 'i2c.scl_gpio')} />
                   </div>
                 </FormGrid>
+              </Section>
+
+              <Section title="MIDI Mapping" icon={Radio} description="Per-control mapping written into the headers and re-applied to the stored presets after a reflash">
+                <div className="space-y-4">
+                  {([
+                    ['encoder', 'Rotary encoder', 'cc'],
+                    ['master_faders', 'Master faders', 'base_cc'],
+                    ['slave_faders', 'Slave faders', 'base_cc'],
+                    ['slave_buttons', 'Slave buttons', 'base_note'],
+                    ['slave_keypad', 'Slave keypad', 'base_note'],
+                  ] as const).map(([group, label, addressField]) => {
+                    const map = (config.midi.mappings as any)?.[group] || {}
+                    const isNote = addressField === 'base_note'
+                    const set = (field: string, value: any) => updateConfig(`midi.mappings.${group}.${field}`, value)
+                    return (
+                      <div key={group} className="rounded-lg border border-border/60 p-3">
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-sm font-medium">{label}</span>
+                          <Badge variant="outline" className="text-[11px]">
+                            {isNote ? `notes ${map.base_note ?? '?'}+` : `CC ${map.base_cc ?? map.cc ?? '?'}+`} · ch {Number(map.channel ?? 0) + 1}
+                          </Badge>
+                        </div>
+                        <FormGrid>
+                          <div className="flex flex-col gap-1">
+                            <Label className="text-xs font-medium text-muted-foreground">Message type</Label>
+                            <Select value={map.type || (isNote ? 'note' : 'cc')} onValueChange={(v) => set('type', v)}>
+                              <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {(isNote ? ['note', 'cc'] : ['cc', 'pitch_bend']).map((t) => (
+                                  <SelectItem key={t} value={t}>{t}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <NumberInput label="Channel (1-16 shown)" value={Number(map.channel ?? 0) + 1}
+                            onChange={(v) => set('channel', Math.min(15, Math.max(0, v - 1)))} min={1} max={16} />
+                          {isNote ? (
+                            <NumberInput label="Base note" value={Number(map.base_note ?? 0)} onChange={(v) => set('base_note', v)} min={0} max={121} />
+                          ) : (
+                            <NumberInput label="Base CC" value={Number(map.base_cc ?? map.cc ?? 0)} onChange={(v) => set('base_cc', v)} min={0} max={121} />
+                          )}
+                          {group === 'encoder' && (
+                            <div className="flex items-center gap-2 sm:col-span-2">
+                              <Checkbox checked={!!map.acceleration} onCheckedChange={(c) => set('acceleration', c)} />
+                              <Label className="text-xs text-muted-foreground">Encoder acceleration</Label>
+                            </div>
+                          )}
+                          {(group === 'master_faders' || group === 'slave_faders') && (
+                            <div className="flex items-center gap-2 sm:col-span-2">
+                              <Checkbox checked={!!map.invert} onCheckedChange={(c) => set('invert', c)} />
+                              <Label className="text-xs text-muted-foreground">Invert direction</Label>
+                            </div>
+                          )}
+                        </FormGrid>
+                      </div>
+                    )
+                  })}
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Changing any of these changes the generated config revision, so the presets in EEPROM pick the new
+                  mapping up on the next boot without a factory reset.
+                </p>
               </Section>
 
               <Section title="USB MIDI Identity" icon={Keyboard} description="USB device descriptors sent to host computer">

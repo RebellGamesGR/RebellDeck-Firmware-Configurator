@@ -204,6 +204,205 @@
           "type": "string",
           "maxLength": 63,
           "default": "RebellDeck"
+        },
+        "mappings": {
+          "type": "object",
+          "description": "Per-control MIDI mapping. These values seed the four EEPROM presets; a reflash reasserts them via the config revision while leaving brightness, RGB and view settings alone.",
+          "additionalProperties": false,
+          "required": [
+            "encoder",
+            "master_faders",
+            "slave_faders",
+            "slave_buttons",
+            "slave_keypad"
+          ],
+          "properties": {
+            "encoder": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "channel",
+                "cc",
+                "acceleration"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "relative_cc",
+                    "absolute_cc",
+                    "nrpn"
+                  ],
+                  "default": "relative_cc"
+                },
+                "channel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15,
+                  "default": 0
+                },
+                "cc": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127,
+                  "default": 10
+                },
+                "acceleration": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            },
+            "master_faders": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "channel",
+                "base_cc",
+                "invert"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "cc",
+                    "pitch_bend"
+                  ],
+                  "default": "cc"
+                },
+                "channel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15,
+                  "default": 0
+                },
+                "base_cc": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 121,
+                  "default": 21
+                },
+                "invert": {
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            },
+            "slave_faders": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "channel",
+                "base_cc",
+                "invert"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "cc",
+                    "pitch_bend"
+                  ],
+                  "default": "cc"
+                },
+                "channel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15,
+                  "default": 0
+                },
+                "base_cc": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 121,
+                  "default": 24
+                },
+                "invert": {
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            },
+            "slave_buttons": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "channel",
+                "base_note",
+                "base_cc"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "cc"
+                  ],
+                  "default": "note"
+                },
+                "channel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15,
+                  "default": 0
+                },
+                "base_note": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 121,
+                  "default": 60
+                },
+                "base_cc": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 121,
+                  "default": 0
+                }
+              }
+            },
+            "slave_keypad": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "channel",
+                "base_note",
+                "base_cc"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "note",
+                    "cc"
+                  ],
+                  "default": "note"
+                },
+                "channel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15,
+                  "default": 0
+                },
+                "base_note": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 111,
+                  "default": 36
+                },
+                "base_cc": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 121,
+                  "default": 20
+                }
+              }
+            }
+          }
         }
       }
     },
