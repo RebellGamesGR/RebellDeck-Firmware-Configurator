@@ -203,7 +203,7 @@ function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
 function createDefaultConfig(arch: ArchitectureId): Config {
   const base: BaseConfig = {
     metadata: { name: 'RebellDeck_v2', version: '1.0.0', description: 'RebellDeck MIDI & OBS Controller', author: 'Rebell', date: new Date().toISOString().split('T')[0] },
-    i2c: { address: 0x08, frequency_khz: 400, sda_gpio: 20, scl_gpio: 21 },
+    i2c: { address: 0x08, frequency_khz: 400, sda_gpio: 0, scl_gpio: 1 },
     midi: { usb_product_name: 'RebellDeck', vendor_id: 0x1209, product_id: 0x4D44, channel_base: 0 },
     obs_midi_mg: { enabled: true, profile_name: 'RebellDeck Profile', scene_collection: 'Main' },
     features: {

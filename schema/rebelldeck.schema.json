@@ -155,12 +155,16 @@
         "sda_gpio": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 29
+          "maximum": 29,
+          "default": 0,
+          "description": "I2C SDA GPIO. Measured from the physical RebellDeck v2 prototype: GP0."
         },
         "scl_gpio": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 29
+          "maximum": 29,
+          "default": 1,
+          "description": "I2C SCL GPIO. Measured from the physical RebellDeck v2 prototype: GP1."
         }
       }
     },

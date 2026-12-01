@@ -352,14 +352,16 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonType = 0;  // 0 = momentary")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonDebounce = 10;")
     lines.append(f"constexpr bool kBoard{board_idx}ButtonPullup = {'true' if (btn_on and config.get('pullup_global', {}).get('enabled', True)) else 'false'};")
-    lines.append(f"constexpr bool kBoard{board_idx}ButtonLedFeedback = {'true' if (btn_on and features.get('led_feedback', False)) else 'false'};")
+    lines.append(f"constexpr bool kBoard{board_idx}ButtonLedFeedback = false;  // discrete button LEDs are not wired on this build")
     lines.append("")
 
     # ---- WS2812 ----
     ws = board_config.get("ws2812", {}) or {}
     ws_on = present and ws.get("enabled", False)
     pixels = max(1, ws.get("pixel_count", 1) if ws_on else 1)
-    seg_len = max(1, pixels)
+    sacrificial = ws_on and ws.get("led_zero_sacrificial", True)
+    # Physical layout: [sacrificial LED 0][keypad LEDs][status LED]
+    seg_len = max(1, pixels - 1) if sacrificial else max(1, pixels)
     lines.append("// WS2812")
     lines.append(f"constexpr uint8_t kBoard{board_idx}Ws2812Pin = {ws.get('pin', 255) if ws_on else 255};")
     lines.append(f"constexpr uint16_t kBoard{board_idx}Ws2812PixelCount = {pixels};")
@@ -371,7 +373,7 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     lines.append(f"constexpr uint8_t kBoard{board_idx}Ws2812SegmentCount = 2;")
     lines.append(f"constexpr uint16_t kBoard{board_idx}Ws2812Seg0Start = 0;")
     lines.append(f"constexpr uint16_t kBoard{board_idx}Ws2812Seg0Len = {seg_len};")
-    lines.append(f'constexpr char kBoard{board_idx}Ws2812Seg0Name[] = "main";')
+    lines.append(f'constexpr char kBoard{board_idx}Ws2812Seg0Name[] = "keypad_leds";')
     lines.append(f"constexpr uint16_t kBoard{board_idx}Ws2812Seg1Start = {seg_len};")
     lines.append(f"constexpr uint16_t kBoard{board_idx}Ws2812Seg1Len = 1;")
     lines.append(f'constexpr char kBoard{board_idx}Ws2812Seg1Name[] = "status_led";')
@@ -407,12 +409,9 @@ def generate_controls_header(config: dict) -> str:
     ]
 
     def count_type(board: dict, comp_type: str) -> int:
+        """1 per enabled component group on a board (the firmware addresses groups)."""
         comp = board.get(comp_type, {})
-        if not comp.get("enabled", False):
-            return 0
-        if comp_type in ("faders", "leds", "buttons"):
-            return comp.get("count", 0)
-        return 1
+        return 1 if comp.get("enabled", False) else 0
 
     total_faders = count_type(master, "faders") + count_type(slave, "faders")
     total_leds = count_type(master, "leds") + count_type(slave, "leds")

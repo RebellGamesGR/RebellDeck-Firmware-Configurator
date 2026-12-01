@@ -96,8 +96,8 @@
   "i2c": {
     "address": 8,
     "frequency_khz": 400,
-    "sda_gpio": 20,
-    "scl_gpio": 21
+    "sda_gpio": 0,
+    "scl_gpio": 1
   },
   "midi": {
     "usb_product_name": "RebellDeck",
