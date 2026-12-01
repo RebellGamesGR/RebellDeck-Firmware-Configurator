@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generator:
+    name: Generator + contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install jsonschema
+
+      # The firmware owns the symbol contract; the generator has to match it.
+      - name: Fetch firmware contract
+        run: |
+          git clone --depth 1 https://github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git firmware
+          cd firmware
+          git fetch --depth 1 origin gen-firm && git checkout gen-firm || echo "gen-firm not published yet; using the default branch"
+          test -f capabilities.json
+
+      - name: Validate and generate every example
+        run: |
+          set -euo pipefail
+          for cfg in examples/*.json; do
+            out="$(mktemp -d)"
+            python generator/cli.py --config "$cfg" --out "$out"
+            test "$(ls "$out" | wc -l)" -eq 5
+          done
+
+      - name: Header contract
+        run: python scripts/verify_headers.py --firmware firmware
+
+      - name: Capability manifest
+        run: python firmware/scripts/test_capabilities.py --schema schema/rebelldeck.schema.json
+
+  renderer:
+    name: Renderer build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: configurator/package-lock.json
+      - run: npm ci
+        working-directory: configurator
+      - run: npm run build
+        working-directory: configurator
+
+  firmware-compile:
+    name: Compile generated headers
+    runs-on: ubuntu-latest
+    needs: generator
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PlatformIO
+        run: pip install platformio jsonschema
+
+      - name: Fetch firmware
+        run: |
+          git clone https://github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git firmware
+          cd firmware
+          git fetch origin gen-firm && git checkout gen-firm || echo "gen-firm not published yet; using the default branch"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/.pio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Resolve dependencies
+        run: pio pkg install -e master
+        working-directory: firmware
+
+      # Each example is swapped into include/ with restore, so this proves the
+      # generated headers actually build the firmware, not just parse.
+      - name: Swap in generated headers and compile
+        run: python scripts/verify_headers.py --firmware firmware --compile
