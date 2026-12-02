@@ -23,23 +23,28 @@ const PIN_LABELS = ['GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'GP8
   'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15', 'GP16', 'GP17', 'GP18', 'GP19',
   'GP20', 'GP21', 'GP22', 'GP23', 'GP24', 'GP25', 'GP26', 'GP27', 'GP28', 'GP29']
 
-function PinDot({ pin, color, label, used }: { pin: number; color: string; label?: string; used?: boolean }) {
+/**
+ * One assigned GPIO, shown as a readable chip. It used to be a 12px dot with a
+ * 6px number floating on its corner — 4px of actual glyph width, unreadable at
+ * 100% zoom, and the user could not tell which pin a component used.
+ */
+function PinChip({ pin, color, label }: { pin: number; color: string; label?: string }) {
   return (
-    <div
-      className={cn('relative w-3 h-3 rounded-full border transition-all', used ? 'scale-125' : '')}
-      style={{ backgroundColor: color, borderColor: color }}
+    <span
+      className="inline-flex h-5 shrink-0 items-center rounded border px-1 font-mono text-[10px] leading-none tabular-nums"
+      style={{ color, borderColor: `${color}66`, backgroundColor: `${color}1f` }}
       title={label || PIN_LABELS[pin]}
     >
-      {used && <span className="absolute -top-1 -right-1 text-[6px] font-bold text-white">{pin}</span>}
-    </div>
+      {pin}
+    </span>
   )
 }
 
 function PinGrid({ usedPins, color, labelPrefix }: { usedPins: number[]; color: string; labelPrefix: string }) {
   return (
-    <div className="flex flex-wrap gap-1 max-w-xs" title={`${labelPrefix} pins: ${usedPins.join(', ')}`}>
+    <div className="flex flex-wrap gap-1" title={`${labelPrefix} pins: ${usedPins.join(', ')}`}>
       {usedPins.map((pin) => (
-        <PinDot key={pin} pin={pin} color={color} used label={`${labelPrefix} ${PIN_LABELS[pin]}`} />
+        <PinChip key={pin} pin={pin} color={color} label={`${labelPrefix} ${PIN_LABELS[pin]}`} />
       ))}
     </div>
   )
@@ -63,13 +68,20 @@ function ComponentBlock({
   if (!enabled) return null
   
   return (
-    <div className="flex items-center gap-2 p-2 bg-background/50 rounded-lg border border-border/50">
-      <div className="flex-shrink-0 w-6 h-6 rounded bg-primary/10 flex items-center justify-center text-primary">
-        {icon}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-xs font-medium truncate">{label}</div>
-        {extraInfo && <div className="text-[10px] text-muted-foreground">{extraInfo}</div>}
+    <div className="flex flex-col gap-1.5 p-2 bg-background/50 rounded-lg border border-border/50">
+      {/* Label and pins used to share one row inside a 180px card: the pin chips
+          squeezed the name to 19px and clipped it. Pins now sit on their own
+          row, and the detail line under the name instead of beside it. */}
+      <div className="flex items-center gap-2 min-w-0">
+        <div className="flex-shrink-0 w-5 h-5 rounded bg-primary/15 flex items-center justify-center text-primary-soft">
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-medium truncate">{label}</div>
+          {extraInfo && (
+            <div className="text-[10px] text-muted-foreground truncate" title={extraInfo}>{extraInfo}</div>
+          )}
+        </div>
       </div>
       <PinGrid usedPins={pins} color={color} labelPrefix={label} />
     </div>
@@ -91,8 +103,12 @@ export function BoardPreview({ boardIndex, label, components, isActive, boardTyp
       isActive ? 'border-primary shadow-[0_0_0_1px_hsl(var(--primary))]' : 'border-border'
     )}>
       <div className="flex items-center gap-3">
-        <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold', 
-          boardType === 'master' ? 'bg-primary/20 text-primary' : 'bg-secondary/20 text-secondary'
+        <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ring-1',
+          boardType === 'master'
+            // text-primary on this near-black canvas measured 2.8:1 — the slave's
+            // text-secondary measured 1.4:1, i.e. invisible. Use the soft tints.
+            ? 'bg-primary/20 text-primary-soft ring-primary/30'
+            : 'bg-secondary-soft/10 text-secondary-soft ring-secondary-soft/30'
         )}>
           {boardIndex === 0 ? 'M' : 'S'}
         </div>
@@ -204,7 +220,7 @@ export function HardwarePreview({
   } : { keypad: { enabled: false }, buttons: { enabled: false }, faders: { enabled: false }, leds: { enabled: false }, ws2812: { enabled: false } }
 
   return (
-    <div className="flex-1 flex flex-col gap-4 h-full min-h-0">
+    <div className="flex-1 flex flex-col gap-4 h-full min-h-0 min-w-0 overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border">
         <div className="flex items-center gap-3">
@@ -214,14 +230,14 @@ export function HardwarePreview({
             </svg>
           </div>
           <div>
-            <h3 className="font-semibold">Live Hardware Preview</h3>
+            <h3 className="text-sm font-semibold">Live Hardware Preview</h3>
             <p className="text-xs text-muted-foreground">
               {architecture.replace(/_/g, ' ')} — {mcu} {isDual ? '• Dual Board' : '• Single Board'}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="px-2 py-1 bg-primary/10 text-primary rounded">LIVE</span>
+          <span className="px-2 py-1 bg-primary/15 text-primary-soft rounded font-medium">LIVE</span>
         </div>
       </div>
 
@@ -332,42 +348,46 @@ function pinsFor(config: any, board: 'master' | 'slave'): Record<number, PinUse[
 }
 
 const PIN_ROWS = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
-  [20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+  [0, 1, 2, 3, 4, 5, 6, 7],
+  [8, 9, 10, 11, 12, 13, 14, 15],
+  [16, 17, 18, 19, 20, 21, 22, 23],
+  [24, 25, 26, 27, 28, 29],
 ]
 
 function BoardPinGrid({ used, dim }: { used: Record<number, PinUse[]>; dim: boolean }) {
+  const pins = PIN_ROWS.flat()
   return (
-    <div className={cn('space-y-1 transition-opacity', dim && 'opacity-40')}>
-      {PIN_ROWS.map((row, rowIdx) => (
-        <div key={rowIdx} className="flex gap-1">
-          {row.map((pin) => {
-            const uses = used[pin] ?? []
-            const conflict = uses.length > 1
-            const primary = uses[0]
-            const colour = primary ? COMPONENT_COLOURS[primary.component] : undefined
-            return (
-              <div
-                key={pin}
-                title={uses.length ? uses.map((u) => `GP${pin} · ${u.component} ${u.pinName}`).join('\n') : `GP${pin} · free`}
-                className={cn(
-                  'relative h-8 w-8 rounded border flex flex-col items-center justify-center leading-none transition-colors',
-                  !primary && 'border-border/40 text-muted-foreground/40',
-                  conflict && 'border-red-500 ring-1 ring-red-500/40',
-                )}
-                style={primary ? { borderColor: conflict ? undefined : colour?.hex, backgroundColor: `${colour?.hex}1f`, color: colour?.hex } : undefined}
-              >
-                <span className="text-[8px] opacity-70">{primary ? COMPONENT_COLOURS[primary.component]?.short : ''}</span>
-                <span className="text-[10px] font-mono">{pin}</span>
-                {conflict && (
-                  <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white">!</span>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      ))}
+    <div
+      className={cn('grid gap-1 transition-opacity', dim && 'opacity-40')}
+      // auto-fit keeps the 30 chips inside whatever width the card has. A fixed
+      // 10-column row overflowed the 380px panel and pushed the last column off
+      // the window edge; a fixed 8-column row overflowed the two side-by-side
+      // board cards. This never does either.
+      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(22px, 1fr))' }}
+    >
+      {pins.map((pin) => {
+        const uses = used[pin] ?? []
+        const conflict = uses.length > 1
+        const primary = uses[0]
+        const colour = primary ? COMPONENT_COLOURS[primary.component] : undefined
+        return (
+          <div
+            key={pin}
+            title={uses.length ? uses.map((u) => `GP${pin} · ${u.component} ${u.pinName}`).join('\n') : `GP${pin} · free`}
+            className={cn(
+              'relative aspect-square rounded border flex items-center justify-center leading-none transition-colors',
+              !primary && 'border-border/40 text-muted-foreground/50',
+              conflict && 'border-red-500 ring-1 ring-red-500/40',
+            )}
+            style={primary ? { borderColor: conflict ? undefined : colour?.hex, backgroundColor: `${colour?.hex}24`, color: colour?.hex } : undefined}
+          >
+            <span className="text-[11px] font-mono tabular-nums leading-none">{pin}</span>
+            {conflict && (
+              <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white">!</span>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

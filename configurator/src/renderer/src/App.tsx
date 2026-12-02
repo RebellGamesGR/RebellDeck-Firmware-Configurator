@@ -681,7 +681,7 @@ function StepContent({ title, icon: Icon, description, children }: { title: stri
     <div className="space-y-6">
       <div className="flex items-start gap-3">
         <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-          <Icon className="h-5 w-5 text-primary" />
+          <Icon className="h-5 w-5 text-primary-soft" />
         </div>
         <div>
           <h2 className="text-xl font-semibold">{title}</h2>
@@ -735,6 +735,8 @@ export default function App() {
   const [uf2Target, setUf2Target] = useState<'master' | 'slave' | null>(null)
   const [uf2Output, setUf2Output] = useState('')
   const [selectedPreviewBoard, setSelectedPreviewBoard] = useState<0 | 1 | null>(null)
+  // Preview drawer for windows narrower than xl, where the sidebar column is hidden.
+  const [showPreview, setShowPreview] = useState(false)
 
   const historyRef = useRef<Config[]>([])
   const redoRef = useRef<Config[]>([])
@@ -880,6 +882,15 @@ export default function App() {
   const currentStep = steps[step] || steps[0]
   const goNext = () => setStep((s) => Math.min(s + 1, steps.length - 1))
   const goBack = () => setStep((s) => Math.max(s - 1, 0))
+
+  /** Which phase of the job a step belongs to; the sidebar prints a heading
+   *  whenever this changes, so twelve flat rows read as five short groups. */
+  const stepGroup = (id: string) =>
+    id === 'arch' ? 'Setup'
+      : id === 'master_components' || id === 'slave_components' ? 'Components'
+        : id === 'advanced' || id === 'build' ? 'Finish'
+          : id.startsWith('master_') ? 'Master settings'
+            : 'Slave settings'
 
   // The current step sets the default board, but an explicit click in the
   // preview wins until the wizard moves to another step.
@@ -1123,19 +1134,21 @@ export default function App() {
                   key={a.id}
                   variant={arch === a.id ? 'default' : 'outline'}
                   className={cn(
-                    'h-40 flex-col items-start justify-between text-left p-5 transition-all relative overflow-hidden',
+                    // whitespace-normal: the Button base class is whitespace-nowrap,
+                    // which clipped the card description mid-word at 1440px.
+                    'h-40 flex-col items-start justify-between text-left p-5 whitespace-normal transition-all relative overflow-hidden',
                     arch === a.id && 'border-primary bg-primary/10 shadow-md ring-2 ring-primary'
                   )}
                   onClick={() => handleArchitectureChange(a.id)}
                 >
                   <div className="w-full flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-md bg-primary/15 text-primary">
+                      <div className="p-2 rounded-md bg-primary/15 text-primary-soft">
                         <a.icon className="h-5 w-5" />
                       </div>
                       <span className="font-semibold text-base">{a.label}</span>
                     </div>
-                    {arch === a.id && <CheckCircleIcon className="h-5 w-5 text-primary" />}
+                    {arch === a.id && <CheckCircleIcon className="h-5 w-5 text-primary-soft" />}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed mt-2">{a.desc}</p>
                   <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground mt-3 pt-2 border-t border-border/40 w-full">
@@ -1180,7 +1193,7 @@ export default function App() {
 
             {selArch && (
               <div className="p-4 bg-muted/40 border border-border rounded-lg text-sm flex items-center gap-3">
-                <Sparkles className="h-5 w-5 text-primary shrink-0" />
+                <Sparkles className="h-5 w-5 text-primary-soft shrink-0" />
                 <div>
                   <div className="font-medium text-foreground">{selArch.label} Selected</div>
                   <div className="text-xs text-muted-foreground">{selArch.desc}</div>
@@ -1209,7 +1222,7 @@ export default function App() {
                             className="h-5 w-5"
                           />
                           <div className="p-2 rounded-lg bg-background border border-border">
-                            <comp.icon className="h-5 w-5 text-primary" />
+                            <comp.icon className="h-5 w-5 text-primary-soft" />
                           </div>
                           <div>
                             <div className="font-medium text-sm">{comp.label}</div>
@@ -1248,7 +1261,7 @@ export default function App() {
                             className="h-5 w-5"
                           />
                           <div className="p-2 rounded-lg bg-background border border-border">
-                            <comp.icon className="h-5 w-5 text-primary" />
+                            <comp.icon className="h-5 w-5 text-primary-soft" />
                           </div>
                           <div>
                             <div className="font-medium text-sm">{comp.label}</div>
@@ -1874,8 +1887,8 @@ export default function App() {
             <div className="space-y-6">
               <Card className="bg-card border-border shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-base font-semibold flex items-center gap-2">
-                    <Play className="h-4 w-4 text-primary" /> Step 1: Generate C++ Header Files
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <Play className="h-4 w-4 text-primary-soft" /> Step 1: Generate C++ Header Files
                   </CardTitle>
                   <p className="text-xs text-muted-foreground">Executes generator/cli.py to translate configuration JSON into C++ header files</p>
                 </CardHeader>
@@ -1897,8 +1910,8 @@ export default function App() {
 
               <Card className="bg-card border-border shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-base font-semibold flex items-center gap-2">
-                    <FolderOpen className="h-4 w-4 text-primary" /> Step 2: Firmware Project
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <FolderOpen className="h-4 w-4 text-primary-soft" /> Step 2: Firmware Project
                   </CardTitle>
                   <p className="text-xs text-muted-foreground">Folder containing platformio.ini — generated headers are copied into its include/ before building</p>
                 </CardHeader>
@@ -1961,8 +1974,8 @@ export default function App() {
               {firmwarePath && (
                 <Card className="bg-card border-border shadow-sm">
                   <CardHeader>
-                    <CardTitle className="text-base font-semibold flex items-center gap-2">
-                      <Upload className="h-4 w-4 text-primary" /> Step 3: Compile & Flash (PlatformIO)
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                      <Upload className="h-4 w-4 text-primary-soft" /> Step 3: Compile & Flash (PlatformIO)
                     </CardTitle>
                     <p className="text-xs text-muted-foreground">
                       Builds {config.architecture.startsWith('dual') ? 'master + slave' : 'master'} and uploads over USB
@@ -1976,7 +1989,7 @@ export default function App() {
                             variant="outline"
                             onClick={() => handleFlashUf2('master')}
                             disabled={busy || hasPinConflicts}
-                            className="py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                            className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
                           >
                             {uf2Status === 'running' && uf2Target === 'master'
                               ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -1987,7 +2000,7 @@ export default function App() {
                             variant="outline"
                             onClick={() => handleFlashUf2('slave')}
                             disabled={busy || hasPinConflicts}
-                            className="py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                            className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
                           >
                             {uf2Status === 'running' && uf2Target === 'slave'
                               ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -2015,7 +2028,7 @@ export default function App() {
                           variant="outline"
                           onClick={() => handleFlashUf2('master')}
                           disabled={busy || hasPinConflicts}
-                          className="w-full py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                          className="w-full py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
                         >
                           {uf2Status === 'running'
                             ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -2076,56 +2089,91 @@ export default function App() {
       {/* Custom Header / Drag Region */}
       <div className="drag-region fixed top-0 left-0 right-0 h-10 flex items-center justify-between px-4 z-50 bg-background/90 backdrop-blur-md border-b border-border">
         <div className="flex items-center gap-2.5 no-drag">
-          <div className="p-1 rounded bg-primary/20 text-primary">
+          <div className="p-1 rounded bg-primary/20 text-primary-soft">
             <Zap className="h-4 w-4" />
           </div>
           <span className="font-semibold text-sm tracking-tight">RebellDeck Configurator v2</span>
         </div>
-        <div className="flex items-center gap-1.5 no-drag text-xs text-muted-foreground">
-          <span>{steps[step]?.label}</span>
-          <span>({step + 1} of {steps.length})</span>
+        <div className="flex items-center gap-2 no-drag">
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="truncate max-w-[220px]">{steps[step]?.label}</span>
+            <span className="tabular-nums">({step + 1}/{steps.length})</span>
+          </div>
+          {/* Below xl the preview column is hidden, so a user on a small laptop
+              lost the only visual cue in the app. This opens it as a drawer. */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="xl:hidden h-7 gap-1.5 text-xs"
+            aria-expanded={showPreview}
+            onClick={() => setShowPreview((v) => !v)}
+          >
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            {showPreview ? 'Hide preview' : 'Preview'}
+          </Button>
         </div>
       </div>
 
       <div className="flex h-full w-full pt-10 overflow-hidden">
-        {/* Navigation Sidebar */}
-        <aside className="w-60 border-r border-border bg-card/40 flex flex-col hidden lg:flex shrink-0">
-          <div className="p-3 border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Configuration Pipeline
+        {/* Navigation Sidebar — grouped into phases: twelve flat items in a row
+            gave no sense of where the user was in the job. */}
+        <aside className="w-[248px] border-r border-border bg-card/40 flex flex-col hidden lg:flex shrink-0">
+          <div className="px-3 pt-3 pb-2 border-b border-border">
+            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span>Configuration Pipeline</span>
+              <span className="tabular-nums">{step + 1}/{steps.length}</span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full bg-primary-soft transition-[width] duration-300"
+                style={{ width: `${((step + 1) / steps.length) * 100}%` }}
+              />
+            </div>
           </div>
-          <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+          <nav className="flex-1 p-2 overflow-y-auto">
             {steps.map((s, i) => {
               const isActive = i === step
               const isDone = i < step
+              const group = stepGroup(s.id)
+              const prevGroup = i > 0 ? stepGroup(steps[i - 1].id) : null
               return (
-                <Button
-                  key={s.id}
-                  variant={isActive ? 'default' : 'ghost'}
-                  size="sm"
-                  className={cn(
-                    'w-full justify-start gap-2.5 text-left h-10 px-3 transition-all',
-                    isActive && 'bg-primary text-primary-foreground font-medium shadow-sm',
-                    isDone && 'text-foreground hover:bg-accent/50'
+                <React.Fragment key={s.id}>
+                  {group !== prevGroup && (
+                    <div className={cn('px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70', i === 0 ? 'pt-1 pb-1' : 'pt-3 pb-1')}>
+                      {group}
+                    </div>
                   )}
-                  onClick={() => setStep(i)}
-                >
-                  <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                    {isDone ? (
-                      <CheckCircleIcon className="h-4 w-4 text-green-500" />
-                    ) : (
-                      <span className={cn('text-xs font-semibold', isActive ? 'text-primary-foreground' : 'text-muted-foreground')}>
-                        {i + 1}
-                      </span>
+                  <Button
+                    variant={isActive ? 'default' : 'ghost'}
+                    size="sm"
+                    aria-current={isActive ? 'step' : undefined}
+                    className={cn(
+                      'w-full justify-start gap-2.5 text-left h-9 px-2 mb-0.5 transition-all',
+                      isActive && 'bg-primary text-primary-foreground font-medium shadow-sm',
+                      isDone && 'text-foreground hover:bg-accent/50'
                     )}
-                  </div>
-                  <span className="text-xs truncate flex-1">{s.label}</span>
-                </Button>
+                    onClick={() => setStep(i)}
+                  >
+                    <div
+                      className={cn(
+                        'flex items-center justify-center w-6 h-6 shrink-0 rounded-md border text-[11px] font-semibold tabular-nums',
+                        isActive && 'border-primary-foreground/40 bg-primary-foreground/15 text-primary-foreground',
+                        isDone && 'border-transparent bg-transparent',
+                        !isActive && !isDone && 'border-border/70 text-muted-foreground'
+                      )}
+                    >
+                      {isDone ? <CheckCircleIcon className="h-4 w-4 text-green-500" /> : String(i + 1).padStart(2, '0')}
+                    </div>
+                    <span className="text-xs truncate flex-1">{s.label}</span>
+                    {isActive && <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-80" />}
+                  </Button>
+                </React.Fragment>
               )
             })}
           </nav>
           <div className="p-3 border-t border-border bg-muted/20 text-xs text-muted-foreground flex flex-col gap-1">
             <div className="flex items-center gap-1.5 font-medium text-foreground">
-              <Microchip className="h-3.5 w-3.5 text-primary" />
+              <Microchip className="h-3.5 w-3.5 text-primary-soft" />
               <span>{ARCHITECTURES.find(a => a.id === config.architecture)?.label}</span>
             </div>
             <div className="text-[11px] text-muted-foreground">
@@ -2242,7 +2290,7 @@ export default function App() {
                     Next<ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={handleBuild} disabled={busy} className="gap-1.5 bg-primary hover:bg-primary/90">
+                  <Button size="sm" onClick={handleBuild} disabled={busy || hasPinConflicts || hasValidationErrors} className="gap-1.5 bg-primary hover:bg-primary/90">
                     {buildStatus === 'building' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                     Build & Flash
                   </Button>
@@ -2261,6 +2309,26 @@ export default function App() {
             />
           </div>
         </main>
+
+        {/* Same preview as a drawer below xl, opened from the header button. */}
+        {showPreview && (
+          <div className="xl:hidden fixed inset-y-0 right-0 top-10 z-40 w-[360px] max-w-[90vw] bg-card border-l border-border shadow-2xl flex flex-col p-3">
+            <div className="flex items-center justify-between pb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Hardware preview</span>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setShowPreview(false)}>
+                Close
+              </Button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <HardwarePreview
+                config={config}
+                architecture={config.architecture}
+                selectedBoard={activePreviewBoard}
+                onSelectBoard={setSelectedPreviewBoard}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

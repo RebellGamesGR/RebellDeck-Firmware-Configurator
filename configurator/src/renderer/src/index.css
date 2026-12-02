@@ -12,8 +12,13 @@
     --popover-foreground: 213 31% 91%;
     --primary: 263 70% 50%;
     --primary-foreground: 210 20% 98%;
+    /* Readable tint of the brand colour for text and icons on the near-black
+       background. --primary itself is a fill colour: as 12px text on
+       hsl(224 71% 4%) it measures 2.8:1, well under the 4.5:1 minimum. */
+    --primary-soft: 263 90% 74%;
     --secondary: 215 28% 17%;
     --secondary-foreground: 213 31% 91%;
+    --secondary-soft: 213 28% 78%;
     --muted: 215 28% 17%;
     --muted-foreground: 217 10% 64%;
     --accent: 215 28% 17%;
@@ -35,8 +40,10 @@
     --popover-foreground: 224 71% 4%;
     --primary: 263 70% 50%;
     --primary-foreground: 210 20% 98%;
+    --primary-soft: 263 70% 42%;
     --secondary: 220 14% 96%;
     --secondary-foreground: 224 71% 4%;
+    --secondary-soft: 215 20% 40%;
     --muted: 220 14% 96%;
     --muted-foreground: 220 9% 46%;
     --accent: 220 14% 96%;
@@ -91,4 +98,37 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Native checkboxes restyled so the tick is visible on the dark canvas. The
+   browser default draws a dark-on-dark box with the accent colour, which at
+   16px read as "empty" even when checked — the most common mis-click in the
+   wizard. Size still comes from the utility classes on each input. */
+input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  border: 1.5px solid hsl(var(--muted-foreground) / 0.45);
+  background-color: hsl(var(--background));
+  border-radius: 4px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+  flex: none;
+}
+input[type='checkbox']:hover:not(:disabled) {
+  border-color: hsl(var(--primary-soft) / 0.8);
+}
+input[type='checkbox']:checked {
+  border-color: hsl(var(--primary));
+  background-color: hsl(var(--primary));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-6'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+input[type='checkbox']:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+input[type='checkbox']:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
