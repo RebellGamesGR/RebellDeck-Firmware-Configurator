@@ -1,6 +1,6 @@
 {
   "name": "rebelldeck-configurator",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
   "main": "out/main/index.js",
   "author": "RebellDeck",
@@ -10,7 +10,8 @@
     "preview": "electron-vite preview",
     "build:installer": "node scripts/stage-firmware.mjs && (python ../scripts/build_uf2.py || echo \"UF2 build skipped\") && electron-builder --win --x64",
     "build:installer:msi": "electron-builder --win --x64 msi",
-    "build:uf2": "python ../scripts/build_uf2.py"
+    "build:uf2": "python ../scripts/build_uf2.py",
+    "test:bridge": "node tests/bridge-shape.test.cjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

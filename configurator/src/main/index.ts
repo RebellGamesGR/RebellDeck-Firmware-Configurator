@@ -160,39 +160,77 @@ ipcMain.handle('firmware:prepareBundled', async () => {
 
 // Copy the prebuilt UF2 straight onto a board in BOOTSEL mode. The RPI-RP2 volume
 // is identified by its marker file; the volume disappearing again is the board's
-// only acknowledgement that it accepted the image.
-ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
-  const dir = join(process.resourcesPath, 'uf2', arch)
-  if (!existsSync(dir)) return { success: false, error: `This build carries no UF2 files for ${arch}.` }
+// only acknowledgement that it accepted the image. A packaged build carries the
+// images in resources/uf2, a dev checkout in build-resources/uf2.
+const uf2Dirs = (arch: string) => [
+  join(process.resourcesPath, 'uf2', arch),
+  join(getResourcesPath(), 'uf2', arch),
+  join(getResourcesPath(), 'build-resources', 'uf2', arch),
+]
+const findUf2Dir = (arch: string) => uf2Dirs(arch).find((dir) => existsSync(dir)) || null
 
-  const drive = () => {
-    for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
-      const root = `${letter}:\\`
-      if (existsSync(join(root, 'INFO_UF2.TXT'))) return root
-    }
-    return null
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const isBootsel = (root: string) => existsSync(join(root, 'INFO_UF2.TXT'))
+const mountedDrives = (skip: Set<string>) => {
+  for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+    const root = `${letter}:\\`
+    if (skip.has(root) || !isBootsel(root)) continue
+    return root
   }
-  const waitFor = async (appear: boolean, timeoutMs: number) => {
+  return null
+}
+
+ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
+  const dir = findUf2Dir(arch)
+  if (!dir) {
+    return { success: false, error: `This build carries no prebuilt UF2 images for ${arch} (looked in ${uf2Dirs(arch).join(', ')}).` }
+  }
+  const missing = envs.filter((env) => !existsSync(join(dir, `${env}.uf2`)))
+  if (missing.length) {
+    return { success: false, error: `No prebuilt image for ${missing.join(', ')} in ${dir}.` }
+  }
+
+  const waitForDrive = async (timeoutMs: number, skip: Set<string>) => {
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
-      const found = drive()
-      if (appear ? found : !found) return found
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      const found = mountedDrives(skip)
+      if (found) return found
+      await sleep(250)
     }
     return null
   }
+  const waitForRelease = async (root: string, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      if (!isBootsel(root)) return true
+      await sleep(250)
+    }
+    return false
+  }
 
+  // A dual-board build flashes master then slave. Remembering the drives that
+  // were already written stops the second pass from re-flashing the first board
+  // when both are plugged in at once.
+  const used = new Set<string>()
   const copied: string[] = []
   for (const env of envs) {
-    const target = await waitFor(true, 60000)
+    const target = await waitForDrive(60000, used)
     if (!target) return { success: false, error: `No board appeared in BOOTSEL mode for ${env}.`, copied }
     try {
       cpSync(join(dir, `${env}.uf2`), join(target, 'firmware.uf2'))
     } catch (err) {
-      return { success: false, error: `Could not write ${env}.uf2: ${String(err)}`, copied }
+      return { success: false, error: `Could not write ${env}.uf2 to ${target}: ${String(err)}`, copied }
     }
+    used.add(target)
     copied.push(env)
-    await waitFor(false, 15000)
+    const released = await waitForRelease(target, 15000)
+    if (!released) {
+      return {
+        success: false,
+        error: `${env}.uf2 was written to ${target} but the board did not reboot — unplug and replug it, or check the USB cable.`,
+        copied,
+      }
+    }
   }
   return { success: true, copied }
 })

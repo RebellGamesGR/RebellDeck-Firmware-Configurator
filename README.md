@@ -1,6 +1,21 @@
-# RebellDeck Firmware Configurator v1.3.3
+# RebellDeck Firmware Configurator v1.3.4
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.3.4
+
+- **The Flash Prebuilt UF2 button works.** The preload exposed the firmware bridge as
+  `electron.app.firmware` while the wizard called `electron.firmware`, so pressing either
+  **Flash Prebuilt UF2** or **Use Bundled Firmware** threw a `TypeError: cannot read properties
+  of undefined` and Step 3's buttons stayed greyed out until restart. The bridge is now
+  top-level where the renderer expects it, and `tests/bridge-shape.test.cjs` compares the two
+  so the mismatch cannot ship again.
+- **The UF2 action has its own state.** It no longer borrows the PlatformIO status: it shows its
+  own spinner and label while it waits for the board, reports the result underneath the button,
+  and always returns to an enabled state — including when the IPC call itself fails.
+- **Clearer flash failures.** The image folder is checked before scanning drives (so a build with
+  no prebuilt image says so instead of failing mid-copy), a dual-board flash never writes the
+  same board twice, and a board that accepts the file but does not reboot is reported as such.
 
 ## What's New in v1.3.3
 
@@ -172,7 +187,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.3.3.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-1.3.4.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -329,8 +344,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.3.3.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.3.3.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.3.4.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.3.4.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

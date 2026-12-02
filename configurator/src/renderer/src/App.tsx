@@ -674,6 +674,11 @@ export default function App() {
   const [buildOutput, setBuildOutput] = useState('')
   const [buildProgress, setBuildProgress] = useState(0)
   const [firmwarePath, setFirmwarePath] = useState<string | null>(null)
+  // The UF2 flash is its own action: sharing buildStatus made the PlatformIO
+  // button claim it was compiling, and a thrown IPC call left both buttons
+  // disabled for good.
+  const [uf2Status, setUf2Status] = useState<'idle' | 'running' | 'success' | 'error'>('idle')
+  const [uf2Output, setUf2Output] = useState('')
   const [selectedPreviewBoard, setSelectedPreviewBoard] = useState<0 | 1 | null>(null)
 
   const historyRef = useRef<Config[]>([])
@@ -766,6 +771,8 @@ export default function App() {
     setBuildOutput('')
     setBuildProgress(0)
     setFirmwarePath(null)
+    setUf2Status('idle')
+    setUf2Output('')
     setSelectedPreviewBoard(null)
   }, [])
 
@@ -867,6 +874,7 @@ export default function App() {
 
   const pinConflicts = useMemo(() => findPinConflicts(collectPinUses(config)), [config])
   const hasPinConflicts = pinConflicts.length > 0
+  const busy = buildStatus === 'building' || uf2Status === 'running'
 
   // Build & Flash
   const handleBuild = async () => {
@@ -962,6 +970,30 @@ export default function App() {
     } catch (e: any) {
       setBuildStatus('error')
       setBuildOutput(`Error: ${e.message}`)
+    }
+  }
+
+  // Copy the prebuilt image for this architecture onto the board(s). Its own
+  // status, so the PlatformIO button keeps telling the truth and an IPC failure
+  // can never leave both buttons greyed out.
+  const handleFlashUf2 = async () => {
+    const envs = config.architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
+    setUf2Status('running')
+    setUf2Output('Waiting for a board in BOOTSEL mode (hold BOOTSEL while plugging in)…')
+    try {
+      const result: any = await window.electron.firmware.flashUf2(config.architecture, envs)
+      if (result?.success) {
+        setUf2Status('success')
+        setUf2Output(`\u2713 Flashed ${(result.copied || envs).join(' + ')} from the prebuilt image.`)
+      } else {
+        setUf2Status('error')
+        setUf2Output(
+          `${result?.error || 'The flash failed.'}${result?.copied?.length ? ` (already written: ${result.copied.join(', ')})` : ''}`
+        )
+      }
+    } catch (e: any) {
+      setUf2Status('error')
+      setUf2Output(`The flash could not be started: ${e?.message || String(e)}`)
     }
   }
 
@@ -1680,7 +1712,7 @@ export default function App() {
                   <p className="text-xs text-muted-foreground">Executes generator/cli.py to translate configuration JSON into C++ header files</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Button onClick={handleBuild} disabled={buildStatus === 'building' || contractMismatch || hasPinConflicts} className="w-full py-3 text-base font-medium">
+                  <Button onClick={handleBuild} disabled={busy || contractMismatch || hasPinConflicts} className="w-full py-3 text-base font-medium">
                     {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                     {buildStatus !== 'building' && <Play className="h-5 w-5 mr-2" />}
                     {buildStatus === 'building' ? 'Generating Headers...' : 'Generate Headers Now'}
@@ -1769,22 +1801,31 @@ export default function App() {
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <Button variant="secondary" onClick={async () => {
-                      const envs = config.architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
-                      setBuildStatus('building')
-                      setBuildOutput('Waiting for a board in BOOTSEL mode (hold BOOTSEL while plugging in)…')
-                      const result: any = await window.electron.firmware.flashUf2(config.architecture, envs)
-                      setBuildStatus(result.success ? 'success' : 'error')
-                      setBuildOutput(result.success
-                        ? `Flashed ${result.copied.join(' + ')} from the prebuilt image.`
-                        : `${result.error}${result.copied?.length ? ` (already written: ${result.copied.join(', ')})` : ''}`)
-                    }} disabled={buildStatus === 'building' || hasPinConflicts} className="w-full py-2.5">
-                      <Upload className="h-4 w-4 mr-2" />Flash Prebuilt UF2
+                    <Button
+                      variant="outline"
+                      onClick={handleFlashUf2}
+                      disabled={busy || hasPinConflicts}
+                      className="w-full py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                    >
+                      {uf2Status === 'running'
+                        ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        : <Upload className="h-4 w-4 mr-2" />}
+                      {uf2Status === 'running' ? 'Waiting for the board…' : 'Flash Prebuilt UF2'}
                     </Button>
+                    {uf2Output && (
+                      <p
+                        className={cn(
+                          'text-[11px] leading-snug',
+                          uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                        )}
+                      >
+                        {uf2Output}
+                      </p>
+                    )}
                     <p className="text-[11px] text-muted-foreground">
                       No PlatformIO needed: copies the prebuilt image for this architecture. For dual boards it waits for each board in turn.
                     </p>
-                    <Button onClick={handleFlash} disabled={buildStatus === 'building' || !firmwareProject || hasPinConflicts} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
+                    <Button onClick={handleFlash} disabled={busy || !firmwareProject || hasPinConflicts} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
                       {buildStatus === 'building' ? 'Compiling & Flashing...' : `Build & Flash ${config.architecture.startsWith('dual') ? 'Both Boards' : 'Board'}`}
@@ -1988,7 +2029,7 @@ export default function App() {
                     Next<ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={handleBuild} disabled={buildStatus === 'building'} className="gap-1.5 bg-primary hover:bg-primary/90">
+                  <Button size="sm" onClick={handleBuild} disabled={busy} className="gap-1.5 bg-primary hover:bg-primary/90">
                     {buildStatus === 'building' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                     Build & Flash
                   </Button>

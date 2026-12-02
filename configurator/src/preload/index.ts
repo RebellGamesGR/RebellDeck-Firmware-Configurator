@@ -27,10 +27,12 @@ contextBridge.exposeInMainWorld('electron', {
   },
   app: {
     getPaths: () => ipcRenderer.invoke('app:getPaths'),
-    firmware: {
-      prepareBundled: () => ipcRenderer.invoke('firmware:prepareBundled'),
-      flashUf2: (arch: string, envs: string[]) => ipcRenderer.invoke('firmware:flashUf2', arch, envs),
-    },
+  },
+  // Top-level, because the renderer calls window.electron.firmware.*. Keeping it
+  // nested under `app` made every firmware call a TypeError at runtime.
+  firmware: {
+    prepareBundled: () => ipcRenderer.invoke('firmware:prepareBundled'),
+    flashUf2: (arch: string, envs: string[]) => ipcRenderer.invoke('firmware:flashUf2', arch, envs),
   },
   fs: {
     readFile: (filePath: string) => ipcRenderer.invoke('fs:readFile', filePath),
@@ -55,10 +57,6 @@ declare global {
         removeListeners: () => void
       }
       app: {
-        firmware: {
-          prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }>
-          flashUf2: (arch: string, envs: string[]) => Promise<{ success: boolean; copied?: string[]; error?: string }>
-        }
         getPaths: () => Promise<{
           userData: string
           temp: string
@@ -68,6 +66,10 @@ declare global {
           schema: string
           examples: string
         }>
+      }
+      firmware: {
+        prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }>
+        flashUf2: (arch: string, envs: string[]) => Promise<{ success: boolean; copied?: string[]; error?: string }>
       }
       fs: {
         readFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>
