@@ -678,6 +678,7 @@ export default function App() {
   // button claim it was compiling, and a thrown IPC call left both buttons
   // disabled for good.
   const [uf2Status, setUf2Status] = useState<'idle' | 'running' | 'success' | 'error'>('idle')
+  const [uf2Target, setUf2Target] = useState<'master' | 'slave' | null>(null)
   const [uf2Output, setUf2Output] = useState('')
   const [selectedPreviewBoard, setSelectedPreviewBoard] = useState<0 | 1 | null>(null)
 
@@ -772,6 +773,7 @@ export default function App() {
     setBuildProgress(0)
     setFirmwarePath(null)
     setUf2Status('idle')
+    setUf2Target(null)
     setUf2Output('')
     setSelectedPreviewBoard(null)
   }, [])
@@ -976,24 +978,28 @@ export default function App() {
   // Copy the prebuilt image for this architecture onto the board(s). Its own
   // status, so the PlatformIO button keeps telling the truth and an IPC failure
   // can never leave both buttons greyed out.
-  const handleFlashUf2 = async () => {
-    const envs = config.architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
+  const handleFlashUf2 = async (target: 'master' | 'slave' = 'master') => {
+    const envs = target === 'slave' ? ['slave'] : ['master']
+    setUf2Target(target)
     setUf2Status('running')
-    setUf2Output('Waiting for a board in BOOTSEL mode (hold BOOTSEL while plugging in)…')
+    setUf2Output(`Waiting for ${target} board in BOOTSEL mode (hold BOOTSEL while plugging in)…`)
     try {
       const result: any = await window.electron.firmware.flashUf2(config.architecture, envs)
       if (result?.success) {
         setUf2Status('success')
-        setUf2Output(`\u2713 Flashed ${(result.copied || envs).join(' + ')} from the prebuilt image.`)
+        setUf2Output(`\u2713 Flashed ${target} from the prebuilt image.`)
+        setUf2Target(null)
       } else {
         setUf2Status('error')
         setUf2Output(
           `${result?.error || 'The flash failed.'}${result?.copied?.length ? ` (already written: ${result.copied.join(', ')})` : ''}`
         )
+        setUf2Target(null)
       }
     } catch (e: any) {
       setUf2Status('error')
       setUf2Output(`The flash could not be started: ${e?.message || String(e)}`)
+      setUf2Target(null)
     }
   }
 
@@ -1801,30 +1807,74 @@ export default function App() {
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <Button
-                      variant="outline"
-                      onClick={handleFlashUf2}
-                      disabled={busy || hasPinConflicts}
-                      className="w-full py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
-                    >
-                      {uf2Status === 'running'
-                        ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        : <Upload className="h-4 w-4 mr-2" />}
-                      {uf2Status === 'running' ? 'Waiting for the board…' : 'Flash Prebuilt UF2'}
-                    </Button>
-                    {uf2Output && (
-                      <p
-                        className={cn(
-                          'text-[11px] leading-snug',
-                          uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                    {config.architecture.startsWith('dual') ? (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <Button
+                            variant="outline"
+                            onClick={() => handleFlashUf2('master')}
+                            disabled={busy || hasPinConflicts}
+                            className="py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                          >
+                            {uf2Status === 'running' && uf2Target === 'master'
+                              ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              : <Upload className="h-4 w-4 mr-2" />}
+                            {uf2Status === 'running' && uf2Target === 'master' ? 'Waiting for master…' : 'Flash Master'}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => handleFlashUf2('slave')}
+                            disabled={busy || hasPinConflicts}
+                            className="py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                          >
+                            {uf2Status === 'running' && uf2Target === 'slave'
+                              ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              : <Upload className="h-4 w-4 mr-2" />}
+                            {uf2Status === 'running' && uf2Target === 'slave' ? 'Waiting for slave…' : 'Flash Slave'}
+                          </Button>
+                        </div>
+                        {uf2Output && (
+                          <p
+                            className={cn(
+                              'text-[11px] leading-snug',
+                              uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                            )}
+                          >
+                            {uf2Output}
+                          </p>
                         )}
-                      >
-                        {uf2Output}
-                      </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          No PlatformIO needed: copies the prebuilt image for this architecture. Put the board in BOOTSEL mode, press its button.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <Button
+                          variant="outline"
+                          onClick={() => handleFlashUf2('master')}
+                          disabled={busy || hasPinConflicts}
+                          className="w-full py-2.5 border-primary/60 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary font-medium"
+                        >
+                          {uf2Status === 'running'
+                            ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            : <Upload className="h-4 w-4 mr-2" />}
+                          {uf2Status === 'running' ? 'Waiting for the board…' : 'Flash Prebuilt UF2'}
+                        </Button>
+                        {uf2Output && (
+                          <p
+                            className={cn(
+                              'text-[11px] leading-snug',
+                              uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                            )}
+                          >
+                            {uf2Output}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-muted-foreground">
+                          No PlatformIO needed: copies the prebuilt image for this architecture. Put the board in BOOTSEL mode and press the button.
+                        </p>
+                      </>
                     )}
-                    <p className="text-[11px] text-muted-foreground">
-                      No PlatformIO needed: copies the prebuilt image for this architecture. For dual boards it waits for each board in turn.
-                    </p>
                     <Button onClick={handleFlash} disabled={busy || !firmwareProject || hasPinConflicts} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
