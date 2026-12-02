@@ -695,12 +695,18 @@ export default function App() {
   const goNext = () => setStep((s) => Math.min(s + 1, steps.length - 1))
   const goBack = () => setStep((s) => Math.max(s - 1, 0))
 
-  // Sync selected board in preview based on current step
-  const activePreviewBoard = useMemo(() => {
-    if (currentStep.id.startsWith('slave_')) return 1
-    if (currentStep.id.startsWith('master_')) return 0
-    return selectedPreviewBoard
-  }, [currentStep.id, selectedPreviewBoard])
+  // The current step sets the default board, but an explicit click in the
+  // preview wins until the wizard moves to another step.
+  const activePreviewBoard = useMemo<0 | 1>(() => {
+    if (!config.architecture.startsWith('dual')) return 0
+    if (selectedPreviewBoard !== null) return selectedPreviewBoard
+    return currentStep.id.startsWith('slave_') ? 1 : 0
+  }, [config.architecture, currentStep.id, selectedPreviewBoard])
+
+  useEffect(() => {
+    // A new step reasserts its own board.
+    setSelectedPreviewBoard(null)
+  }, [currentStep.id])
 
   // Firmware capability contract, read from the chosen firmware folder
   const loadCapabilities = useCallback(async (dir: string) => {
@@ -1813,6 +1819,7 @@ export default function App() {
               config={config}
               architecture={config.architecture}
               selectedBoard={activePreviewBoard}
+              onSelectBoard={setSelectedPreviewBoard}
             />
           </div>
         </main>

@@ -174,11 +174,14 @@ export function BoardPreview({ boardIndex, label, components, isActive, boardTyp
 export function HardwarePreview({ 
   config, 
   architecture,
-  selectedBoard 
+  selectedBoard,
+  onSelectBoard,
 }: { 
   config: any
   architecture: string
   selectedBoard: 0 | 1 | null
+  /** Focus a board in the preview; the wizard's current step sets the default. */
+  onSelectBoard?: (board: 0 | 1) => void
 }) {
   const isDual = architecture.startsWith('dual_')
   const isPico2 = architecture.includes('pico2')
@@ -224,21 +227,41 @@ export function HardwarePreview({
 
       {/* Board Previews */}
       <div className={cn('flex gap-4 flex-1 min-h-0', isDual ? 'lg:flex-row flex-col' : 'flex-col')}>
-        <BoardPreview
-          boardIndex={0}
-          label={isPico2 ? 'Pico 2 (Master)' : 'Pico (Master)'}
-          components={masterComponents}
-          isActive={selectedBoard === 0 || selectedBoard === null}
-          boardType="master"
-        />
-        {isDual && (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-pressed={selectedBoard === 0 || selectedBoard === null}
+          title="Show the master board in the preview"
+          onClick={() => onSelectBoard?.(0)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectBoard?.(0) }}
+          className="flex-1 min-w-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <BoardPreview
-            boardIndex={1}
-            label={isPico2 ? 'Pico 2 (Slave)' : 'Pico (Slave)'}
-            components={slaveComponents}
-            isActive={selectedBoard === 1}
-            boardType="slave"
+            boardIndex={0}
+            label={isPico2 ? 'Pico 2 (Master)' : 'Pico (Master)'}
+            components={masterComponents}
+            isActive={selectedBoard === 0 || selectedBoard === null}
+            boardType="master"
           />
+        </div>
+        {isDual && (
+          <div
+            role="button"
+            tabIndex={0}
+            aria-pressed={selectedBoard === 1}
+            title="Show the slave board in the preview"
+            onClick={() => onSelectBoard?.(1)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectBoard?.(1) }}
+            className="flex-1 min-w-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BoardPreview
+              boardIndex={1}
+              label={isPico2 ? 'Pico 2 (Slave)' : 'Pico (Slave)'}
+              components={slaveComponents}
+              isActive={selectedBoard === 1}
+              boardType="slave"
+            />
+          </div>
         )}
       </div>
 
