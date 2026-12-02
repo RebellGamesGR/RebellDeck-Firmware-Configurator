@@ -145,8 +145,11 @@ def compile_with(firmware, generated, envs):
                 failures.append("pio is not on PATH")
                 break
             if result.returncode != 0:
-                errors = [l for l in result.stdout.splitlines() if "error:" in l]
-                failures.append(f"{env}: {errors[0] if errors else 'build failed'}")
+                out = (result.stdout or "") + "\n" + (result.stderr or "")
+                lines = [l.strip() for l in out.splitlines() if l.strip()]
+                worth = [l for l in lines if re.search(r"error|fatal|cannot|not found|unknown|missing|denied", l, re.I)]
+                detail = " | ".join((worth or lines)[-3:])
+                failures.append(f"{env}: build failed: {detail[:500]}")
     finally:
         for name, data in originals.items():
             path = os.path.join(include, name)
