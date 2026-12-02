@@ -15,8 +15,8 @@ jobs:
     name: Generator + contract
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -33,10 +33,10 @@ jobs:
     name: Renderer build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: configurator/package-lock.json
       - run: npm ci
@@ -49,8 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: contract
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -77,13 +77,16 @@ jobs:
         env:
           FIRMWARE_TOKEN: ${{ secrets.FIRMWARE_TOKEN }}
         run: |
-          git clone --quiet "https://x-access-token:${FIRMWARE_TOKEN}@github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git" firmware
+          if ! git clone --quiet "https://x-access-token:${FIRMWARE_TOKEN}@github.com/${{ github.repository_owner }}/RebellDeck-v2-Firmware.git" firmware; then
+            echo "::error::Could not clone the private firmware repo. The FIRMWARE_TOKEN secret must be a fine-grained token with Contents: read on RebellDeck-v2-Firmware."
+            exit 1
+          fi
           cd firmware
           git fetch --quiet origin gen-firm && git checkout --quiet gen-firm || echo "gen-firm not published; using the default branch"
 
       - name: Cache PlatformIO
         if: steps.token.outputs.available == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.platformio
