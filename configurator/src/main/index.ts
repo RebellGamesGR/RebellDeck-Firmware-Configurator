@@ -218,7 +218,7 @@ ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
       return { success: false, error: `Could not write ${env}.uf2 to ${target}: ${String(err)}`, copied }
     }
     copied.push(env)
-    const released = await waitFor(false, 15000)
+    const released = await waitFor(false, 30000)
     if (!released) {
       return {
         success: false,
