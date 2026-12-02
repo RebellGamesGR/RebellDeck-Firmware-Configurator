@@ -117,7 +117,7 @@ export function BoardPreview({ boardIndex, label, components, isActive, boardTyp
           enabled={components.encoder?.enabled ?? false}
           pins={components.encoder ? [components.encoder.pin_a, components.encoder.pin_b, components.encoder.pin_btn].filter(p => p !== undefined) : []}
           color="#8b5cf6"
-          extraInfo={components.encoder ? `A:${PIN_LABELS[components.encoder.pin_a]} B:${PIN_LABELS[components.encoder.pin_btn]}` : undefined}
+          extraInfo={components.encoder ? `A:${PIN_LABELS[components.encoder.pin_a]} B:${PIN_LABELS[components.encoder.pin_b]} BTN:${PIN_LABELS[components.encoder.pin_btn]}` : undefined}
         />
         <ComponentBlock
           icon={<FaderIcon />}

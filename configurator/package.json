@@ -25,7 +25,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "electron": "^33.2.0",
+    "electron": "^33.4.11",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
     "postcss": "^8.4.49",
@@ -35,7 +35,7 @@
   "build": {
     "appId": "com.rebeldeck.configurator",
     "productName": "RebellDeck Firmware Configurator",
-    "copyright": "Copyright \u00a9 2026 RebellDeck",
+    "copyright": "Copyright © 2026 RebellDeck",
     "directories": {
       "output": "dist-installer",
       "buildResources": "build-resources"
@@ -132,5 +132,8 @@
       "artifactName": "RebellDeck-Configurator-Setup-${version}.${ext}"
     },
     "publish": null
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
   }
 }

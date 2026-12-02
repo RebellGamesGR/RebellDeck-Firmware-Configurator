@@ -606,20 +606,21 @@ function NumberInput({ label, value, onChange, min, max, step = 1, disabled = fa
 function Section({ title, icon: Icon, children, description, className }: { title: string; icon: React.ComponentType<{ className?: string }>; children: React.ReactNode; description?: string; className?: string }) {
   return (
     <Card className={cn('bg-card border-border', className)}>
-      <CardHeader className="pb-2">
+      <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
-          <Icon className="h-4 w-4 text-muted-foreground" />
+          <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
         </div>
-        {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
+        {description && <p className="text-xs text-muted-foreground mt-1.5">{description}</p>}
       </CardHeader>
-      <CardContent className="pt-0">{children}</CardContent>
+      <CardContent className="pt-1">{children}</CardContent>
     </Card>
   )
 }
 
 function FormGrid({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('grid gap-4 sm:grid-cols-2 lg:grid-cols-3', className)}>{children}</div>
+  // 12-column responsive grid: 1-col mobile, 2-col tablet, 3-col desktop, 4-col large
+  return <div className={cn('grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4', className)}>{children}</div>
 }
 
 function StepContent({ title, icon: Icon, description, children }: { title: string; icon: React.ComponentType<{ className?: string }>; description?: string; children: React.ReactNode }) {
@@ -1622,12 +1623,14 @@ export default function App() {
                     const map = (config.midi.mappings as any)?.[group] || {}
                     const isNote = addressField === 'base_note'
                     const set = (field: string, value: any) => updateConfig(`midi.mappings.${group}.${field}`, value)
+                    const addressValue = isNote ? (map.base_note ?? null) : (map.base_cc ?? map.cc ?? null)
+                    const channelValue = Number(map.channel ?? 0) + 1
                     return (
                       <div key={group} className="rounded-lg border border-border/60 p-3">
                         <div className="mb-2 flex items-center justify-between">
                           <span className="text-sm font-medium">{label}</span>
                           <Badge variant="outline" className="text-[11px]">
-                            {isNote ? `notes ${map.base_note ?? '?'}+` : `CC ${map.base_cc ?? map.cc ?? '?'}+`} · ch {Number(map.channel ?? 0) + 1}
+                            {isNote ? `notes ${addressValue ?? 'unset'}+` : `CC ${addressValue ?? 'unset'}+`} · ch {channelValue}
                           </Badge>
                         </div>
                         <FormGrid>
@@ -1698,7 +1701,62 @@ export default function App() {
                     <Label className="text-xs font-medium text-muted-foreground">OBS Scene Collection Target</Label>
                     <Input value={config.obs_midi_mg.scene_collection} onChange={(e) => updateConfig('obs_midi_mg.scene_collection', e.target.value)} placeholder="Main" />
                   </div>
+                  <div className="sm:col-span-2 pt-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Scene Mapping (MIDI Note/CC → Scene)</Label>
+                    <div className="space-y-2 p-3 bg-muted/30 rounded-lg border border-border/50">
+                      <p className="text-xs text-muted-foreground text-center py-4">
+                        Scene mapping table — to be implemented when obs-midi-mg plugin schema is finalized.
+                        <br />Each row: Scene Name | MIDI Message (Note/CC) | Value/Note | Channel
+                      </p>
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs font-medium text-muted-foreground">Feedback Mapping (Scene → LED/Fader Feedback)</Label>
+                    <div className="space-y-2 p-3 bg-muted/30 rounded-lg border border-border/50">
+                      <p className="text-xs text-muted-foreground text-center py-4">
+                        Feedback mapping table — to be implemented when obs-midi-mg plugin schema is finalized.
+                        <br />Each row: Target (LED/Fader/Display) | Trigger Scene | MIDI Message | Color/Value
+                      </p>
+                    </div>
+                  </div>
                 </FormGrid>
+              </Section>
+
+              <Section title="Feature Toggles" icon={Sparkles} description="Enable or disable optional firmware features. Unsupported features are hidden based on the loaded firmware contract.">
+                <div className="space-y-3">
+                  {(() => {
+                    const caps = capabilities?.features || {}
+                    const enabledFeatures = Object.entries(config.features || {})
+                      .filter(([key]) => caps[key] !== false)
+                      .sort(([a], [b]) => a.localeCompare(b))
+                    return enabledFeatures.map(([key, value]) => {
+                      const isSupported = caps[key] === true
+                      const label = key
+                        .replace(/_/g, ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())
+                      const board = key.startsWith('master_') ? 'Master' : key.startsWith('slave_') ? 'Slave' : 'Global'
+                      return (
+                        <div key={key} className="flex items-center justify-between p-2 rounded-lg border border-border/60 bg-background/50">
+                          <div className="flex items-center gap-3">
+                            <Badge variant={isSupported ? 'default' : 'secondary'} className="text-[10px] w-20 text-center">
+                              {board}
+                            </Badge>
+                            <Label className="text-sm font-medium capitalize">{label}</Label>
+                          </div>
+                          <Checkbox
+                            checked={value}
+                            onCheckedChange={(c) => updateConfig(`features.${key}`, c)}
+                            disabled={!isSupported}
+                          />
+                        </div>
+                      )
+                    })
+                  })()}
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Features marked as unsupported by the current firmware contract are shown but cannot be enabled.
+                  The feature block is documentation until wired into the firmware build.
+                </p>
               </Section>
             </div>
           </StepContent>
@@ -2089,7 +2147,7 @@ export default function App() {
           </div>
 
           {/* Live Hardware Preview Sidebar Panel */}
-          <div className="w-[420px] shrink-0 bg-muted/10 flex flex-col h-full overflow-hidden hidden xl:flex">
+          <div className="w-full xl:w-[380px] shrink-0 bg-muted/10 flex flex-col h-full overflow-hidden hidden xl:flex">
             <HardwarePreview
               config={config}
               architecture={config.architecture}

@@ -198,11 +198,15 @@ ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
     return null
   }
 
-  const waitFor = async (appear: boolean, timeoutMs: number) => {
+  const waitFor = async (appear: boolean, timeoutMs: number): Promise<string | true | null> => {
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
       const found = findDrive()
-      if (appear ? found : !found) return found
+      if (appear) {
+        if (found) return found
+      } else {
+        if (!found) return true
+      }
       await sleep(250)
     }
     return null
