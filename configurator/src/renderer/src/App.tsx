@@ -382,6 +382,57 @@ function FirmwareFixed({ reason }: { reason?: string | null }) {
   )
 }
 
+/**
+ * Result of running the config through the generator's own validator
+ * (`cli.py --validate-only`) while the user edits. This is the same jsonschema
+ * pass the build runs, so an error here is the error the build would hit —
+ * surfaced before a flash is attempted instead of after.
+ */
+type ValidationState = {
+  status: 'idle' | 'checking' | 'ok' | 'error' | 'unavailable'
+  message: string
+}
+
+/** Strip the generator's path label so the message reads cleanly in the banner. */
+function cleanValidatorMessage(raw: string): string {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .filter((l) => !/^Traceback/.test(l))
+  const first = lines.find((l) => /^Validation error/i.test(l)) ?? lines[0] ?? ''
+  return first.replace(/^Validation error in .*?:\s*/i, '')
+}
+
+function ValidationBanner({ validation }: { validation: ValidationState }) {
+  if (validation.status === 'error') {
+    return (
+      <Card className="border-red-500/60 bg-red-500/5">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-red-400">
+            <XCircle className="h-4 w-4" />
+            The generator rejects this configuration — generation is blocked
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1">
+          <p className="text-xs text-foreground">{validation.message}</p>
+          <p className="pt-1 text-[11px] text-muted-foreground">
+            This is the same validation the build runs, so fixing it here fixes the build.
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
+  if (validation.status === 'unavailable') {
+    return (
+      <p className="text-[11px] text-muted-foreground">
+        Live validation unavailable — {validation.message}
+      </p>
+    )
+  }
+  return null
+}
+
 const DISPLAY_CONTROLLERS = ['ST7789V2', 'ST7789V3']
 const I2C_FREQ = [100, 400, 1000]
 const VOLTAGE_OPTIONS = ['3V3', '5V']
@@ -881,6 +932,47 @@ export default function App() {
   const hasPinConflicts = pinConflicts.length > 0
   const busy = buildStatus === 'building' || uf2Status === 'running'
 
+  // Live validation: the app runs the generator's own jsonschema pass on every
+  // settled edit, so a bad config is caught while editing rather than after a
+  // flash attempt. Same command the build uses, only --validate-only.
+  const [validation, setValidation] = useState<ValidationState>({ status: 'idle', message: '' })
+  const validationRun = useRef(0)
+
+  useEffect(() => {
+    // Debounced so typing a number does not spawn a process per keystroke.
+    const run = ++validationRun.current
+    const timer = setTimeout(async () => {
+      if (busy) return
+      try {
+        const paths = await window.electron.app.getPaths()
+        const generatorPath = `${paths.resources}\\generator\\cli.py`
+        const hasGenerator = (await window.electron.fs.readFile(generatorPath) as any)?.success
+        if (!hasGenerator) {
+          setValidation({ status: 'unavailable', message: `no generator at ${generatorPath}` })
+          return
+        }
+        const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
+        const bundled = (await window.electron.fs.readFile(pythonExe) as any)?.success
+        const res = await window.electron.process.spawn(
+          bundled ? pythonExe : 'python',
+          [generatorPath, '--config', '-', '--validate-only'],
+          { input: JSON.stringify(config, null, 2) }
+        )
+        if (run !== validationRun.current) return // a newer edit already started
+        if (res.code === 0) {
+          setValidation({ status: 'ok', message: 'Configuration is valid.' })
+        } else {
+          setValidation({ status: 'error', message: cleanValidatorMessage(res.stderr || res.stdout) || 'Generator rejected the configuration.' })
+        }
+      } catch (e: any) {
+        if (run === validationRun.current) setValidation({ status: 'unavailable', message: e.message })
+      }
+    }, 700)
+    return () => clearTimeout(timer)
+  }, [config, busy])
+
+  const hasValidationErrors = validation.status === 'error'
+
   // Build & Flash
   const handleBuild = async () => {
     setBuildStatus('building')
@@ -905,7 +997,14 @@ export default function App() {
       setBuildProgress(100)
     } catch (e: any) {
       setBuildStatus('error')
-      setBuildOutput(`Error: ${e.message}`)
+      // The generator validates before it writes anything, so a schema
+      // rejection arrives here. Show the bare schema message, not the whole
+      // stderr dump, and light up the same banner the live check uses.
+      const raw = String(e.message || 'Generator failed')
+      const isValidation = /validation error/i.test(raw)
+      const message = isValidation ? cleanValidatorMessage(raw) : raw
+      if (isValidation) setValidation({ status: 'error', message })
+      setBuildOutput(`Error: ${message}`)
     }
   }
 
@@ -1052,17 +1151,20 @@ export default function App() {
             <Separator className="my-4" />
             <Section title="Global Pull-up Resistor Settings" icon={Battery} description="Configure internal pull-up resistors for GPIO inputs. Most buttons/encoders need pull-ups unless external resistors are fitted on your PCB.">
               <FormGrid>
-                <div className="flex items-center gap-2 sm:col-span-2">
-                  <Checkbox checked={config.pullup_global.enabled} disabled={!!firmwareIgnores(capabilities, 'pullup_global.enabled')} onCheckedChange={(c) => updateConfig('pullup_global.enabled', c)} />
-                  <Label className="text-sm font-medium">Enable Internal Pull-up Resistors (all input GPIOs)</Label>
+                <div className="flex flex-col gap-1 sm:col-span-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={config.pullup_global.enabled} disabled={!!firmwareIgnores(capabilities, 'pullup_global.enabled')} onCheckedChange={(c) => updateConfig('pullup_global.enabled', c)} />
+                    <Label className="text-sm font-medium">Enable Internal Pull-up Resistors (all input GPIOs)</Label>
+                  </div>
                   <FirmwareFixed reason={firmwareIgnores(capabilities, 'pullup_global.enabled')} />
                 </div>
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Pull-up Voltage</Label>
-                  <Select value={config.pullup_global.voltage} onValueChange={(v) => updateConfig('pullup_global.voltage', v)}>
+                  <Select value={config.pullup_global.voltage} disabled={!!firmwareIgnores(capabilities, 'pullup_global.voltage')} onValueChange={(v) => updateConfig('pullup_global.voltage', v)}>
                     <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
                   </Select>
+                  <FirmwareFixed reason={firmwareIgnores(capabilities, 'pullup_global.voltage')} />
                 </div>
                 <div className="sm:col-span-2 p-3 bg-muted/40 rounded-lg border border-border/50 text-xs text-muted-foreground">
                   <div className="flex items-center gap-1.5 mb-1"><Battery className="h-3.5 w-3.5" /><span className="font-medium">Note:</span></div>
@@ -1225,14 +1327,17 @@ export default function App() {
               </div>
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label className="text-xs font-medium text-muted-foreground">Supply Voltage</Label>
-                <Select value={m.encoder.voltage_supply} onValueChange={(v) => updateConfig('master.encoder.voltage_supply', v)}>
+                <Select value={m.encoder.voltage_supply} disabled={!!firmwareIgnores(capabilities, 'master.encoder.voltage_supply')} onValueChange={(v) => updateConfig('master.encoder.voltage_supply', v)}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
                 </Select>
+                <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.encoder.voltage_supply')} />
               </div>
-              <div className="flex items-center gap-2 sm:col-span-2 pt-2">
-                <Checkbox checked={m.encoder.pullup_external} disabled={!!firmwareIgnores(capabilities, 'master.encoder.pullup_external')} onCheckedChange={(c) => updateConfig('master.encoder.pullup_external', c)} />
-                <Label className="text-xs text-muted-foreground">External pull-up resistors fitted on PCB</Label>
+              <div className="flex flex-col gap-1 sm:col-span-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <Checkbox checked={m.encoder.pullup_external} disabled={!!firmwareIgnores(capabilities, 'master.encoder.pullup_external')} onCheckedChange={(c) => updateConfig('master.encoder.pullup_external', c)} />
+                  <Label className="text-xs text-muted-foreground">External pull-up resistors fitted on PCB</Label>
+                </div>
                 <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.encoder.pullup_external')} />
               </div>
             </FormGrid>
@@ -1265,12 +1370,13 @@ export default function App() {
             <Separator className="my-4" />
             <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Record the capacitor and series resistor fitted on the board. The firmware filters in software (a moving average); these values document the hardware and are not read by the build.">
               <FormGrid>
-                <div className="flex items-center gap-2 sm:col-span-2">
-                  <Checkbox checked={m.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'master.faders.noise_filter')} onCheckedChange={(c) => updateConfig('master.faders.noise_filter.enabled', c)} />
-                  <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
+                <div className="flex flex-col gap-1 sm:col-span-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={m.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'master.faders.noise_filter')} onCheckedChange={(c) => updateConfig('master.faders.noise_filter.enabled', c)} />
+                    <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
+                  </div>
+                  <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.faders.noise_filter')} />
                 </div>
-                <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.faders.noise_filter')} />
-
               <div className="space-y-2 pt-2">
                 <Label className="text-xs font-medium">Response curve</Label>
                 <Select
@@ -1379,9 +1485,12 @@ export default function App() {
             <FormGrid>
               <NumberInput label="Rows" value={s.keypad.rows} onChange={(v) => updateConfig('slave.keypad.rows', v)} min={1} max={8} />
               <NumberInput label="Columns" value={s.keypad.cols} onChange={(v) => updateConfig('slave.keypad.cols', v)} min={1} max={8} />
-              <div className="flex items-center gap-2 sm:col-span-2 pt-2">
-                <Checkbox checked={s.keypad.diodes} onCheckedChange={(c) => updateConfig('slave.keypad.diodes', c)} />
-                <Label className="text-xs text-muted-foreground">Anti-ghosting diodes installed (N-key rollover)</Label>
+              <div className="flex flex-col gap-1 sm:col-span-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <Checkbox checked={s.keypad.diodes} disabled={!!firmwareIgnores(capabilities, 'slave.keypad.diodes')} onCheckedChange={(c) => updateConfig('slave.keypad.diodes', c)} />
+                  <Label className="text-xs text-muted-foreground">Anti-ghosting diodes installed (N-key rollover)</Label>
+                </div>
+                <FirmwareFixed reason={firmwareIgnores(capabilities, 'slave.keypad.diodes')} />
               </div>
               
               {/* Pin Grid for Row Pins - REPLACED comma input */}
@@ -1451,13 +1560,15 @@ export default function App() {
 
             {/* Noise Filter / Capacitor Options - NEW */}
             <Separator className="my-4" />
-            <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Add RC low-pass filter on fader ADC inputs to reduce noise.">
+            <Section title="Noise Filtering (RC Filter)" icon={BatteryCharging} description="Record the capacitor and series resistor fitted on the board. The firmware filters in software (a moving average); these values document the hardware and are not read by the build.">
               <FormGrid>
-                <div className="flex items-center gap-2 sm:col-span-2">
-                  <Checkbox checked={s.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'slave.faders.noise_filter')} onCheckedChange={(c) => updateConfig('slave.faders.noise_filter.enabled', c)} />
-                  <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
+                <div className="flex flex-col gap-1 sm:col-span-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={s.faders.noise_filter.enabled} disabled={!!firmwareIgnores(capabilities, 'slave.faders.noise_filter')} onCheckedChange={(c) => updateConfig('slave.faders.noise_filter.enabled', c)} />
+                    <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
+                  </div>
+                  <FirmwareFixed reason={firmwareIgnores(capabilities, 'slave.faders.noise_filter')} />
                 </div>
-                <FirmwareFixed reason={firmwareIgnores(capabilities, 'slave.faders.noise_filter')} />
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={s.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('slave.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!s.faders.noise_filter.enabled}>
@@ -1521,10 +1632,11 @@ export default function App() {
               <NumberInput label="Pixel Count" value={s.ws2812.pixel_count} onChange={(v) => updateConfig('slave.ws2812.pixel_count', v)} min={1} max={256} />
               <div className="flex flex-col gap-1">
                 <Label className="text-xs font-medium text-muted-foreground">Voltage</Label>
-                <Select value={s.ws2812.voltage} onValueChange={(v) => updateConfig('slave.ws2812.voltage', v)}>
+                <Select value={s.ws2812.voltage} disabled={!!firmwareIgnores(capabilities, 'slave.ws2812.voltage')} onValueChange={(v) => updateConfig('slave.ws2812.voltage', v)}>
                   <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>{VOLTAGE_OPTIONS.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
                 </Select>
+                <FirmwareFixed reason={firmwareIgnores(capabilities, 'slave.ws2812.voltage')} />
               </div>
               <NumberInput label="Brightness Limit" value={s.ws2812.brightness_limit} onChange={(v) => updateConfig('slave.ws2812.brightness_limit', v)} min={0} max={255} />
               <div className="flex flex-col gap-1 sm:col-span-2">
@@ -1768,7 +1880,7 @@ export default function App() {
                   <p className="text-xs text-muted-foreground">Executes generator/cli.py to translate configuration JSON into C++ header files</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <Button onClick={handleBuild} disabled={busy || contractMismatch || hasPinConflicts} className="w-full py-3 text-base font-medium">
+                  <Button onClick={handleBuild} disabled={busy || contractMismatch || hasPinConflicts || hasValidationErrors} className="w-full py-3 text-base font-medium">
                     {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                     {buildStatus !== 'building' && <Play className="h-5 w-5 mr-2" />}
                     {buildStatus === 'building' ? 'Generating Headers...' : 'Generate Headers Now'}
@@ -1925,7 +2037,7 @@ export default function App() {
                         </p>
                       </>
                     )}
-                    <Button onClick={handleFlash} disabled={busy || !firmwareProject || hasPinConflicts} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
+                    <Button onClick={handleFlash} disabled={busy || !firmwareProject || hasPinConflicts || hasValidationErrors} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
                       {buildStatus === 'building' ? 'Compiling & Flashing...' : `Build & Flash ${config.architecture.startsWith('dual') ? 'Both Boards' : 'Board'}`}
@@ -2028,6 +2140,7 @@ export default function App() {
           <div className="flex-1 flex flex-col min-w-0 border-r border-border">
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               <PinConflictBanner conflicts={pinConflicts} />
+              <ValidationBanner validation={validation} />
               {renderStep()}
             </div>
 
