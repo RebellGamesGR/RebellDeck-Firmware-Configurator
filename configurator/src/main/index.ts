@@ -158,6 +158,45 @@ ipcMain.handle('firmware:prepareBundled', async () => {
   }
 })
 
+// Copy the prebuilt UF2 straight onto a board in BOOTSEL mode. The RPI-RP2 volume
+// is identified by its marker file; the volume disappearing again is the board's
+// only acknowledgement that it accepted the image.
+ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
+  const dir = join(process.resourcesPath, 'uf2', arch)
+  if (!existsSync(dir)) return { success: false, error: `This build carries no UF2 files for ${arch}.` }
+
+  const drive = () => {
+    for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+      const root = `${letter}:\\`
+      if (existsSync(join(root, 'INFO_UF2.TXT'))) return root
+    }
+    return null
+  }
+  const waitFor = async (appear: boolean, timeoutMs: number) => {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      const found = drive()
+      if (appear ? found : !found) return found
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    return null
+  }
+
+  const copied: string[] = []
+  for (const env of envs) {
+    const target = await waitFor(true, 60000)
+    if (!target) return { success: false, error: `No board appeared in BOOTSEL mode for ${env}.`, copied }
+    try {
+      cpSync(join(dir, `${env}.uf2`), join(target, 'firmware.uf2'))
+    } catch (err) {
+      return { success: false, error: `Could not write ${env}.uf2: ${String(err)}`, copied }
+    }
+    copied.push(env)
+    await waitFor(false, 15000)
+  }
+  return { success: true, copied }
+})
+
 ipcMain.handle('app:getPaths', () => {
   return {
     userData: app.getPath('userData'),

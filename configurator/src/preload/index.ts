@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('electron', {
     getPaths: () => ipcRenderer.invoke('app:getPaths'),
     firmware: {
       prepareBundled: () => ipcRenderer.invoke('firmware:prepareBundled'),
+      flashUf2: (arch: string, envs: string[]) => ipcRenderer.invoke('firmware:flashUf2', arch, envs),
     },
   },
   fs: {
@@ -54,7 +55,10 @@ declare global {
         removeListeners: () => void
       }
       app: {
-        firmware: { prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }> }
+        firmware: {
+          prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }>
+          flashUf2: (arch: string, envs: string[]) => Promise<{ success: boolean; copied?: string[]; error?: string }>
+        }
         getPaths: () => Promise<{
           userData: string
           temp: string
