@@ -157,90 +157,117 @@ function findPinConflicts(uses: PinUse[]): Array<{ board: PinUse['board']; pin: 
 
 /** A self-contained, print-friendly wiring sheet: pin tables per board, the
  * I2C link, spare pins and the MIDI map. Hand it to whoever is soldering. */
-type ObsBinding = {
-  control: string
-  detail: string
-  message: string
-  suggested: string
+const OBS_MSG_CC = 16560 // 0x40B0 MMGMessageControlChange
+const OBS_MSG_NOTE_ON = 16528 // 0x4090 MMGMessageNoteOn
+const OBS_ACTION_PLACEHOLDER = 4609 // the plugin's "Untitled Action" from an export
+
+type ObsMsg = {
+  channel: { state: number; value: number }
+  device: string
+  group: { state: number; value: number }
+  id: number
+  name: string
+  control?: { state: number; value: number }
+  note?: { state: number; value: number }
+  velocity?: { state: number; value: number }
+  value: { state: number; value: number }
 }
 
-/** Every MIDI message the firmware sends, in the order obs-midi-mg wants them. */
-function buildObsMap(config: Config): { device: string; channel: number; bindings: ObsBinding[] } {
+/**
+ * Build an obs-midi-mg v3 configuration (file_version 4) whose bindings already carry the
+ * messages the firmware sends. Actions are left as the plugin's placeholder, because an action
+ * needs scene and source UUIDs from the user's own OBS install.
+ */
+function buildObsConfig(config: Config): Record<string, unknown> {
+  // The plugin matches on the name Windows enumerates, which is the firmware's USB product
+  // string — not the config's product name. The device the user already has reports this.
+  const device = 'RebellDeck v2 MIDI Interface'
+  const base = () => ({
+    actions: [
+      {
+        id: OBS_ACTION_PLACEHOLDER,
+        name: 'Untitled Action',
+        scene: { state: 0, value: '' },
+        source: { state: 0, value: '' },
+        visible: { state: 0, value: false },
+      },
+    ],
+    enabled: true,
+    reset_mode: 0,
+    type: 0,
+  })
+
+  const cc = (ch: number, control: number, name: string): ObsMsg => ({
+    // state 1 = MIDI: the incoming value is used rather than matched against a fixed one
+    channel: { state: 0, value: ch },
+    control: { state: 0, value: control },
+    device,
+    group: { state: 0, value: 1 },
+    id: OBS_MSG_CC,
+    name,
+    value: { state: 1, value: 0 },
+  })
+
+  const note = (ch: number, number: number, name: string): ObsMsg => ({
+    channel: { state: 0, value: ch },
+    device,
+    group: { state: 0, value: 1 },
+    id: OBS_MSG_NOTE_ON,
+    name,
+    note: { state: 0, value: number },
+    velocity: { state: 1, value: 0 },
+    value: { state: 1, value: 0 },
+  })
+
+  const bindings: Record<string, unknown>[] = []
+  const add = (name: string, message: ObsMsg) => bindings.push({ ...base(), name, messages: [message] })
+
   const m = config.midi?.mappings
-  const ch = (config.midi?.channel_base ?? 0) + 1
-  const bindings: ObsBinding[] = []
-  const push = (control: string, detail: string, message: string, suggested: string) =>
-    bindings.push({ control, detail, message, suggested })
-
-  if (m?.encoder) {
-    push('Encoder', 'rotate', `${m.encoder.channel + 1} / CC ${m.encoder.cc} (relative)`, 'Adjust an audio source level, or scrub a scene list')
-    push('Encoder', 'press', `${m.encoder.channel + 1} / CC ${m.encoder.cc} (value 127)`, 'Toggle mute on the selected source')
-  }
-
-  const faderCount = config.master?.faders?.count ?? 3
+  if (m?.encoder) add('Encoder rotate -> level', cc(m.encoder.channel + 1, m.encoder.cc, 'Encoder'))
+  const masterFaders = config.master?.faders?.count ?? 0
   if (m?.master_faders) {
-    for (let i = 0; i < faderCount; i++) {
-      push('Master faders', `fader ${i + 1}`, `${m.master_faders.channel + 1} / CC ${(m.master_faders.base_cc ?? 21) + i}`, `Audio source ${i + 1} volume`)
+    for (let i = 0; i < masterFaders; i++) {
+      add(`Master fader ${i + 1}`, cc(m.master_faders.channel + 1, (m.master_faders.base_cc ?? 21) + i, `Master fader ${i + 1}`))
     }
   }
   if (config.slave && m?.slave_faders) {
-    const n = config.slave?.faders?.count ?? 3
+    const n = config.slave?.faders?.count ?? 0
     for (let i = 0; i < n; i++) {
-      push('Slave faders', `fader ${i + 1}`, `${m.slave_faders.channel + 1} / CC ${(m.slave_faders.base_cc ?? 24) + i}`, `Second audio group, source ${i + 1}`)
+      add(`Slave fader ${i + 1}`, cc(m.slave_faders.channel + 1, (m.slave_faders.base_cc ?? 24) + i, `Slave fader ${i + 1}`))
     }
   }
   if (config.slave && m?.slave_buttons) {
-    const n = config.slave?.buttons?.count ?? 6
+    const n = config.slave?.buttons?.count ?? 0
     for (let i = 0; i < n; i++) {
-      push('Slave buttons', `button ${i + 1}`, `${m.slave_buttons.channel + 1} / Note ${(m.slave_buttons.base_note ?? 60) + i}`, `Toggle visibility or mute of source ${i + 1}`)
+      add(`Slave button ${i + 1}`, note(m.slave_buttons.channel + 1, (m.slave_buttons.base_note ?? 60) + i, `Slave button ${i + 1}`))
     }
   }
   if (config.slave && m?.slave_keypad) {
     const rows = config.slave?.keypad?.rows ?? 4
     const cols = config.slave?.keypad?.cols ?? 4
+    const isCc = m.slave_keypad.type === 'cc'
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const n = (m.slave_keypad.type === 'cc' ? (m.slave_keypad.base_cc ?? 20) : (m.slave_keypad.base_note ?? 36)) + r * cols + c
-        const kind = m.slave_keypad.type === 'cc' ? 'CC' : 'Note'
-        push('Keypad', `row ${r + 1} key ${c + 1}`, `${m.slave_keypad.channel + 1} / ${kind} ${n}`, `Scene ${r * cols + c + 1}`)
+        const n = (isCc ? (m.slave_keypad.base_cc ?? 20) : (m.slave_keypad.base_note ?? 36)) + r * cols + c
+        add(
+          `Keypad ${r + 1}-${c + 1} -> scene ${r * cols + c + 1}`,
+          isCc ? cc(m.slave_keypad.channel + 1, n, `Keypad ${r + 1}-${c + 1}`) : note(m.slave_keypad.channel + 1, n, `Keypad ${r + 1}-${c + 1}`),
+        )
       }
     }
   }
 
-  return { device: config.midi?.usb_product_name || config.metadata?.name || 'RebellDeck', channel: ch, bindings }
-}
-
-function buildObsSheet(config: Config): string {
-  const map = buildObsMap(config)
-  const rows = map.bindings
-    .map(
-      (b) => `<tr><td>${b.control}</td><td>${b.detail}</td><td class="mono">${b.message}</td><td>${b.suggested}</td></tr>`,
-    )
-    .join('\n')
-
-  return `<!doctype html>
-<html><head><meta charset="utf-8"><title>${config.metadata?.name || 'RebellDeck'} — OBS mapping</title>
-<style>
-  body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:36px;color:#111}
-  h1{font-size:20px;margin:0 0 4px} p.sub{color:#666;margin:0 0 24px;font-size:12px}
-  table{border-collapse:collapse;width:100%;font-size:12px}
-  th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
-  th{background:#f6f6f6;font-weight:600}
-  .mono{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
-  .note{margin-top:24px;font-size:12px;line-height:1.5;background:#fafafa;border-left:3px solid #999;padding:10px 12px}
-  @media print{body{margin:12mm} .note{page-break-inside:avoid}}
-</style></head><body>
-<h1>${config.metadata?.name || 'RebellDeck'} — OBS MIDI mapping</h1>
-<p class="sub">Device: <strong>${map.device}</strong> · channels start at ${map.channel} · ${rows ? map.bindings.length : 0} messages</p>
-<table><thead><tr><th>Control</th><th>Which</th><th>MIDI message</th><th>Suggested OBS binding</th></tr></thead>
-<tbody>${rows || '<tr><td colspan="4">No MIDI mappings configured.</td></tr>'}</tbody></table>
-<div class="note">
-  <strong>How to apply.</strong> In OBS, open obs-midi-mg, add the device above if it is not listed, then create one
-  Binding per row: the message is the trigger, the action is what OBS should do. obs-midi-mg imports its own
-  exported <span class="mono">.json</span> only, so this sheet is the reference to set the bindings up — export a
-  configuration from the plugin first if you want the same file to be re-importable.
-</div>
-</body></html>`
+  return {
+    collections: [{ name: 'RebellDeck', bindings }],
+    devices: [
+      { active: 0, name: 'Microsoft GS Wavetable Synth', thru: '' },
+      { active: 1, name: device, thru: '' },
+    ],
+    file_version: 4,
+    plugin_version: 'v3.1.5',
+    preferences: { api: 5, message_mode: 0 },
+    savedate: new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-') + '-000',
+  }
 }
 
 function buildWiringSheet(config: Config): string {
@@ -1871,13 +1898,13 @@ export default function App() {
                   a.click()
                   URL.revokeObjectURL(url)
                 }}><Grid3X3 className="h-3.5 w-3.5 mr-1.5" />Wiring</Button>
-                <Button variant="outline" size="sm" title="OBS MIDI mapping sheet" onClick={() => {
-                  const html = buildObsSheet(config)
-                  const blob = new Blob([html], { type: 'text/html' })
+                <Button variant="outline" size="sm" title="Export an obs-midi-mg configuration with every binding pre-filled" onClick={() => {
+                  const json = JSON.stringify(buildObsConfig(config), null, 2)
+                  const blob = new Blob([json], { type: 'application/json' })
                   const url = URL.createObjectURL(blob)
                   const a = document.createElement('a')
                   a.href = url
-                  a.download = `${(config.metadata.name || 'rebelldeck').replace(/\s+/g, '_')}_obs_map.html`
+                  a.download = `${(config.metadata.name || 'rebelldeck').replace(/\s+/g, '_')}_obs-midi-mg.json`
                   a.click()
                   URL.revokeObjectURL(url)
                 }}><Radio className="h-3.5 w-3.5 mr-1.5" />OBS</Button>
