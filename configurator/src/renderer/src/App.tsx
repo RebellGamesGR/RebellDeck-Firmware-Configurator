@@ -1769,6 +1769,21 @@ export default function App() {
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    <Button variant="secondary" onClick={async () => {
+                      const envs = config.architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
+                      setBuildStatus('building')
+                      setBuildOutput('Waiting for a board in BOOTSEL mode (hold BOOTSEL while plugging in)…')
+                      const result: any = await window.electron.firmware.flashUf2(config.architecture, envs)
+                      setBuildStatus(result.success ? 'success' : 'error')
+                      setBuildOutput(result.success
+                        ? `Flashed ${result.copied.join(' + ')} from the prebuilt image.`
+                        : `${result.error}${result.copied?.length ? ` (already written: ${result.copied.join(', ')})` : ''}`)
+                    }} disabled={buildStatus === 'building' || hasPinConflicts} className="w-full py-2.5">
+                      <Upload className="h-4 w-4 mr-2" />Flash Prebuilt UF2
+                    </Button>
+                    <p className="text-[11px] text-muted-foreground">
+                      No PlatformIO needed: copies the prebuilt image for this architecture. For dual boards it waits for each board in turn.
+                    </p>
                     <Button onClick={handleFlash} disabled={buildStatus === 'building' || !firmwareProject || hasPinConflicts} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
