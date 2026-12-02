@@ -157,3 +157,7 @@ def compile_with(firmware, generated, envs):
                 with open(path, "wb") as fh:
                     fh.write(data)
     return failures
+
+
+if __name__ == "__main__":
+    sys.exit(main())
