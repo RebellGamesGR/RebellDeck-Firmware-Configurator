@@ -190,40 +190,35 @@ ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
     return { success: false, error: `No prebuilt image for ${missing.join(', ')} in ${dir}.` }
   }
 
-  const waitForDrive = async (timeoutMs: number, skip: Set<string>) => {
+  const findDrive = () => {
+    for (const letter of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+      const root = `${letter}:\\`
+      if (isBootsel(root)) return root
+    }
+    return null
+  }
+
+  const waitFor = async (appear: boolean, timeoutMs: number) => {
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
-      const found = mountedDrives(skip)
-      if (found) return found
+      const found = findDrive()
+      if (appear ? found : !found) return found
       await sleep(250)
     }
     return null
   }
-  const waitForRelease = async (root: string, timeoutMs: number) => {
-    const deadline = Date.now() + timeoutMs
-    while (Date.now() < deadline) {
-      if (!isBootsel(root)) return true
-      await sleep(250)
-    }
-    return false
-  }
 
-  // A dual-board build flashes master then slave. Remembering the drives that
-  // were already written stops the second pass from re-flashing the first board
-  // when both are plugged in at once.
-  const used = new Set<string>()
   const copied: string[] = []
   for (const env of envs) {
-    const target = await waitForDrive(60000, used)
+    const target = await waitFor(true, 60000)
     if (!target) return { success: false, error: `No board appeared in BOOTSEL mode for ${env}.`, copied }
     try {
       cpSync(join(dir, `${env}.uf2`), join(target, 'firmware.uf2'))
     } catch (err) {
       return { success: false, error: `Could not write ${env}.uf2 to ${target}: ${String(err)}`, copied }
     }
-    used.add(target)
     copied.push(env)
-    const released = await waitForRelease(target, 15000)
+    const released = await waitFor(false, 15000)
     if (!released) {
       return {
         success: false,
