@@ -8,8 +8,9 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "build:installer": "node scripts/stage-firmware.mjs && electron-builder --win --x64",
-    "build:installer:msi": "electron-builder --win --x64 msi"
+    "build:installer": "node scripts/stage-firmware.mjs && (python ../scripts/build_uf2.py || echo \"UF2 build skipped\") && electron-builder --win --x64",
+    "build:installer:msi": "electron-builder --win --x64 msi",
+    "build:uf2": "python ../scripts/build_uf2.py"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -81,6 +82,13 @@
           "!**/.pio/**",
           "!**/__pycache__/**",
           "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "../build-resources/uf2",
+        "to": "uf2",
+        "filter": [
+          "**/*"
         ]
       }
     ],

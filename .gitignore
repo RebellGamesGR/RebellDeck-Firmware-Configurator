@@ -30,3 +30,6 @@ configurator/tests/tmp/
 
 # Firmware staged into the installer payload
 configurator/build-resources/firmware/
+
+# Generated per architecture by scripts/build_uf2.py
+build-resources/uf2/
