@@ -268,118 +268,164 @@ export function HardwarePreview({
       {/* Pin Usage Summary */}
       <div className="p-3 bg-card/50 rounded-lg border border-border">
         <div className="text-xs font-medium text-muted-foreground mb-2">GPIO Pin Usage Overview</div>
-        <PinUsageGrid config={config} architecture={architecture} />
+        <PinUsageGrid config={config} architecture={architecture} selectedBoard={selectedBoard} />
       </div>
     </div>
   )
 }
 
-function PinUsageGrid({ config, architecture }: { config: any; architecture: string }) {
-  const isDual = architecture.startsWith('dual_')
-  const usedPins: Record<number, { board: 'master' | 'slave'; component: string; pinName: string }[]> = {}
+const COMPONENT_COLOURS: Record<string, { hex: string; short: string }> = {
+  Display: { hex: '#3b82f6', short: 'DSP' },
+  Encoder: { hex: '#8b5cf6', short: 'ENC' },
+  Faders: { hex: '#f59e0b', short: 'FDR' },
+  LEDs: { hex: '#ef4444', short: 'LED' },
+  WS2812: { hex: '#ec4899', short: 'WST' },
+  Keypad: { hex: '#06b6d4', short: 'KEY' },
+  Buttons: { hex: '#84cc16', short: 'BTN' },
+}
 
-  const addPin = (pin: number | undefined, board: 'master' | 'slave', component: string, pinName: string) => {
+type PinUse = { component: string; pinName: string }
+
+/** Collect the pins of one board. Each board is its own RP2040, so GP numbers repeat. */
+function pinsFor(config: any, board: 'master' | 'slave'): Record<number, PinUse[]> {
+  const used: Record<number, PinUse[]> = {}
+  const add = (pin: number | undefined, component: string, pinName: string) => {
     if (pin !== undefined && pin !== null && pin >= 0 && pin <= 29) {
-      if (!usedPins[pin]) usedPins[pin] = []
-      usedPins[pin].push({ board, component, pinName })
+      ;(used[pin] ??= []).push({ component, pinName })
     }
   }
+  const side = config?.[board]
+  if (!side) return used
 
-  // Master pins
-  if (config.master?.display?.pins) {
-    Object.entries(config.master.display.pins).forEach(([name, pin]) => addPin(pin as number, 'master', 'Display', name.toUpperCase()))
+  // The firmware gives the master the display, encoder, faders, LEDs and WS2812 and gives the
+  // slave the keypad, buttons, faders, LEDs and WS2812. Every config carries defaults for all
+  // seven slots on both sides, so a disabled or out-of-role component must be skipped or the
+  // grid invents pins that the board never uses.
+  if (board === 'master') {
+    if (side.display?.enabled !== false) {
+      Object.entries(side.display?.pins ?? {}).forEach(([name, pin]) => add(pin as number, 'Display', name.toUpperCase()))
+    }
+    if (side.encoder?.enabled !== false) {
+      add(side.encoder.pin_a, 'Encoder', 'A')
+      add(side.encoder.pin_b, 'Encoder', 'B')
+      add(side.encoder.pin_btn, 'Encoder', 'BTN')
+    }
+  } else {
+    if (side.keypad?.enabled !== false) {
+      side.keypad?.row_pins?.forEach((pin: number, i: number) => add(pin, 'Keypad', `R${i + 1}`))
+      side.keypad?.col_pins?.forEach((pin: number, i: number) => add(pin, 'Keypad', `C${i + 1}`))
+    }
+    if (side.buttons?.enabled !== false) {
+      side.buttons?.pins?.forEach((pin: number, i: number) => add(pin, 'Buttons', `BTN${i + 1}`))
+    }
   }
-  if (config.master?.encoder) {
-    addPin(config.master.encoder.pin_a, 'master', 'Encoder', 'A')
-    addPin(config.master.encoder.pin_b, 'master', 'Encoder', 'B')
-    addPin(config.master.encoder.pin_btn, 'master', 'Encoder', 'BTN')
+  if (side.faders?.enabled !== false) {
+    side.faders?.pins?.forEach((pin: number, i: number) => add(pin, 'Faders', `CH${i + 1}`))
   }
-  if (config.master?.faders?.pins) {
-    config.master.faders.pins.forEach((pin: number, i: number) => addPin(pin, 'master', 'Faders', `CH${i}`))
+  if (side.leds?.enabled !== false) {
+    side.leds?.pins?.forEach((pin: number, i: number) => add(pin, 'LEDs', `LED${i + 1}`))
   }
-  if (config.master?.leds?.pins) {
-    config.master.leds.pins.forEach((pin: number, i: number) => addPin(pin, 'master', 'LEDs', `LED${i}`))
+  if (side.ws2812?.enabled !== false && side.ws2812?.pin !== undefined) {
+    add(side.ws2812.pin, 'WS2812', 'DATA')
   }
-  if (config.master?.ws2812?.pin !== undefined) {
-    addPin(config.master.ws2812.pin, 'master', 'WS2812', 'DATA')
-  }
+  return used
+}
 
-  // Slave pins
-  if (isDual && config.slave) {
-    if (config.slave.keypad) {
-      config.slave.keypad.row_pins?.forEach((pin: number, i: number) => addPin(pin, 'slave', 'Keypad', `R${i}`))
-      config.slave.keypad.col_pins?.forEach((pin: number, i: number) => addPin(pin, 'slave', 'Keypad', `C${i}`))
-    }
-    if (config.slave.buttons?.pins) {
-      config.slave.buttons.pins.forEach((pin: number, i: number) => addPin(pin, 'slave', 'Buttons', `BTN${i}`))
-    }
-    if (config.slave.faders?.pins) {
-      config.slave.faders.pins.forEach((pin: number, i: number) => addPin(pin, 'slave', 'Faders', `CH${i}`))
-    }
-    if (config.slave.leds?.pins) {
-      config.slave.leds.pins.forEach((pin: number, i: number) => addPin(pin, 'slave', 'LEDs', `LED${i}`))
-    }
-    if (config.slave.ws2812?.pin !== undefined) {
-      addPin(config.slave.ws2812.pin, 'slave', 'WS2812', 'DATA')
-    }
-  }
+const PIN_ROWS = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+  [20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+]
 
-  const pinRows = [
-    [0,1,2,3,4,5,6,7,8,9],
-    [10,11,12,13,14,15,16,17,18,19],
-    [20,21,22,23,24,25,26,27,28,29],
-  ]
-
-  const componentColors: Record<string, string> = {
-    'Display': '#3b82f6',
-    'Encoder': '#8b5cf6',
-    'Faders': '#f59e0b',
-    'LEDs': '#ef4444',
-    'WS2812': '#ec4899',
-    'Keypad': '#06b6d4',
-    'Buttons': '#84cc16',
-  }
-
+function BoardPinGrid({ used, dim }: { used: Record<number, PinUse[]>; dim: boolean }) {
   return (
-    <div className="space-y-1">
-      {pinRows.map((row, rowIdx) => (
-        <div key={rowIdx} className="flex gap-1" role="img" aria-label={`GPIO row ${rowIdx * 10} to ${rowIdx * 10 + 9}`}>
+    <div className={cn('space-y-1 transition-opacity', dim && 'opacity-40')}>
+      {PIN_ROWS.map((row, rowIdx) => (
+        <div key={rowIdx} className="flex gap-1">
           {row.map((pin) => {
-            const usage = usedPins[pin]
-            const hasConflict = usage && usage.length > 1
-            const primary = usage?.[0]
-            const color = primary ? componentColors[primary.component] : 'transparent'
-            const boardColor = primary?.board === 'slave' ? '#a855f7' : color
-            
+            const uses = used[pin] ?? []
+            const conflict = uses.length > 1
+            const primary = uses[0]
+            const colour = primary ? COMPONENT_COLOURS[primary.component] : undefined
             return (
               <div
                 key={pin}
+                title={uses.length ? uses.map((u) => `GP${pin} · ${u.component} ${u.pinName}`).join('\n') : `GP${pin} · free`}
                 className={cn(
-                  'relative w-8 h-8 flex items-center justify-center text-[10px] font-mono rounded border transition-all',
-                  hasConflict ? 'border-red-500 bg-red-500/10 animate-pulse' : 
-                  usage ? `border-${color} bg-[${color}]/10 text-[${color}]` : 'border-border/50 text-muted-foreground/30'
+                  'relative h-8 w-8 rounded border flex flex-col items-center justify-center leading-none transition-colors',
+                  !primary && 'border-border/40 text-muted-foreground/40',
+                  conflict && 'border-red-500 ring-1 ring-red-500/40',
                 )}
-                title={usage 
-                  ? usage.map(u => `${u.board}: ${u.component} ${u.pinName}`).join('\n')
-                  : `GP${pin} - Available`}
+                style={primary ? { borderColor: conflict ? undefined : colour?.hex, backgroundColor: `${colour?.hex}1f`, color: colour?.hex } : undefined}
               >
-                {hasConflict ? (
-                  <span className="text-red-500 font-bold">!</span>
-                ) : usage ? (
-                  <span className="font-medium">{primary?.board === 'slave' ? 'S' : 'M'}</span>
-                ) : (
-                  pin
+                <span className="text-[8px] opacity-70">{primary ? COMPONENT_COLOURS[primary.component]?.short : ''}</span>
+                <span className="text-[10px] font-mono">{pin}</span>
+                {conflict && (
+                  <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white">!</span>
                 )}
               </div>
             )
           })}
         </div>
       ))}
-      <div className="flex items-center gap-4 text-[10px] text-muted-foreground mt-2 flex-wrap">
-        <span>M = Master board pins</span>
-        <span>S = Slave board pins</span>
-        <span className="text-red-500">! = Pin conflict</span>
-        <span className="border border-border/50 px-1">Free</span>
+    </div>
+  )
+}
+
+function PinUsageGrid({
+  config,
+  architecture,
+  selectedBoard,
+}: {
+  config: any
+  architecture: string
+  selectedBoard: 0 | 1 | null
+}) {
+  const isDual = architecture.startsWith('dual_') && Boolean(config.slave)
+  const focus: 'master' | 'slave' | null = !isDual ? 'master' : selectedBoard === 1 ? 'slave' : 'master'
+
+  const masterPins = pinsFor(config, 'master')
+  const slavePins = isDual ? pinsFor(config, 'slave') : {}
+
+  const summary = (used: Record<number, PinUse[]>) => {
+    const counts: Record<string, number> = {}
+    Object.values(used).forEach((uses) => uses.forEach((u) => { counts[u.component] = (counts[u.component] ?? 0) + 1 }))
+    const conflicts = Object.values(used).filter((u) => u.length > 1).length
+    return { counts, conflicts }
+  }
+
+  const card = (board: 'master' | 'slave', used: Record<number, PinUse[]>) => {
+    const { counts, conflicts } = summary(used)
+    return (
+      <div key={board} className="flex-1 min-w-0 rounded-lg border border-border/60 p-2.5">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <span className="text-[11px] font-semibold capitalize">{board}</span>
+          <span className="text-[10px] text-muted-foreground">
+            {conflicts > 0 ? <span className="text-red-500">{conflicts} conflict{conflicts > 1 ? 's' : ''}</span> : 'no conflicts'}
+          </span>
+        </div>
+        <BoardPinGrid used={used} dim={focus !== board} />
+        <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+          {Object.entries(counts).map(([component, count]) => (
+            <span key={component} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COMPONENT_COLOURS[component]?.hex }} />
+              {component} <span className="opacity-60">×{count}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="text-xs font-medium text-muted-foreground">
+        GPIO usage {isDual ? 'per board' : ''}
+        {isDual && <span className="ml-2 text-[10px] opacity-70">each Pico has its own GP0–29</span>}
+      </div>
+      <div className={cn('flex gap-2', isDual ? 'flex-col xl:flex-row' : '')}>
+        {card('master', masterPins)}
+        {isDual && card('slave', slavePins)}
       </div>
     </div>
   )
