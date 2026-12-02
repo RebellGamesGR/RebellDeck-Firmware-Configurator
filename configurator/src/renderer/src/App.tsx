@@ -1723,17 +1723,17 @@ export default function App() {
                     variant="secondary"
                     className="w-full"
                     onClick={async () => {
-                      // The installer ships a firmware copy at resources/firmware.
-                      const paths = await window.electron.app.getPaths()
-                      const bundled = `${paths.resources}\\firmware`
-                      const probe: any = await window.electron.fs.readFile(`${bundled}\\platformio.ini`)
-                      if (!probe?.success) {
+                      // resources/firmware sits under Program Files, which is read-only:
+                      // the main process copies it somewhere writable first, or the
+                      // generate and flash steps die with EPERM.
+                      const prepared: any = await window.electron.firmware.prepareBundled()
+                      if (!prepared?.success) {
                         setCapabilities(null)
-                        setCapabilityStatus('This build has no bundled firmware — select the folder manually.')
+                        setCapabilityStatus(prepared?.error || 'This build has no bundled firmware — select the folder manually.')
                         return
                       }
-                      setFirmwareProject(bundled)
-                      localStorage.setItem('rebelldeck.firmwareProject', bundled)
+                      setFirmwareProject(prepared.path)
+                      localStorage.setItem('rebelldeck.firmwareProject', prepared.path)
                     }}
                   >
                     <HardDrive className="h-4 w-4 mr-2" />Use Bundled Firmware

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron'
-import { join, dirname } from 'path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { join, dirname, sep as pathSep } from 'path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, cpSync } from 'fs'
 import { spawn } from 'child_process'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -136,6 +136,28 @@ ipcMain.handle('process:spawn', async (_, command, args, options = {}) => {
 })
 
 // Get app paths
+// The installer ships the firmware under resources/, inside Program Files. Every
+// later step writes there (generated headers, the PlatformIO build), so hand the
+// renderer a copy in the user's data directory instead.
+ipcMain.handle('firmware:prepareBundled', async () => {
+  const source = join(process.resourcesPath, 'firmware')
+  const target = join(app.getPath('userData'), 'bundled-firmware')
+  if (!existsSync(join(source, 'platformio.ini'))) {
+    return { success: false, error: 'This build does not carry the firmware sources; select a folder manually.' }
+  }
+  try {
+    rmSync(target, { recursive: true, force: true })
+    cpSync(source, target, {
+      recursive: true,
+      filter: (src: string) =>
+        !src.includes('__pycache__') && !src.endsWith('.pyc') && !src.includes(`${pathSep}.pio`),
+    })
+    return { success: true, path: target }
+  } catch (err) {
+    return { success: false, error: `Could not copy the bundled firmware: ${String(err)}` }
+  }
+})
+
 ipcMain.handle('app:getPaths', () => {
   return {
     userData: app.getPath('userData'),

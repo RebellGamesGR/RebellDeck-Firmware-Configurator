@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld('electron', {
   },
   app: {
     getPaths: () => ipcRenderer.invoke('app:getPaths'),
+    firmware: {
+      prepareBundled: () => ipcRenderer.invoke('firmware:prepareBundled'),
+    },
   },
   fs: {
     readFile: (filePath: string) => ipcRenderer.invoke('fs:readFile', filePath),
@@ -51,6 +54,7 @@ declare global {
         removeListeners: () => void
       }
       app: {
+        firmware: { prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }> }
         getPaths: () => Promise<{
           userData: string
           temp: string

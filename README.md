@@ -1,6 +1,12 @@
-# RebellDeck Firmware Configurator v1.3.1
+# RebellDeck Firmware Configurator v1.3.2
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.3.2
+
+- **The bundled firmware is usable.** It ships inside Program Files, where generating headers and
+  running PlatformIO both fail with `EPERM`. Selecting it now copies it to the user's application
+  data directory first, skipping `.pio` and `__pycache__`, and the wizard works on that copy.
 
 ## What's New in v1.3.1
 
@@ -160,7 +166,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.3.1.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-1.3.2.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -317,8 +323,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.3.1.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.3.1.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.3.2.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.3.2.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
