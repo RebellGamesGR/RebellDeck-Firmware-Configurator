@@ -34,7 +34,7 @@ type ArchitectureId = typeof ARCHITECTURES[number]['id']
 interface BoardComponents {
   display: { enabled: boolean; controller: string; width: number; height: number; rotation: number; spi: { frequency_mhz: number }; pins: { cs: number; dc: number; rst: number; sck: number; mosi: number; blk: number } }
   encoder: { enabled: boolean; pin_a: number; pin_b: number; pin_btn: number; pulses_per_revolution: number; quadrature_states_per_detent: number; pullup_external: boolean; voltage_supply: string }
-  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number } }
+  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number }; curve?: string }
   leds: { enabled: boolean; count: number; pins: number[] }
   ws2812: { enabled: boolean; pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
   keypad: { enabled: boolean; rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean }
@@ -441,6 +441,7 @@ function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
       adc_bits: 12,
       calibration: { min_raw: 64, max_raw: 4030 },
       noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 },
+      curve: 'linear',
     },
     leds: {
       enabled: true,
@@ -1228,6 +1229,23 @@ export default function App() {
                   <Label className="text-sm font-medium">RC filter fitted on the fader ADC pins</Label>
                 </div>
                 <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.faders.noise_filter')} />
+
+              <div className="space-y-2 pt-2">
+                <Label className="text-xs font-medium">Response curve</Label>
+                <Select
+                  value={(m.faders as any).curve || 'linear'}
+                  onValueChange={(v) => updateConfig('master.faders.curve', v)}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="linear">Linear — even steps across the travel</SelectItem>
+                    <SelectItem value="audio">Audio taper — finer control near the bottom</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-muted-foreground">
+                  Seeded into every preset at build time. The firmware squares the fader position for the audio taper.
+                </p>
+              </div>
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={m.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>

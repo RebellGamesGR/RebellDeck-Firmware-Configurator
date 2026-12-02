@@ -826,6 +826,15 @@
               "description": "Value of the component fitted on the board; recorded, not read by the firmware."
             }
           }
+        },
+        "curve": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "audio"
+          ],
+          "default": "linear",
+          "description": "Response seeded into every preset: linear, or the audio taper that keeps fine control near the bottom of the travel."
         }
       }
     },

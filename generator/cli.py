@@ -204,6 +204,8 @@ def generate_common_header(config: dict) -> str:
         "// Preset names shown on the display. Configuration, not user state: they",
         "// live in the generated header so a reflash updates them without touching",
         "// the preset EEPROM image.",
+        f"// Fader response: 0 linear, 1 audio taper (kFaderCurveAudio).",
+        f'constexpr uint8_t kFaderCurve = {1 if (config.get("master", {}).get("faders", {}) or {}).get("curve") == "audio" else 0};',
         "constexpr char kPresetNames[4][12] = {",
         *[f'    "{c_string(name)}",' for name in resolve_preset_names(config)],
         "};",
