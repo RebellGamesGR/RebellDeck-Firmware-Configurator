@@ -116,16 +116,20 @@ def main() -> int:
 
 
 def compile_with(firmware, generated, envs):
-    """Swap generated headers into the firmware include/ and build, restoring after."""
-    include = os.path.join(firmware, "include")
-    absent = [n for n in HEADERS if not os.path.exists(os.path.join(include, n))]
-    if absent:
-        return [f"firmware include/ lacks {', '.join(absent)}"]
+    """Swap generated headers into the firmware include/ and build, restoring after.
 
-    backup = tempfile.mkdtemp(prefix="fw_headers_")
+    The generated headers are build artefacts, not tracked files, so a fresh
+    clone does not have them. Record which ones were absent and delete them
+    again afterwards instead of pretending they were always there.
+    """
+    include = os.path.join(firmware, "include")
+    if not os.path.isdir(include):
+        return [f"{firmware} is not a firmware checkout (no include/ directory)"]
+
+    originals = {}
     for name in HEADERS:
-        with open(os.path.join(include, name), "rb") as src, open(os.path.join(backup, name), "wb") as dst:
-            dst.write(src.read())
+        path = os.path.join(include, name)
+        originals[name] = open(path, "rb").read() if os.path.exists(path) else None
 
     failures = []
     try:
@@ -144,11 +148,12 @@ def compile_with(firmware, generated, envs):
                 errors = [l for l in result.stdout.splitlines() if "error:" in l]
                 failures.append(f"{env}: {errors[0] if errors else 'build failed'}")
     finally:
-        for name in HEADERS:
-            with open(os.path.join(backup, name), "rb") as src, open(os.path.join(include, name), "wb") as dst:
-                dst.write(src.read())
+        for name, data in originals.items():
+            path = os.path.join(include, name)
+            if data is None:
+                if os.path.exists(path):
+                    os.remove(path)
+            else:
+                with open(path, "wb") as fh:
+                    fh.write(data)
     return failures
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
