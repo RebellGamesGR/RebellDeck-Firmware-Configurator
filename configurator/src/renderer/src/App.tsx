@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { HardwarePreview } from './components/preview/HardwarePreview'
+import midiMappingSpec from './lib/midi-mapping-spec.json'
 
 // Architecture Definitions (ONLY Single/Dual Pico & Pico 2 - NO EXPANDERS)
 const ARCHITECTURES = [
@@ -47,7 +48,7 @@ interface SlaveConfig extends BoardComponents {}
 interface BaseConfig {
   metadata: { name: string; version: string; description: string; author: string; date: string }
   i2c: { address: number; frequency_khz: number; sda_gpio: number; scl_gpio: number }
-  midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number }
+  midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number; mappings: Record<string, any> }
   obs_midi_mg: { enabled: boolean; profile_name: string; scene_collection: string }
   presets: { names: string[] }
   features: Record<string, boolean>
@@ -491,6 +492,7 @@ function createDefaultConfig(arch: ArchitectureId): Config {
       } as any,
     },
     obs_midi_mg: { enabled: true, profile_name: 'RebellDeck Profile', scene_collection: 'Main' },
+    presets: { names: ['Preset 1', 'Preset 2', 'Preset 3', 'Preset 4'] },
     features: {
       master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,
       slave_keypad: true, slave_buttons: true, slave_faders: false, slave_ws2812: false, slave_leds: false,
@@ -1613,57 +1615,47 @@ export default function App() {
 
               <Section title="MIDI Mapping" icon={Radio} description="Per-control mapping written into the headers and re-applied to the stored presets after a reflash">
                 <div className="space-y-4">
-                  {([
-                    ['encoder', 'Rotary encoder', 'cc'],
-                    ['master_faders', 'Master faders', 'base_cc'],
-                    ['slave_faders', 'Slave faders', 'base_cc'],
-                    ['slave_buttons', 'Slave buttons', 'base_note'],
-                    ['slave_keypad', 'Slave keypad', 'base_note'],
-                  ] as const).map(([group, label, addressField]) => {
-                    const map = (config.midi.mappings as any)?.[group] || {}
-                    const isNote = addressField === 'base_note'
-                    const set = (field: string, value: any) => updateConfig(`midi.mappings.${group}.${field}`, value)
-                    const addressValue = isNote ? (map.base_note ?? null) : (map.base_cc ?? map.cc ?? null)
-                    const channelValue = Number(map.channel ?? 0) + 1
+                  {midiMappingSpec.groups.map((spec) => {
+                    const map = (config.midi.mappings as any)?.[spec.group] || {}
+                    const set = (field: string, value: any) => updateConfig(`midi.mappings.${spec.group}.${field}`, value)
+                    // Fall back to the first allowed type if a loaded file carries one this build no longer offers.
+                    const activeType = spec.types.includes(map.type) ? map.type : spec.types[0]
+                    const channel = Number(map.channel ?? 0) + 1
+                    const badge = [
+                      activeType.replace(/_/g, ' '),
+                      `ch ${channel}`,
+                      ...spec.fields.map((f) => `${f.short} ${map[f.field] ?? 'unset'}`),
+                    ].join(' · ')
                     return (
-                      <div key={group} className="rounded-lg border border-border/60 p-3">
-                        <div className="mb-2 flex items-center justify-between">
-                          <span className="text-sm font-medium">{label}</span>
-                          <Badge variant="outline" className="text-[11px]">
-                            {isNote ? `notes ${addressValue ?? 'unset'}+` : `CC ${addressValue ?? 'unset'}+`} · ch {channelValue}
-                          </Badge>
+                      <div key={spec.group} className="rounded-lg border border-border/60 p-3">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium">{spec.label}</span>
+                          <Badge variant="outline" className="text-[11px] whitespace-nowrap">{badge}</Badge>
                         </div>
                         <FormGrid>
                           <div className="flex flex-col gap-1">
                             <Label className="text-xs font-medium text-muted-foreground">Message type</Label>
-                            <Select value={map.type || (isNote ? 'note' : 'cc')} onValueChange={(v) => set('type', v)}>
+                            <Select value={activeType} onValueChange={(v) => set('type', v)}>
                               <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
                               <SelectContent>
-                                {(isNote ? ['note', 'cc'] : ['cc', 'pitch_bend']).map((t) => (
-                                  <SelectItem key={t} value={t}>{t}</SelectItem>
+                                {spec.types.map((t) => (
+                                  <SelectItem key={t} value={t}>{t.replace(/_/g, ' ')}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
                           </div>
-                          <NumberInput label="Channel (1-16 shown)" value={Number(map.channel ?? 0) + 1}
+                          <NumberInput label="Channel (1-16 shown)" value={channel}
                             onChange={(v) => set('channel', Math.min(15, Math.max(0, v - 1)))} min={1} max={16} />
-                          {isNote ? (
-                            <NumberInput label="Base note" value={Number(map.base_note ?? 0)} onChange={(v) => set('base_note', v)} min={0} max={121} />
-                          ) : (
-                            <NumberInput label="Base CC" value={Number(map.base_cc ?? map.cc ?? 0)} onChange={(v) => set('base_cc', v)} min={0} max={121} />
-                          )}
-                          {group === 'encoder' && (
-                            <div className="flex items-center gap-2 sm:col-span-2">
-                              <Checkbox checked={!!map.acceleration} onCheckedChange={(c) => set('acceleration', c)} />
-                              <Label className="text-xs text-muted-foreground">Encoder acceleration</Label>
+                          {spec.fields.map((f) => (
+                            <NumberInput key={f.field} label={f.label} value={Number(map[f.field] ?? f.min)}
+                              onChange={(v) => set(f.field, v)} min={f.min} max={f.max} />
+                          ))}
+                          {spec.flags.map((flag) => (
+                            <div key={flag.field} className="flex items-center gap-2 sm:col-span-2">
+                              <Checkbox checked={!!map[flag.field]} onCheckedChange={(c) => set(flag.field, c)} />
+                              <Label className="text-xs text-muted-foreground">{flag.label}</Label>
                             </div>
-                          )}
-                          {(group === 'master_faders' || group === 'slave_faders') && (
-                            <div className="flex items-center gap-2 sm:col-span-2">
-                              <Checkbox checked={!!map.invert} onCheckedChange={(c) => set('invert', c)} />
-                              <Label className="text-xs text-muted-foreground">Invert direction</Label>
-                            </div>
-                          )}
+                          ))}
                         </FormGrid>
                       </div>
                     )

@@ -1,0 +1,52 @@
+{
+  "$comment": "Single source of truth for the MIDI mapping editor. Every group, message type, field and range here must exist in schema/rebelldeck.schema.json — configurator/tests/midi-mapping-spec.test.cjs enforces that, so the UI cannot write a config the generator would reject.",
+  "groups": [
+    {
+      "group": "encoder",
+      "label": "Rotary encoder",
+      "types": ["relative_cc", "absolute_cc"],
+      "fields": [
+        { "field": "cc", "label": "CC number", "short": "CC", "min": 0, "max": 127 }
+      ],
+      "flags": [{ "field": "acceleration", "label": "Encoder acceleration" }]
+    },
+    {
+      "group": "master_faders",
+      "label": "Master faders",
+      "types": ["cc", "pitch_bend"],
+      "fields": [
+        { "field": "base_cc", "label": "Base CC", "short": "CC", "min": 0, "max": 121 }
+      ],
+      "flags": [{ "field": "invert", "label": "Invert direction" }]
+    },
+    {
+      "group": "slave_faders",
+      "label": "Slave faders",
+      "types": ["cc", "pitch_bend"],
+      "fields": [
+        { "field": "base_cc", "label": "Base CC", "short": "CC", "min": 0, "max": 121 }
+      ],
+      "flags": [{ "field": "invert", "label": "Invert direction" }]
+    },
+    {
+      "group": "slave_buttons",
+      "label": "Slave buttons",
+      "types": ["note", "cc"],
+      "fields": [
+        { "field": "base_note", "label": "Base note", "short": "note", "min": 0, "max": 121 },
+        { "field": "base_cc", "label": "Base CC", "short": "CC", "min": 0, "max": 121 }
+      ],
+      "flags": []
+    },
+    {
+      "group": "slave_keypad",
+      "label": "Slave keypad",
+      "types": ["note", "cc"],
+      "fields": [
+        { "field": "base_note", "label": "Base note", "short": "note", "min": 0, "max": 111 },
+        { "field": "base_cc", "label": "Base CC", "short": "CC", "min": 0, "max": 121 }
+      ],
+      "flags": []
+    }
+  ]
+}
