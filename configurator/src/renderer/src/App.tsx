@@ -14,7 +14,7 @@ import {
   Zap, Settings, Monitor, Keyboard, SlidersHorizontal, Radio, HardDrive, Play, CheckCircle, XCircle,
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
-  LayoutDashboard, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
+  LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
   Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2
 } from 'lucide-react'
 import { cn } from './lib/utils'
@@ -49,6 +49,7 @@ interface BaseConfig {
   i2c: { address: number; frequency_khz: number; sda_gpio: number; scl_gpio: number }
   midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number }
   obs_midi_mg: { enabled: boolean; profile_name: string; scene_collection: string }
+  presets: { names: string[] }
   features: Record<string, boolean>
   pullup_global: { enabled: boolean; voltage: string }
 }
@@ -653,6 +654,9 @@ export default function App() {
             ...parsed,
             master: { ...defaults.master, ...(parsed.master || {}) },
             slave: parsed.slave ? { ...(defaults.slave as SlaveConfig), ...parsed.slave } : defaults.slave,
+            // Fields added after this autosave was written would otherwise be
+            // missing, and the first edit to them would throw.
+            presets: { names: parsed.presets?.names?.length === 4 ? parsed.presets.names : defaults.presets.names },
           }
         }
       }
@@ -698,7 +702,12 @@ export default function App() {
       const next = JSON.parse(JSON.stringify(prev))
       const keys = path.split('.')
       let obj: any = next
-      for (let i = 0; i < keys.length - 1; i++) obj = obj[keys[i]]
+      for (let i = 0; i < keys.length - 1; i++) {
+        // Create missing containers: a field added after an autosave was written
+        // would otherwise walk into undefined and throw on the first edit.
+        if (obj[keys[i]] === undefined || obj[keys[i]] === null) obj[keys[i]] = {}
+        obj = obj[keys[i]]
+      }
       obj[keys[keys.length - 1]] = value
       return next
     })
@@ -1524,6 +1533,25 @@ export default function App() {
                     <FirmwareFixed reason={firmwareIgnores(capabilities, 'i2c.scl_gpio')} />
                   </div>
                 </FormGrid>
+              </Section>
+
+              <Section title="Preset Names" icon={ListMusic} description="Shown on the display for the four slots. Eleven characters each; they travel in the generated header, so a reflash renames them without touching the stored presets.">
+                <div className="grid grid-cols-2 gap-3">
+                  {(config.presets?.names || ['Preset 1', 'Preset 2', 'Preset 3', 'Preset 4']).map((name, i) => (
+                    <div key={i} className="space-y-1.5">
+                      <Label className="text-xs">Slot {i + 1}</Label>
+                      <Input
+                        value={name}
+                        maxLength={11}
+                        onChange={(e) => {
+                          const names = [...(config.presets?.names || ['Preset 1', 'Preset 2', 'Preset 3', 'Preset 4'])]
+                          names[i] = e.target.value
+                          updateConfig('presets.names', names)
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
               </Section>
 
               <Section title="MIDI Mapping" icon={Radio} description="Per-control mapping written into the headers and re-applied to the stored presets after a reflash">

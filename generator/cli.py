@@ -147,6 +147,19 @@ def config_revision(config: dict) -> int:
     return zlib.crc32("|".join(parts).encode("utf-8")) & 0xFFFFFFFF
 
 
+def resolve_preset_names(config: dict) -> list:
+    """Four names, each at most 11 characters plus a terminator."""
+    names = (config.get("presets") or {}).get("names") or []
+    names = [str(n)[:11] for n in names][:4]
+    while len(names) < 4:
+        names.append(f"Preset {len(names) + 1}")
+    return names
+
+
+def c_string(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def generate_common_header(config: dict) -> str:
     i2c = config["i2c"]
     midi = config["midi"]
@@ -187,6 +200,13 @@ def generate_common_header(config: dict) -> str:
         "",
         "// MIDI / USB",
         f'constexpr char kMidiProductName[] = "{midi["usb_product_name"]}";',
+        "",
+        "// Preset names shown on the display. Configuration, not user state: they",
+        "// live in the generated header so a reflash updates them without touching",
+        "// the preset EEPROM image.",
+        "constexpr char kPresetNames[4][12] = {",
+        *[f'    "{c_string(name)}",' for name in resolve_preset_names(config)],
+        "};",
         f"constexpr uint16_t kMidiVendorId = 0x{midi['vendor_id']:04X};",
         f"constexpr uint16_t kMidiProductId = 0x{midi['product_id']:04X};",
         f"constexpr uint8_t kMidiChannelBase = {midi['channel_base']};",

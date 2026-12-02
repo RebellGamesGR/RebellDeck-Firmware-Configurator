@@ -543,6 +543,37 @@
           "default": "3V3"
         }
       }
+    },
+    "presets": {
+      "type": "object",
+      "description": "Names shown on the display for the four preset slots. Configuration, not runtime state: they travel in the generated header.",
+      "additionalProperties": false,
+      "properties": {
+        "names": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 11,
+            "minLength": 1
+          },
+          "default": [
+            "Preset 1",
+            "Preset 2",
+            "Preset 3",
+            "Preset 4"
+          ]
+        }
+      },
+      "default": {
+        "names": [
+          "Preset 1",
+          "Preset 2",
+          "Preset 3",
+          "Preset 4"
+        ]
+      }
     }
   },
   "$defs": {
