@@ -47,7 +47,7 @@ def emitted_symbols(directory):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compile", action="store_true", help="also compile against a firmware checkout")
-    parser.add_argument("--firmware", help="firmware checkout for --compile")
+    parser.add_argument("--firmware", help="firmware tree for --compile (defaults to firmware/)")
     parser.add_argument("--envs", default="master,slave")
     args = parser.parse_args()
 
@@ -97,8 +97,9 @@ def main() -> int:
             print(f"PASS {name}: {len(required)} contract symbols emitted")
 
         if args.compile and not missing:
-            if not args.firmware:
-                problems.append("--compile needs --firmware <dir>")
+            firmware_dir = args.firmware or os.path.join(ROOT, "firmware")
+            if not os.path.exists(os.path.join(firmware_dir, "platformio.ini")):
+                problems.append("--compile needs a firmware tree: firmware/ is missing or has no platformio.ini")
                 break
             envs = [e.strip() for e in args.envs.split(",") if e.strip()]
             compile_problems = compile_with(args.firmware, out_dir, envs)

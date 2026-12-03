@@ -1,9 +1,9 @@
 // Stage the firmware sources into the installer payload.
 //
-// The firmware repository is private and separate, so the packaged app cannot
-// download it. This copies the working tree (minus build artefacts and git) into
-// build-resources/firmware, which electron-builder ships as resources/firmware,
-// and the app offers it as the default firmware project.
+// The packaged app cannot download firmware, so the sources travel with it: this
+// copies the committed snapshot in firmware/ (minus generated headers, build
+// artefacts and git) into build-resources/firmware, which electron-builder ships
+// as resources/firmware and the app offers as the default firmware project.
 //
 //   node scripts/stage-firmware.mjs
 //
@@ -22,6 +22,8 @@ const target = join(configurator, 'build-resources', 'firmware')
 
 const candidates = [
   process.env.REBELDECK_FIRMWARE_DIR,
+  // The committed snapshot wins: the installer must not depend on a sibling checkout.
+  resolve(configurator, '..', 'firmware'),
   resolve(configurator, '..', '..', 'RebellDeck', 'RebellDeck-v2-Firmware-beta'),
   resolve(configurator, '..', '..', 'RebellDeck-v2-Firmware-beta'),
   resolve(configurator, '..', '..', 'RebellDeck-v2-Firmware'),

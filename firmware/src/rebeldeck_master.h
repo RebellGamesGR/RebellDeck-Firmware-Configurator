@@ -1,0 +1,126 @@
+#pragma once
+
+#include "rebeldeck_preset.h"
+
+namespace RebelDeck {
+
+class MasterApp {
+public:
+	void setup();
+	void loop();
+	void handleNote(bool on, byte channel, byte note, byte velocity);
+	void handleControl(byte channel, byte control, byte value);
+
+private:
+	void setupUsb();
+	void setupDisplay();
+	void setupI2c();
+	void setupInputs();
+	void setupState();
+	void setupLinkLed();
+	void applyCurrentPreset(bool applyStartupView);
+	void markMidiDirty();
+	void renderStatusIcons();
+	void noteLoopDuration(uint32_t us) { ++frames_; if (us > loopMaxUs_) loopMaxUs_ = us; }
+	void updateObservedLinkState();
+	void updateLinkLed();
+	void processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t lowerBound, uint16_t upperBound);
+
+	void updateLocalFaders();
+	void updateEncoder();
+	void updateButtonHold();
+	void pollSlave();
+	void setSlaveOnline(bool online);
+	void readMidi();
+	void syncMidi();
+	bool sendMidiMessage(uint8_t type, uint8_t data1, uint8_t data2, uint8_t channel);
+	void suppressHeldNotes();
+	void syncNote(bool pressed, uint8_t note, uint8_t channel, bool &active,
+		      uint8_t &sentNote, uint8_t &sentChannel, bool &suppressed, bool &releasePending);
+	void syncWhiteLeds();
+	void syncSlaveCommand();
+	void render();
+	void renderSplash();
+	void renderMixerView();
+	void renderStatusView();
+	void renderDetailView();
+	void renderDiagnosticsView();
+	void renderMenuOverlay();
+	void drawStatusBadge(int16_t x, int16_t y, const __FlashStringHelper *label, bool active, uint16_t onColor);
+	void changeView(int8_t delta);
+	void handleMenuRotation(int8_t delta);
+	void handleMenuClick();
+
+
+	bool applyBooleanFeedback(uint8_t id, bool on);
+	void markFeedbackSeen();
+	void resetFeedbackValidity();
+
+private:
+	PresetStore presetStore_;
+	ControllerState state_ {};
+	SlaveStatePacket slaveState_ {};
+	SlaveCommandPacket slaveCommand_ {};
+	bool buttonPressed_[6] = {false};
+	bool keypadPressed_[16] = {false};
+	bool faderValid_[6] = {false};
+	uint8_t physicalFaders_[6] = {0};
+	bool pickupArmed_[6] = {false};
+	uint8_t lastSentFaders_[6] = {0};
+	bool lastSentButtons_[6] = {false};
+	bool lastSentKeypad_[16] = {false};
+	uint8_t sentButtonNotes_[6] = {0};
+	uint8_t sentButtonChannels_[6] = {0};
+	uint8_t sentKeypadNotes_[16] = {0};
+	uint8_t sentKeypadChannels_[16] = {0};
+	bool suppressedButtons_[6] = {false};
+	bool suppressedKeypad_[16] = {false};
+	bool pendingButtonOff_[6] = {false};
+	bool pendingKeypadOff_[16] = {false};
+	bool menuOpen_ = false;
+	bool menuEditing_ = false;
+	uint8_t menuIndex_ = 0;
+	uint8_t selectedPresetSlot_ = 0;
+	uint32_t splashStartedAt_ = 0;
+	uint32_t lastUiRefreshAt_ = 0;
+	uint32_t lastSlavePollAt_ = 0;
+	uint32_t lastMidiReadAt_ = 0;
+	uint8_t encoderState_ = 3;
+	int8_t encoderAccum_ = 0;
+	bool encoderButtonPrev_ = true;
+	bool encoderLongPressFired_ = false;
+	uint32_t encoderPressStartedAt_ = 0;
+	uint16_t localFaderFiltered_[3] = {0};
+	bool slaveOnline_ = false;
+	bool usbWasMounted_ = false;
+	bool obsLinkActive_ = false;
+	bool obsStateKnown_ = false;
+	bool muteFeedbackKnown_[6] = {false};
+	bool keypadFeedbackKnown_[16] = {false};
+	bool faderFeedbackKnown_[6] = {false};
+	bool sceneFeedbackKnown_ = false;
+	bool liveFeedbackKnown_ = false;
+	bool recordingFeedbackKnown_ = false;
+	bool micFeedbackKnown_ = false;
+	bool selfTestMode_ = false;
+	uint8_t lastSlaveHeartbeat_ = 0;
+	uint32_t lastSlaveSeenAt_ = 0;
+	uint32_t lastMidiSeenAt_ = 0;
+	uint16_t slavePollErrors_ = 0;
+	// Worst loop time since boot and the number of loops, shown on the Diag view.
+	uint32_t loopMaxUs_ = 0;
+	uint32_t frames_ = 0;
+	// Raw range seen per local fader, for spotting a dirty or dead track.
+	uint16_t faderMin_[3] = {65535, 65535, 65535};
+	uint16_t faderMax_[3] = {0, 0, 0};
+	bool needsFullRedraw_ = true;
+	// Idle screensaver: last time anything was touched, and whether the panel
+	// is currently blanked so the blank is drawn once instead of every loop.
+	uint32_t lastActivityAt_ = 0;
+	bool screenBlanked_ = false;
+	ViewId lastRenderedView_ = ViewId::Mixer;
+	bool lastRenderedMenuOpen_ = false;
+	bool hasRenderedMainUi_ = false;
+};
+
+} // namespace RebelDeck

@@ -28,7 +28,10 @@ HEADERS = [
     "rebeldeck_obs_config.h",
 ]
 
+# The snapshot in firmware/ is what this repo builds; the sibling checkouts are
+# only a fallback for a working tree that has not been synced yet.
 DEFAULT_FIRMWARE_CANDIDATES = [
+    "firmware",
     os.path.join("..", "RebellDeck", "RebellDeck-v2-Firmware-beta"),
     os.path.join("..", "RebellDeck-v2-Firmware-beta"),
 ]
@@ -118,7 +121,7 @@ def build_one(firmware, example, out_root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--firmware", help="firmware checkout (defaults to the sibling repo)")
+    parser.add_argument("--firmware", help="firmware tree (defaults to the vendored firmware/ snapshot)")
     parser.add_argument("--out", default=DEFAULT_OUT, help="where the UF2 files are collected")
     parser.add_argument("--configs", default=os.path.join(ROOT, "examples"),
                         help="directory of configs to build, one <name>.json per image folder "

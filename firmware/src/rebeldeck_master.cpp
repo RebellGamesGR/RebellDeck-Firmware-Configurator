@@ -1,0 +1,1213 @@
+#include "rebeldeck_master.h"
+
+#include <Adafruit_GFX.h>
+#include <Adafruit_ST7789.h>
+#include <Adafruit_TinyUSB.h>
+#include <MIDI.h>
+#include <SPI.h>
+#include <Wire.h>
+
+#include <algorithm>
+#include <stdio.h>
+#include <string.h>
+
+#include "rebeldeck_config.h"
+#include "rebeldeck_contract.h"
+
+namespace RebelDeck {
+
+namespace {
+
+MasterApp *g_master = nullptr;
+Adafruit_USBD_MIDI g_usbMidi;
+MIDI_CREATE_INSTANCE(Adafruit_USBD_MIDI, g_usbMidi, USBMIDI);
+Adafruit_ST7789 g_tft(Config::kTftCsPin, Config::kTftDcPin, Config::kTftRstPin);
+
+uint8_t scaleAnalogToMidi(uint16_t value, uint16_t lowerBound, uint16_t upperBound)
+{
+	if (upperBound <= lowerBound) return 0;
+	const uint16_t clamped = std::clamp<uint16_t>(value, lowerBound, upperBound);
+	return uint8_t((uint32_t(clamped - lowerBound) * 127U) / uint32_t(upperBound - lowerBound));
+}
+
+uint16_t colorFromBool(bool state)
+{
+	return state ? ST77XX_GREEN : ST77XX_RED;
+}
+
+const char *rgbModeName(RgbMode mode)
+{
+	switch (mode) {
+		case RgbMode::Off:
+			return "Off";
+		case RgbMode::StaticColor:
+			return "Static";
+		case RgbMode::Effects:
+			return "Effects";
+		case RgbMode::Ripple:
+			return "Ripple";
+		case RgbMode::ObsStatus:
+			return "OBS";
+		default:
+			return "Unknown";
+	}
+}
+
+const char *viewName(ViewId view)
+{
+	switch (view) {
+		case ViewId::Mixer:
+			return "Mixer";
+		case ViewId::Status:
+			return "Status";
+		case ViewId::Detail:
+			return "Detail";
+		case ViewId::Diagnostics:
+			return "Diag";
+		default:
+			return "Unknown";
+	}
+}
+
+void onMidiNoteOn(byte channel, byte note, byte velocity)
+{
+	if (g_master) g_master->handleNote(velocity > 0, channel, note, velocity);
+}
+
+void onMidiNoteOff(byte channel, byte note, byte velocity)
+{
+	if (g_master) g_master->handleNote(false, channel, note, velocity);
+}
+
+void onMidiControlChange(byte channel, byte control, byte value)
+{
+	if (g_master) g_master->handleControl(channel, control, value);
+}
+
+} // namespace
+
+void MasterApp::setup()
+{
+	g_master = this;
+
+	setupInputs();
+	setupLinkLed();
+	delay(Config::kSelfTestBootHoldMs);
+	selfTestMode_ = digitalRead(Config::kEncoderButtonPin) == LOW;
+	presetStore_.begin();
+	setupState();
+	setupDisplay();
+	setupI2c();
+	setupUsb();
+	if constexpr (::kFeatureBootAnim) renderSplash();
+}
+
+void MasterApp::loop()
+{
+	const uint32_t loopStartUs = micros();
+#ifdef TINYUSB_NEED_POLLING_TASK
+	TinyUSBDevice.task();
+#endif
+
+	updateLocalFaders();
+	updateEncoder();
+	updateButtonHold();
+	pollSlave();
+	readMidi();
+	syncMidi();
+	syncWhiteLeds();
+	syncSlaveCommand();
+	if (slaveOnline_ && millis() - lastSlaveSeenAt_ > Config::kSlaveTimeoutMs) {
+		setSlaveOnline(false);
+	}
+	updateLinkLed();
+	updateObservedLinkState();
+	render();
+	noteLoopDuration(micros() - loopStartUs);
+}
+
+void MasterApp::setupState()
+{
+	memset(&state_, 0, sizeof(state_));
+	state_.selectedChannel = 0;
+	state_.activeScene = 0;
+	state_.live = false;
+	state_.recording = false;
+	state_.micMuted = false;
+	memset(buttonPressed_, 0, sizeof(buttonPressed_));
+	memset(keypadPressed_, 0, sizeof(keypadPressed_));
+	memset(faderValid_, 0, sizeof(faderValid_));
+	memset(physicalFaders_, 0, sizeof(physicalFaders_));
+	memset(pickupArmed_, 0, sizeof(pickupArmed_));
+	faderValid_[0] = true;
+	faderValid_[1] = true;
+	faderValid_[2] = true;
+	selectedPresetSlot_ = presetStore_.data().lastPreset;
+	applyCurrentPreset(true);
+	lastActivityAt_ = millis();
+	if (selfTestMode_) state_.activeView = ViewId::Diagnostics;
+}
+
+void MasterApp::applyCurrentPreset(bool applyStartupView)
+{
+	suppressHeldNotes();
+	const PresetImage &preset = presetStore_.currentPreset();
+	if (applyStartupView && !selfTestMode_) state_.activeView = preset.startupView;
+
+	memset(state_.mute, 0, sizeof(state_.mute));
+	memset(state_.keypad, 0, sizeof(state_.keypad));
+	memset(pickupArmed_, 0, sizeof(pickupArmed_));
+	state_.live = false;
+	state_.recording = false;
+	state_.micMuted = false;
+	state_.activeScene = 0;
+	resetFeedbackValidity();
+	for (uint8_t i = 0; i < 6; ++i) {
+		if (faderValid_[i]) state_.faders[i] = physicalFaders_[i];
+	}
+
+	slaveCommand_.brightness = preset.rgbBrightness;
+	slaveCommand_.powerLimitPercent = preset.rgbPowerLimitPercent;
+	slaveCommand_.rgbMode = uint8_t(preset.rgbMode);
+	slaveCommand_.effectSpeed = preset.effectSpeed;
+	slaveCommand_.activeMask = 0;
+	slaveCommand_.staticColor = preset.staticColor;
+	analogWrite(Config::kTftBacklightPin, preset.displayBrightness);
+	selectedPresetSlot_ = presetStore_.data().lastPreset;
+	markMidiDirty();
+	needsFullRedraw_ = true;
+}
+
+void MasterApp::markMidiDirty()
+{
+	for (auto &value : lastSentFaders_) value = 0xff;
+}
+
+void MasterApp::setupUsb()
+{
+	if (!TinyUSBDevice.isInitialized()) {
+		TinyUSBDevice.begin(0);
+	}
+
+	TinyUSBDevice.setManufacturerDescriptor(Config::kUsbManufacturer);
+	TinyUSBDevice.setProductDescriptor(Config::kUsbProduct);
+	TinyUSBDevice.setSerialDescriptor(Config::kUsbSerial);
+	g_usbMidi.setStringDescriptor(Config::kUsbProduct);
+
+#if REBELDECK_ENABLE_USB_SERIAL
+	Serial.begin(115200);
+#endif
+
+	USBMIDI.begin(MIDI_CHANNEL_OMNI);
+	// OBS feedback is input state, never a command to echo back to the plugin.
+	USBMIDI.turnThruOff();
+	USBMIDI.setHandleNoteOn(onMidiNoteOn);
+	USBMIDI.setHandleNoteOff(onMidiNoteOff);
+	USBMIDI.setHandleControlChange(onMidiControlChange);
+
+	if (TinyUSBDevice.mounted()) {
+		TinyUSBDevice.detach();
+		delay(10);
+		TinyUSBDevice.attach();
+	}
+}
+
+void MasterApp::setupDisplay()
+{
+	pinMode(Config::kTftBacklightPin, OUTPUT);
+	analogWriteFreq(Config::kTftBacklightPwmHz);
+	analogWriteRange(255);
+	analogWrite(Config::kTftBacklightPin, presetStore_.currentPreset().displayBrightness);
+
+	g_tft.init(Config::kTftWidth, Config::kTftHeight);
+	g_tft.setRotation(Config::kTftRotation);
+	g_tft.fillScreen(ST77XX_BLACK);
+	g_tft.setTextWrap(false);
+}
+
+void MasterApp::setupI2c()
+{
+	Wire.setSDA(::kI2cSdaPin);
+	Wire.setSCL(::kI2cSclPin);
+	Wire.begin();
+	Wire.setClock(Config::kI2cClock);
+}
+
+void MasterApp::setupInputs()
+{
+	analogReadResolution(12);
+	for (uint8_t i = 0; i < 3; ++i) {
+		pinMode(Config::kMasterFaderPins[i], INPUT);
+		localFaderFiltered_[i] = analogRead(Config::kMasterFaderPins[i]);
+		const uint8_t midi =
+			scaleAnalogToMidi(localFaderFiltered_[i], Config::kMasterFaderMin[i], Config::kMasterFaderMax[i]);
+		state_.faders[i] = midi;
+		physicalFaders_[i] = midi;
+			faderValid_[i] = true;
+		}
+
+	for (uint8_t i = 0; i < 6; ++i) {
+		pinMode(Config::kWhiteLedPins[i], OUTPUT);
+		digitalWrite(Config::kWhiteLedPins[i], LOW);
+	}
+
+	pinMode(Config::kEncoderPinA, INPUT_PULLUP);
+	pinMode(Config::kEncoderPinB, INPUT_PULLUP);
+	pinMode(Config::kEncoderButtonPin, INPUT_PULLUP);
+	encoderState_ = uint8_t((digitalRead(Config::kEncoderPinA) == HIGH ? 2 : 0) |
+				(digitalRead(Config::kEncoderPinB) == HIGH ? 1 : 0));
+	encoderAccum_ = 0;
+	encoderButtonPrev_ = digitalRead(Config::kEncoderButtonPin);
+}
+
+void MasterApp::setupLinkLed()
+{
+#ifdef LED_BUILTIN
+	pinMode(LED_BUILTIN, OUTPUT);
+	digitalWrite(LED_BUILTIN, LOW);
+#endif
+}
+
+void MasterApp::updateLinkLed()
+{
+#ifdef LED_BUILTIN
+	digitalWrite(LED_BUILTIN, slaveOnline_ ? HIGH : LOW);
+#endif
+}
+
+void MasterApp::processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t lowerBound, uint16_t upperBound)
+{
+	uint8_t midi = scaleAnalogToMidi(rawValue, lowerBound, upperBound);
+	// The audio taper squares the normalised position, which keeps fine control
+	// near the bottom of the travel where a linear fader feels coarse.
+	if (Config::kFaderCurve == Config::kFaderCurveAudio)
+		midi = uint8_t((uint32_t(midi) * midi + 63U) / 127U);
+	const uint8_t previous = physicalFaders_[index];
+	const bool hadSample = faderValid_[index];
+	physicalFaders_[index] = midi;
+	faderValid_[index] = true;
+
+	if (pickupArmed_[index]) {
+		const uint8_t target = state_.faders[index];
+		const bool crossed = hadSample && ((previous < target && midi >= target) ||
+						(previous > target && midi <= target));
+		if (crossed || abs(int(midi) - int(target)) <= Config::kFaderPickupThreshold) {
+			pickupArmed_[index] = false;
+			state_.faders[index] = midi;
+			needsFullRedraw_ = true;
+		}
+		return;
+	}
+
+	if (abs(int(midi) - int(state_.faders[index])) >= Config::kFaderThreshold) {
+		state_.faders[index] = midi;
+		needsFullRedraw_ = true;
+	}
+}
+
+void MasterApp::updateLocalFaders()
+{
+	for (uint8_t i = 0; i < 3; ++i) {
+		const uint16_t raw = analogRead(Config::kMasterFaderPins[i]);
+		localFaderFiltered_[i] = (localFaderFiltered_[i] * ((1U << Config::kFaderFilterShift) - 1U) + raw) >>
+					 Config::kFaderFilterShift;
+		if (localFaderFiltered_[i] < faderMin_[i]) faderMin_[i] = localFaderFiltered_[i];
+		if (localFaderFiltered_[i] > faderMax_[i]) faderMax_[i] = localFaderFiltered_[i];
+		processPhysicalFader(i, localFaderFiltered_[i], Config::kMasterFaderMin[i], Config::kMasterFaderMax[i]);
+	}
+}
+
+void MasterApp::updateEncoder()
+{
+	// kFeatureEncoderNav off: the knob is a mechanical part that is not wired to
+	// the UI, so its edges are ignored rather than half-tracked.
+	if constexpr (!::kFeatureEncoderNav) return;
+	// Quadrature decode with one UI step per detent. The module fitted on the
+	// board reports twenty pulses per revolution with four quadrant transitions
+	// per pulse, so reacting to raw channel-A edges moved the selection twice
+	// for every click of the knob.
+	static constexpr int8_t kQuadrature[16] = {
+		0, 1, -1, 0,
+		-1, 0, 0, 1,
+		1, 0, 0, -1,
+		0, -1, 1, 0,
+	};
+	const uint8_t state = uint8_t((digitalRead(Config::kEncoderPinA) == HIGH ? 2 : 0) |
+				      (digitalRead(Config::kEncoderPinB) == HIGH ? 1 : 0));
+	if (state == encoderState_) return;
+
+	int accumulator = int(encoderAccum_) + kQuadrature[(encoderState_ << 2) | state];
+	encoderState_ = state;
+	if (accumulator > int8_t(2 * Config::kEncoderQuadrantsPerDetent))
+		accumulator = int8_t(2 * Config::kEncoderQuadrantsPerDetent);
+	if (accumulator < -int8_t(2 * Config::kEncoderQuadrantsPerDetent))
+		accumulator = -int8_t(2 * Config::kEncoderQuadrantsPerDetent);
+
+	int8_t detents = 0;
+	while (accumulator >= int(Config::kEncoderQuadrantsPerDetent)) {
+		accumulator -= int(Config::kEncoderQuadrantsPerDetent);
+		++detents;
+	}
+	while (accumulator <= -int(Config::kEncoderQuadrantsPerDetent)) {
+		accumulator += int(Config::kEncoderQuadrantsPerDetent);
+		--detents;
+	}
+	encoderAccum_ = int8_t(accumulator);
+	if (detents == 0) return;
+	lastActivityAt_ = millis();
+
+	if (menuOpen_) {
+		handleMenuRotation(detents);
+	} else {
+		changeView(detents);
+	}
+}
+
+void MasterApp::updateButtonHold()
+{
+	const bool pressed = digitalRead(Config::kEncoderButtonPin) == LOW;
+	if (pressed) lastActivityAt_ = millis();
+
+	if (pressed && encoderButtonPrev_) {
+		encoderPressStartedAt_ = millis();
+		encoderLongPressFired_ = false;
+		encoderButtonPrev_ = false;
+		return;
+	}
+
+	// kFeatureDisplayMenu off: the long press opens nothing, so the knob only
+	// cycles views.
+	if constexpr (::kFeatureDisplayMenu) {
+		if (pressed && !encoderButtonPrev_ && !encoderLongPressFired_ &&
+		    millis() - encoderPressStartedAt_ >= Config::kLongPressMs) {
+			menuOpen_ = !menuOpen_;
+			menuEditing_ = false;
+			encoderLongPressFired_ = true;
+			needsFullRedraw_ = true;
+			return;
+		}
+	}
+
+	if (!pressed && !encoderButtonPrev_) {
+		if (!encoderLongPressFired_) {
+			if (!menuOpen_ && state_.activeView == ViewId::Detail) {
+				state_.selectedChannel = (state_.selectedChannel + 1) % 6;
+				needsFullRedraw_ = true;
+			} else {
+				handleMenuClick();
+			}
+		}
+		encoderButtonPrev_ = true;
+	}
+}
+
+void MasterApp::pollSlave()
+{
+	if (millis() - lastSlavePollAt_ < Config::kSlavePollMs) return;
+	lastSlavePollAt_ = millis();
+	const bool wasSlaveOnline = slaveOnline_;
+
+	Wire.beginTransmission(Config::kI2cAddress);
+	Wire.write(reinterpret_cast<const uint8_t *>(&slaveCommand_), sizeof(slaveCommand_));
+	const uint8_t txStatus = Wire.endTransmission();
+	if (txStatus != 0) {
+		++slavePollErrors_;
+		if (millis() - lastSlaveSeenAt_ > Config::kSlaveTimeoutMs) setSlaveOnline(false);
+		return;
+	}
+
+	const int requested = Wire.requestFrom(int(Config::kI2cAddress), int(sizeof(slaveState_)));
+	if (requested != sizeof(slaveState_) || Wire.available() != sizeof(slaveState_)) {
+		++slavePollErrors_;
+		if (millis() - lastSlaveSeenAt_ > Config::kSlaveTimeoutMs) setSlaveOnline(false);
+		return;
+	}
+
+	uint8_t *dest = reinterpret_cast<uint8_t *>(&slaveState_);
+	for (size_t i = 0; i < sizeof(slaveState_); ++i)
+		dest[i] = Wire.read();
+
+	lastSlaveSeenAt_ = millis();
+	setSlaveOnline(true);
+	if (!wasSlaveOnline) needsFullRedraw_ = true;
+	// A keypad or button press on the slave is user activity too, so it wakes a
+	// blanked panel — that board has no other way to touch the master.
+	if (slaveState_.buttonsMask || slaveState_.keypadMask) lastActivityAt_ = millis();
+	if (slaveState_.heartbeat != lastSlaveHeartbeat_) lastSlaveHeartbeat_ = slaveState_.heartbeat;
+
+	for (uint8_t i = 0; i < 3; ++i) {
+		processPhysicalFader(i + 3, slaveState_.faders[i], Config::kSlaveFaderMin[i], Config::kSlaveFaderMax[i]);
+		faderValid_[i + 3] = true;
+	}
+
+	for (uint8_t i = 0; i < 6; ++i) {
+		buttonPressed_[i] = (slaveState_.buttonsMask >> i) & 0x01;
+		state_.buttons[i] = buttonPressed_[i];
+	}
+
+	for (uint8_t i = 0; i < 16; ++i)
+		keypadPressed_[i] = (slaveState_.keypadMask >> i) & 0x01;
+
+	if (state_.activeView == ViewId::Diagnostics) needsFullRedraw_ = true;
+}
+
+void MasterApp::setSlaveOnline(bool online)
+{
+	if (slaveOnline_ == online) return;
+	if (!online) {
+		suppressHeldNotes();
+		memset(buttonPressed_, 0, sizeof(buttonPressed_));
+		memset(keypadPressed_, 0, sizeof(keypadPressed_));
+		memset(state_.buttons, 0, sizeof(state_.buttons));
+		for (uint8_t i = 3; i < 6; ++i) faderValid_[i] = false;
+	}
+	slaveOnline_ = online;
+	needsFullRedraw_ = true;
+}
+
+void MasterApp::readMidi()
+{
+	// kFeatureMidiInput off: nothing is parsed, so feedback never reaches the
+	// state machine and the panel cannot claim to know what OBS is doing.
+	if constexpr (!::kFeatureMidiInput) return;
+	if (millis() - lastMidiReadAt_ < Config::kMidiReadMs) return;
+	lastMidiReadAt_ = millis();
+	// The library parses one byte per read; false can mean an incomplete message.
+	// Bound work per loop without stopping at the first incomplete message.
+	for (uint8_t i = 0; i < 64 && g_usbMidi.available() > 0; ++i) USBMIDI.read();
+}
+
+void MasterApp::syncMidi()
+{
+	if (selfTestMode_) return;
+	const bool mounted = TinyUSBDevice.mounted();
+	if (mounted != usbWasMounted_) {
+		usbWasMounted_ = mounted;
+		if (!mounted) {
+			suppressHeldNotes();
+			resetFeedbackValidity();
+		}
+		for (uint8_t i = 0; i < 6; ++i)
+			lastSentFaders_[i] = faderFeedbackKnown_[i] ? state_.faders[i] : 0xff;
+	}
+	if (!mounted) return;
+	const auto &map = presetStore_.currentPreset().midiMap;
+
+	for (uint8_t i = 0; i < 6; ++i) {
+		if (!faderValid_[i]) continue;
+		if (pickupArmed_[i]) continue;
+		if (state_.faders[i] == lastSentFaders_[i]) continue;
+		if (sendMidiMessage(0xb0, map.faderCc[i], state_.faders[i], map.channel))
+			lastSentFaders_[i] = state_.faders[i];
+	}
+
+	for (uint8_t i = 0; i < 6; ++i) {
+		syncNote(buttonPressed_[i], map.buttonNotes[i], map.channel, lastSentButtons_[i],
+			 sentButtonNotes_[i], sentButtonChannels_[i], suppressedButtons_[i], pendingButtonOff_[i]);
+	}
+
+	for (uint8_t i = 0; i < 16; ++i) {
+		syncNote(keypadPressed_[i], map.keypadNotes[i], map.channel, lastSentKeypad_[i],
+			 sentKeypadNotes_[i], sentKeypadChannels_[i], suppressedKeypad_[i], pendingKeypadOff_[i]);
+	}
+}
+
+bool MasterApp::sendMidiMessage(uint8_t type, uint8_t data1, uint8_t data2, uint8_t channel)
+{
+	// kFeatureMidiOutput off: the build is a controller for the OBS/DAW side to
+	// read, so it must not put a single byte on the wire. Returning false also
+	// stops syncMidi advancing its "already sent" caches, so nothing queues up.
+	if constexpr (!::kFeatureMidiOutput) return false;
+	if (selfTestMode_ || !TinyUSBDevice.mounted() || channel < 1 || channel > 16 ||
+	    data1 > 127 || data2 > 127) return false;
+	// Raw USB packets expose queue acceptance; MIDI's serial adapter discards it.
+	const uint8_t packet[4] = {uint8_t(type >> 4), uint8_t(type | (channel - 1)), data1, data2};
+	return g_usbMidi.writePacket(packet);
+}
+
+void MasterApp::suppressHeldNotes()
+{
+	for (uint8_t i = 0; i < 6; ++i)
+		suppressedButtons_[i] = suppressedButtons_[i] || buttonPressed_[i] || lastSentButtons_[i];
+	for (uint8_t i = 0; i < 16; ++i)
+		suppressedKeypad_[i] = suppressedKeypad_[i] || keypadPressed_[i] || lastSentKeypad_[i];
+}
+
+void MasterApp::syncNote(bool pressed, uint8_t note, uint8_t channel, bool &active,
+			 uint8_t &sentNote, uint8_t &sentChannel, bool &suppressed, bool &releasePending)
+{
+	// An offline synthetic release must not re-arm a physically held key.
+	if (slaveOnline_ && !pressed) suppressed = false;
+	if (active && (!pressed || suppressed || sentNote != note || sentChannel != channel))
+		releasePending = true;
+	if (active && releasePending) {
+		if (sendMidiMessage(0x80, sentNote, 0, sentChannel)) {
+			active = false;
+			releasePending = false;
+		}
+		return;
+	}
+	if (pressed && !active && !suppressed && sendMidiMessage(0x90, note, 127, channel)) {
+		active = true;
+		sentNote = note;
+		sentChannel = channel;
+	}
+}
+
+void MasterApp::syncWhiteLeds()
+{
+	if constexpr (!::kFeatureLedFeedback) {
+		// Pins are still driven low so a board without the feature fitted does
+		// not float its LED gates high.
+		for (uint8_t i = 0; i < 6; ++i) digitalWrite(Config::kWhiteLedPins[i], LOW);
+		return;
+	}
+	for (uint8_t i = 0; i < 6; ++i)
+		digitalWrite(Config::kWhiteLedPins[i],
+			     selfTestMode_ ? (buttonPressed_[i] ? HIGH : LOW)
+					   : (muteFeedbackKnown_[Config::kWhiteLedToFaderIndex[i]] &&
+					      state_.mute[Config::kWhiteLedToFaderIndex[i]] ? HIGH : LOW));
+}
+
+void MasterApp::syncSlaveCommand()
+{
+	if (selfTestMode_) {
+		slaveCommand_.rgbMode = uint8_t(RgbMode::ObsStatus);
+		slaveCommand_.activeMask = 0;
+		for (uint8_t i = 0; i < 16; ++i) {
+			if (keypadPressed_[i]) slaveCommand_.activeMask |= uint16_t(1U << i);
+		}
+		return;
+	}
+
+	const PresetImage &preset = presetStore_.currentPreset();
+	slaveCommand_.brightness = preset.rgbBrightness;
+	slaveCommand_.powerLimitPercent = preset.rgbPowerLimitPercent;
+	slaveCommand_.effectSpeed = preset.effectSpeed;
+	slaveCommand_.staticColor = preset.staticColor;
+
+	if (!obsStateKnown_) {
+		slaveCommand_.rgbMode = uint8_t(RgbMode::StaticColor);
+		slaveCommand_.staticColor = 0x00040410UL;
+		return;
+	}
+
+	slaveCommand_.rgbMode = uint8_t(preset.rgbMode);
+	slaveCommand_.activeMask = 0;
+	for (uint8_t i = 0; i < 16; ++i) {
+		if (state_.keypad[i]) slaveCommand_.activeMask |= uint16_t(1U << i);
+	}
+}
+
+void MasterApp::updateObservedLinkState()
+{
+	const bool previousObsLinkActive = obsLinkActive_;
+	const bool previousObsStateKnown = obsStateKnown_;
+
+	if (selfTestMode_) {
+		obsLinkActive_ = false;
+		obsStateKnown_ = false;
+	} else if (!TinyUSBDevice.mounted()) {
+		obsLinkActive_ = false;
+		resetFeedbackValidity();
+	} else {
+		obsLinkActive_ = true;
+		if (lastMidiSeenAt_ == 0 && millis() > Config::kObsIdleTimeoutMs) obsStateKnown_ = false;
+	}
+
+	if (previousObsLinkActive != obsLinkActive_ || previousObsStateKnown != obsStateKnown_) {
+		needsFullRedraw_ = true;
+	}
+}
+
+void MasterApp::render()
+{
+	// kFeatureBootAnim off: the panel goes straight to the mixer instead of
+	// holding a splash for kSplashDurationMs on every boot.
+	if constexpr (::kFeatureBootAnim) {
+		if (millis() - splashStartedAt_ < Config::kSplashDurationMs) {
+			renderSplash();
+			return;
+		}
+	}
+
+	if constexpr (::kFeatureIdleScreensaver) {
+		// Blanking the panel is the screensaver: an OLED/IPS left showing the same
+		// frame for hours burns it in, and on a bench build it is the difference
+		// between the deck looking asleep and looking frozen.
+		if (!selfTestMode_ && millis() - lastActivityAt_ >= Config::kScreensaverIdleMs) {
+			if (!screenBlanked_) {
+				g_tft.fillScreen(ST77XX_BLACK);
+				screenBlanked_ = true;
+				hasRenderedMainUi_ = false;
+			}
+			return;
+		}
+		if (screenBlanked_) {
+			screenBlanked_ = false;
+			needsFullRedraw_ = true;
+		}
+	}
+
+	if (!needsFullRedraw_) return;
+	if (millis() - lastUiRefreshAt_ < Config::kUiRefreshMs) return;
+	lastUiRefreshAt_ = millis();
+	needsFullRedraw_ = false;
+
+	const bool viewChanged = !hasRenderedMainUi_ || lastRenderedView_ != state_.activeView;
+	const bool menuChanged = !hasRenderedMainUi_ || lastRenderedMenuOpen_ != menuOpen_;
+	if (viewChanged || menuChanged) {
+		g_tft.fillScreen(ST77XX_BLACK);
+	}
+
+	switch (state_.activeView) {
+		case ViewId::Mixer:
+			renderMixerView();
+			break;
+		case ViewId::Status:
+			renderStatusView();
+			break;
+		case ViewId::Detail:
+			renderDetailView();
+			break;
+		case ViewId::Diagnostics:
+			renderDiagnosticsView();
+			break;
+	}
+
+	renderStatusIcons();
+	if constexpr (::kFeatureDisplayMenu) {
+		if (menuOpen_) renderMenuOverlay();
+	}
+	lastRenderedView_ = state_.activeView;
+	lastRenderedMenuOpen_ = menuOpen_;
+	hasRenderedMainUi_ = true;
+}
+
+void MasterApp::renderSplash()
+{
+	if (splashStartedAt_ == 0) splashStartedAt_ = millis();
+
+	g_tft.fillScreen(ST77XX_BLACK);
+	g_tft.setTextSize(2);
+	g_tft.setTextColor(ST77XX_CYAN);
+
+	const size_t textLength = strlen(Config::kSplashText);
+	const int16_t virtualWidth = int16_t(textLength * 12);
+	const int16_t offset = virtualWidth > Config::kDisplayWidth
+				       ? int16_t((millis() / 30U) % (virtualWidth + Config::kDisplayWidth)) - Config::kDisplayWidth
+				       : 0;
+
+	g_tft.setCursor(12 - offset, 100);
+	g_tft.print(Config::kSplashText);
+
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(64, 140);
+	g_tft.print(F("USB MIDI + OBS"));
+	g_tft.setCursor(68, 156);
+	g_tft.print(Config::kPcbRevision);
+}
+
+void MasterApp::renderMixerView()
+{
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(8, 8);
+	g_tft.print(F("View 1  Levels + Mute"));
+
+	for (uint8_t i = 0; i < 6; ++i) {
+		const int16_t x = 10 + i * 38;
+		const int16_t barHeight = static_cast<int16_t>(map(state_.faders[i], 0, 127, 0, 120));
+		g_tft.drawRect(x, 46, 24, 126, ST77XX_WHITE);
+		g_tft.fillRect(x + 1, 47, 22, 124, ST77XX_BLACK);
+		g_tft.fillRect(x + 2, 170 - barHeight, 20, barHeight, ST77XX_CYAN);
+		g_tft.fillRect(x - 2, 180, 34, 24, ST77XX_BLACK);
+		g_tft.setCursor(x, 180);
+		g_tft.print(F("F"));
+		g_tft.print(i + 1);
+		g_tft.setTextColor(colorFromBool(state_.mute[i]));
+		g_tft.setCursor(x - 1, 196);
+		g_tft.print(!muteFeedbackKnown_[i] ? F("?") : (state_.mute[i] ? F("MUTE") : F("LIVE")));
+		g_tft.setTextColor(ST77XX_WHITE);
+	}
+}
+
+void MasterApp::renderStatusView()
+{
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(8, 8);
+	g_tft.print(F("View 2  OBS Status"));
+
+	g_tft.setTextSize(2);
+	g_tft.setCursor(8, 36);
+	g_tft.setTextColor(ST77XX_YELLOW);
+	g_tft.print(F("Scene"));
+
+	g_tft.fillRect(8, 62, 264, 20, ST77XX_BLACK);
+	g_tft.setCursor(8, 62);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.print(sceneFeedbackKnown_ ? Config::kSceneLabels[state_.activeScene] : "Waiting...");
+
+	drawStatusBadge(8, 112, liveFeedbackKnown_ ? F("LIVE") : F("LIVE?"), liveFeedbackKnown_ && state_.live, ST77XX_RED);
+	drawStatusBadge(86, 112, recordingFeedbackKnown_ ? F("REC") : F("REC?"), recordingFeedbackKnown_ && state_.recording, ST77XX_RED);
+	drawStatusBadge(164, 112, micFeedbackKnown_ ? F("MIC") : F("MIC?"), micFeedbackKnown_ && !state_.micMuted, ST77XX_GREEN);
+
+	g_tft.fillRect(8, 182, 180, 40, ST77XX_BLACK);
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_CYAN);
+	g_tft.setCursor(8, 182);
+	// The name is configuration, so it comes from the generated header rather than
+	// the preset image.
+	g_tft.print(::kPresetNames[presetStore_.data().lastPreset]);
+	g_tft.setCursor(8, 198);
+	g_tft.print(F("RGB "));
+	g_tft.print(rgbModeName(presetStore_.currentPreset().rgbMode));
+	g_tft.setCursor(8, 214);
+	g_tft.print(F("MIDI Ch "));
+	g_tft.print(presetStore_.currentPreset().midiMap.channel);
+}
+
+void MasterApp::renderDetailView()
+{
+	const uint8_t channel = std::min<uint8_t>(state_.selectedChannel, 5);
+
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(8, 8);
+	g_tft.print(F("View 3  Channel Detail"));
+
+	g_tft.setTextSize(3);
+	g_tft.setTextColor(ST77XX_CYAN);
+	g_tft.fillRect(8, 34, 220, 32, ST77XX_BLACK);
+	g_tft.setCursor(8, 34);
+	g_tft.print(F("Fader "));
+	g_tft.print(channel + 1);
+
+	g_tft.setTextSize(2);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.fillRect(8, 86, 220, 24, ST77XX_BLACK);
+	g_tft.setCursor(8, 86);
+	g_tft.print(F("Level "));
+	if (faderValid_[channel]) {
+		g_tft.print(state_.faders[channel]);
+	} else {
+		g_tft.print(F("---"));
+	}
+
+	g_tft.fillRect(8, 116, 220, 24, ST77XX_BLACK);
+	g_tft.setCursor(8, 116);
+	g_tft.setTextColor(colorFromBool(state_.mute[channel]));
+	g_tft.print(!muteFeedbackKnown_[channel] ? F("Unknown") : (state_.mute[channel] ? F("Muted") : F("Unmuted")));
+
+	g_tft.fillRect(8, 156, 220, 40, ST77XX_BLACK);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(8, 156);
+	g_tft.print(F("CC "));
+	g_tft.print(presetStore_.currentPreset().midiMap.faderCc[channel]);
+	if (pickupArmed_[channel]) {
+		g_tft.setCursor(8, 182);
+		g_tft.setTextColor(ST77XX_YELLOW);
+		g_tft.print(F("Pickup"));
+	}
+}
+
+void MasterApp::renderDiagnosticsView()
+{
+	g_tft.fillRect(0, 10, Config::kDisplayWidth, Config::kDisplayHeight - 10, ST77XX_BLACK);
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(8, 8);
+	g_tft.print(F("View 4  Bring-up Diagnostics"));
+
+	g_tft.setTextColor(slaveOnline_ ? ST77XX_GREEN : ST77XX_RED);
+	g_tft.setCursor(8, 28);
+	g_tft.print(slaveOnline_ ? F("Slave ONLINE") : F("Slave OFFLINE"));
+
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(120, 28);
+	g_tft.print(F("HB "));
+	g_tft.print(lastSlaveHeartbeat_);
+
+	g_tft.setCursor(8, 44);
+	g_tft.print(F("Age "));
+	g_tft.print(slaveOnline_ ? millis() - lastSlaveSeenAt_ : 0);
+	g_tft.print(F(" ms"));
+
+	g_tft.setCursor(120, 44);
+	g_tft.print(F("I2C Err "));
+	g_tft.print(slavePollErrors_);
+
+	for (uint8_t i = 0; i < 3; ++i) {
+		g_tft.setCursor(8, 68 + i * 14);
+		g_tft.print(F("M"));
+		g_tft.print(i + 1);
+		g_tft.print(F(" "));
+		g_tft.print(localFaderFiltered_[i]);
+		g_tft.print(F(" -> "));
+		g_tft.print(state_.faders[i]);
+		g_tft.setCursor(64, 68 + i * 14);
+		g_tft.setTextColor(0x7BEF); // dark grey
+		g_tft.print(faderMin_[i]);
+		g_tft.print('-');
+		g_tft.print(faderMax_[i]);
+	}
+
+	for (uint8_t i = 0; i < 3; ++i) {
+		g_tft.setCursor(120, 68 + i * 14);
+		g_tft.print(F("S"));
+		g_tft.print(i + 4);
+		g_tft.print(F(" "));
+			if (faderValid_[i + 3]) {
+				g_tft.print(slaveState_.faders[i]);
+				g_tft.print(F(" -> "));
+				g_tft.print(state_.faders[i + 3]);
+			} else {
+				g_tft.print(F("---"));
+			}
+		}
+
+	g_tft.setCursor(8, 118);
+	g_tft.print(F("Buttons "));
+	for (uint8_t i = 0; i < 6; ++i)
+		g_tft.print(buttonPressed_[i] ? '1' : '0');
+
+	g_tft.setCursor(8, 136);
+	g_tft.print(F("Keys"));
+	for (uint8_t i = 0; i < 16; ++i) {
+		const int16_t x = 48 + (i % 4) * 20;
+		const int16_t y = 130 + (i / 4) * 20;
+		g_tft.fillRect(x, y, 14, 14, keypadPressed_[i] ? ST77XX_GREEN : 0x3186);
+	}
+
+	g_tft.setCursor(8, 200);
+	g_tft.setTextColor(ST77XX_YELLOW);
+	g_tft.print(F("Loop max "));
+	g_tft.print(loopMaxUs_);
+	g_tft.print(F(" us  "));
+	g_tft.print(frames_);
+	g_tft.print(F(" frames"));
+
+	g_tft.setCursor(8, 222);
+	g_tft.setTextColor(ST77XX_CYAN);
+	g_tft.print(F("Use to verify faders/buttons/keypad/I2C"));
+}
+
+void MasterApp::renderStatusIcons()
+{
+	char buffer[32];
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.fillRect(0, 0, Config::kDisplayWidth, 10, ST77XX_BLACK);
+	snprintf(buffer, sizeof(buffer), "USB:%c OBS:%c SLV:%c P:%u",
+		 TinyUSBDevice.mounted() ? 'Y' : 'N', obsStateKnown_ ? 'Y' : (obsLinkActive_ ? '?' : 'N'),
+		 slaveOnline_ ? 'Y' : 'N',
+		 presetStore_.data().lastPreset + 1);
+	g_tft.setCursor(6, 0);
+	g_tft.print(buffer);
+	if (selfTestMode_) {
+		g_tft.setTextColor(ST77XX_YELLOW);
+		g_tft.setCursor(180, 0);
+		g_tft.print(F("TEST"));
+	}
+}
+
+void MasterApp::renderMenuOverlay()
+{
+	static const char *kItems[] = {
+		"MIDI Learn",
+		"MIDI Ch",
+		"Startup View",
+		"Detail Ch",
+		"Preset Slot",
+		"Disp Bright",
+		"RGB Bright",
+		"RGB Power",
+		"RGB Mode",
+		"FX Speed",
+		"Save Preset",
+		"Load Preset",
+		"Factory Reset",
+	};
+	static constexpr uint8_t kItemCount = sizeof(kItems) / sizeof(kItems[0]);
+	static constexpr uint8_t kVisibleItems = 8;
+	const uint8_t start = menuIndex_ < kVisibleItems ? 0 : menuIndex_ - (kVisibleItems - 1);
+	char valueBuffer[24];
+
+	g_tft.fillRect(12, 24, 216, 192, ST77XX_BLACK);
+	g_tft.drawRect(12, 24, 216, 192, ST77XX_WHITE);
+	g_tft.setTextSize(1);
+	g_tft.setTextColor(ST77XX_MAGENTA);
+	g_tft.setCursor(20, 34);
+	g_tft.print(F("Config Menu"));
+
+	for (uint8_t line = 0; line < kVisibleItems && (start + line) < kItemCount; ++line) {
+		const uint8_t i = start + line;
+		valueBuffer[0] = '\0';
+
+		switch (i) {
+			case 1:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().midiMap.channel);
+				break;
+			case 2:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%s", viewName(presetStore_.currentPreset().startupView));
+				break;
+			case 3:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", state_.selectedChannel + 1);
+				break;
+			case 4:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%s", ::kPresetNames[selectedPresetSlot_]);
+				break;
+			case 5:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().displayBrightness);
+				break;
+			case 6:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().rgbBrightness);
+				break;
+			case 7:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u%%", presetStore_.currentPreset().rgbPowerLimitPercent);
+				break;
+			case 8:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%s", rgbModeName(presetStore_.currentPreset().rgbMode));
+				break;
+			case 9:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().effectSpeed);
+				break;
+			case 10:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", selectedPresetSlot_ + 1);
+				break;
+			case 11:
+				snprintf(valueBuffer, sizeof(valueBuffer), "%u", selectedPresetSlot_ + 1);
+				break;
+			case 12:
+				snprintf(valueBuffer, sizeof(valueBuffer), "v%u", Config::kPresetVersion);
+				break;
+			default:
+				break;
+		}
+
+		g_tft.setTextColor(i == menuIndex_ ? ST77XX_GREEN : ST77XX_WHITE);
+		g_tft.setCursor(20, 58 + line * 18);
+		g_tft.print(i == menuIndex_ ? (menuEditing_ ? F("* ") : F("> ")) : F("  "));
+		g_tft.print(kItems[i]);
+		if (valueBuffer[0] != '\0') {
+			g_tft.setCursor(150, 58 + line * 18);
+			g_tft.print(valueBuffer);
+		}
+	}
+}
+
+void MasterApp::drawStatusBadge(int16_t x, int16_t y, const __FlashStringHelper *label, bool active, uint16_t onColor)
+{
+	g_tft.drawRoundRect(x, y, 64, 42, 6, ST77XX_WHITE);
+	g_tft.fillRoundRect(x + 2, y + 2, 60, 38, 6, active ? onColor : 0x4208);
+	g_tft.setTextColor(ST77XX_WHITE);
+	g_tft.setCursor(x + 10, y + 14);
+	g_tft.print(label);
+}
+
+void MasterApp::handleNote(bool on, byte channel, byte note, byte velocity)
+{
+	(void)velocity;
+	if (channel != presetStore_.currentPreset().midiMap.channel || note > 127) return;
+	if (applyBooleanFeedback(note, on)) markFeedbackSeen();
+}
+
+void MasterApp::handleControl(byte channel, byte control, byte value)
+{
+	const auto &map = presetStore_.currentPreset().midiMap;
+	if (channel != map.channel || control > 127 || value > 127) return;
+	for (uint8_t i = 0; i < 6; ++i) {
+		if (control == map.faderCc[i]) {
+			state_.faders[i] = value;
+			faderFeedbackKnown_[i] = true;
+			lastSentFaders_[i] = value;
+			pickupArmed_[i] = abs(int(physicalFaders_[i]) - int(value)) > Config::kFaderPickupThreshold;
+			markFeedbackSeen();
+			return;
+		}
+	}
+	if (applyBooleanFeedback(control, value >= 64)) markFeedbackSeen();
+}
+
+bool MasterApp::applyBooleanFeedback(uint8_t id, bool on)
+{
+	// kFeatureObsIntegration off: incoming status messages are just notes and CCs
+	// someone else sent; they must not paint the deck's mute/LED/scene state.
+	if constexpr (!::kFeatureObsIntegration) { (void)id; (void)on; return false; }
+	const auto &map = presetStore_.currentPreset().midiMap;
+	for (uint8_t i = 0; i < 6; ++i) {
+		if (id == map.buttonNotes[i]) {
+			state_.mute[i] = on;
+			muteFeedbackKnown_[i] = true;
+			return true;
+		}
+	}
+	for (uint8_t i = 0; i < 16; ++i) {
+		if (id == map.keypadNotes[i]) {
+			state_.keypad[i] = on;
+			keypadFeedbackKnown_[i] = true;
+			return true;
+		}
+	}
+	bool matchedScene = false;
+	for (uint8_t i = 0; i < 4; ++i) {
+		if (id == map.sceneNotes[i]) {
+			if (on) { state_.activeScene = i; sceneFeedbackKnown_ = true; }
+			matchedScene = true;
+			break;
+		}
+	}
+	if (id == map.streamStatusNote) {
+		state_.live = on;
+		liveFeedbackKnown_ = true;
+	} else if (id == map.recordStatusNote) {
+		state_.recording = on;
+		recordingFeedbackKnown_ = true;
+	} else if (id == map.micMuteStatusNote) {
+		state_.micMuted = on;
+		micFeedbackKnown_ = true;
+	} else {
+		return matchedScene;
+	}
+	return true;
+}
+
+void MasterApp::markFeedbackSeen()
+{
+	if constexpr (!::kFeatureObsIntegration) return;
+	lastMidiSeenAt_ = millis();
+	obsLinkActive_ = true;
+	obsStateKnown_ = true;
+	needsFullRedraw_ = true;
+}
+
+void MasterApp::resetFeedbackValidity()
+{
+	memset(muteFeedbackKnown_, 0, sizeof(muteFeedbackKnown_));
+	memset(keypadFeedbackKnown_, 0, sizeof(keypadFeedbackKnown_));
+	memset(faderFeedbackKnown_, 0, sizeof(faderFeedbackKnown_));
+	sceneFeedbackKnown_ = liveFeedbackKnown_ = recordingFeedbackKnown_ = micFeedbackKnown_ = false;
+	obsStateKnown_ = false;
+	lastMidiSeenAt_ = 0;
+}
+
+void MasterApp::changeView(int8_t delta)
+{
+	int next = int(state_.activeView) + delta;
+	if (next < 0) next = int(ViewId::Diagnostics);
+	if (next > int(ViewId::Diagnostics)) next = 0;
+	state_.activeView = ViewId(next);
+	needsFullRedraw_ = true;
+}
+
+void MasterApp::handleMenuRotation(int8_t delta)
+{
+	if (!menuEditing_) {
+		int next = int(menuIndex_) + delta;
+		if (next < 0) next = 12;
+		if (next > 12) next = 0;
+		menuIndex_ = uint8_t(next);
+		needsFullRedraw_ = true;
+		return;
+	}
+
+	PresetImage &preset = presetStore_.currentPreset();
+	switch (menuIndex_) {
+		case 1:
+			if (std::clamp<int>(preset.midiMap.channel + delta, 1, 16) != preset.midiMap.channel) {
+				suppressHeldNotes();
+				preset.midiMap.channel = std::clamp<int>(preset.midiMap.channel + delta, 1, 16);
+				applyCurrentPreset(false);
+			}
+			break;
+		case 2: {
+			int nextView = int(preset.startupView) + delta;
+			if (nextView < 0) nextView = int(ViewId::Diagnostics);
+			if (nextView > int(ViewId::Diagnostics)) nextView = 0;
+			preset.startupView = ViewId(nextView);
+			state_.activeView = preset.startupView;
+			break;
+		}
+		case 3:
+			state_.selectedChannel = uint8_t((int(state_.selectedChannel) + delta + 6) % 6);
+			break;
+		case 4:
+			selectedPresetSlot_ = uint8_t((int(selectedPresetSlot_) + delta + Config::kPresetCount) % Config::kPresetCount);
+			break;
+		case 5:
+			preset.displayBrightness = std::clamp<int>(preset.displayBrightness + delta * 8, 8, 255);
+			analogWrite(Config::kTftBacklightPin, preset.displayBrightness);
+			break;
+		case 6:
+			preset.rgbBrightness = std::clamp<int>(preset.rgbBrightness + delta * 4, 1, 255);
+			slaveCommand_.brightness = preset.rgbBrightness;
+			break;
+		case 7:
+			preset.rgbPowerLimitPercent = std::clamp<int>(preset.rgbPowerLimitPercent + delta * 5, 5, 100);
+			slaveCommand_.powerLimitPercent = preset.rgbPowerLimitPercent;
+			break;
+		case 8: {
+			int mode = int(preset.rgbMode) + delta;
+			if (mode < 0) mode = int(RgbMode::ObsStatus);
+			if (mode > int(RgbMode::ObsStatus)) mode = 0;
+			preset.rgbMode = RgbMode(mode);
+			slaveCommand_.rgbMode = uint8_t(preset.rgbMode);
+			break;
+		}
+		case 9:
+			preset.effectSpeed = std::clamp<int>(preset.effectSpeed + delta, 1, 40);
+			slaveCommand_.effectSpeed = preset.effectSpeed;
+			break;
+		default:
+			break;
+	}
+
+	needsFullRedraw_ = true;
+}
+
+void MasterApp::handleMenuClick()
+{
+	if (!menuOpen_) return;
+
+	switch (menuIndex_) {
+		case 0:
+			menuEditing_ = false;
+			break;
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+		case 6:
+		case 7:
+		case 8:
+		case 9:
+			menuEditing_ = !menuEditing_;
+			break;
+		case 10:
+			presetStore_.data().presets[selectedPresetSlot_] = presetStore_.currentPreset();
+			presetStore_.setLastPreset(selectedPresetSlot_);
+			presetStore_.save();
+			selectedPresetSlot_ = presetStore_.data().lastPreset;
+			menuEditing_ = false;
+			break;
+		case 11:
+			presetStore_.loadPreset(selectedPresetSlot_);
+			applyCurrentPreset(true);
+			presetStore_.save();
+			menuEditing_ = false;
+			break;
+		case 12:
+			presetStore_.resetToDefaults();
+			applyCurrentPreset(true);
+			menuEditing_ = false;
+			break;
+	}
+
+	needsFullRedraw_ = true;
+}
+
+
+} // namespace RebelDeck

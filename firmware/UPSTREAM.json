@@ -1,0 +1,7 @@
+{
+  "upstream": "https://github.com/agalitsas/RebellDeck-v2-Firmware.git",
+  "branch": "gen-firm",
+  "commit": "ede59db5c5dd8ddb2a76142dc618d41d61a90de4",
+  "synced_at": "2026-12-03",
+  "note": "Snapshot copied by scripts/sync-firmware.mjs. Do not edit firmware/ here; change it upstream and re-run the sync."
+}

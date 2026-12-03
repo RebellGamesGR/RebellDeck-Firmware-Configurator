@@ -1,6 +1,16 @@
-# RebellDeck Firmware Configurator v1.3.5
+# RebellDeck Firmware Configurator v1.4.3
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.4.3
+
+- The firmware sources this repo builds now live in `firmware/` as a committed
+  snapshot, so the configurator no longer needs a second checkout. Sync with
+  `node scripts/sync-firmware.mjs`; `tests/firmware-vendor.test.cjs` fails when
+  the snapshot drifts from a local checkout.
+- CI builds and tests the firmware from the snapshot: a host-suite job
+  (master, slave, preset, capabilities, every feature flag) and a compile job
+  that no longer needs a private clone or the `FIRMWARE_TOKEN` secret.
 
 ## What's New in v1.3.5
 
@@ -203,8 +213,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Developer Setup
 
 ```bash
-# Clone with submodules
-git clone --recurse-submodules https://github.com/agalitsas/RebellDeck-Firmware-Configurator.git
+git clone https://github.com/agalitsas/RebellDeck-Firmware-Configurator.git
 cd RebellDeck-Firmware-Configurator
 
 # Install Node deps (for development only)
@@ -214,18 +223,38 @@ cd configurator && npm install
 npm run dev
 ```
 
+No second checkout is needed. The firmware sources this repo builds are a
+committed snapshot in `firmware/` (~240 KB), so the configurator and the firmware
+repository are separate projects: this one builds, tests and ships the firmware it
+needs, and `https://github.com/agalitsas/RebellDeck-v2-Firmware` stays the place
+where hardware work happens.
+
+```bash
+node scripts/sync-firmware.mjs          # refresh firmware/ from a checkout
+node tests/firmware-vendor.test.cjs     # snapshot complete, and in step with it
+```
+
+`sync-firmware.mjs` copies `src/`, `include/`, `tests/`, `scripts/`, `docs/`,
+`platformio.ini` and `capabilities.json`, records the upstream commit in
+`firmware/UPSTREAM.json`, and deliberately leaves out the generated
+per-architecture headers — those belong to a config, not to the repo. Never edit
+`firmware/` by hand: change it upstream, sync, and commit the snapshot with the
+configurator change that needs it. The vendor test fails when the snapshot and a
+local checkout disagree, and CI runs the firmware host suites against the
+snapshot, so a stale copy is caught before it ships.
+
 ### Contract and CI helpers
 
 ```bash
 python scripts/check_contract.py                      # examples vs the vendored contract
-python scripts/check_contract.py --compile --firmware <firmware dir>
+python scripts/check_contract.py --compile --firmware firmware
 python scripts/sync_firmware_contract.py --firmware <firmware dir>
 ```
 
-`check_contract.py` is what CI runs. `sync_firmware_contract.py` refreshes
-`contract/firmware-symbols.txt` and `contract/capabilities.json` from a firmware
-checkout — run it after changing the firmware and commit the result, because the
-firmware repository is private and CI cannot clone it.
+`check_contract.py` is what CI runs, and it compiles against `firmware/` by
+default. `sync_firmware_contract.py` refreshes `contract/firmware-symbols.txt`
+and `contract/capabilities.json` — run it after syncing the snapshot and commit
+the result.
 
 ### CLI Generator (Headless)
 

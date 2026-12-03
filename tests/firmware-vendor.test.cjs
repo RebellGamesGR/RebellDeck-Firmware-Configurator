@@ -1,0 +1,152 @@
+// Guard the firmware snapshot in firmware/.
+//
+// This repo builds firmware, runs its host tests and ships its sources, so it
+// keeps the firmware tree in git instead of reaching into a sibling checkout.
+// The copy is one-way: the firmware repo stays where hardware work happens, and
+// `node scripts/sync-firmware.mjs` refreshes the snapshot.
+//
+// What this test proves:
+//   1. the snapshot is complete enough to build and test;
+//   2. no generated per-architecture header was committed — those belong to a
+//      config, and a stale set in the repo is worse than none;
+//   3. the snapshot matches the upstream checkout when one is present, so a
+//      forgotten sync is caught here rather than by shipping a stale image.
+
+const assert = require('node:assert')
+const crypto = require('node:crypto')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const ROOT = path.resolve(__dirname, '..')
+const VENDOR = path.join(ROOT, 'firmware')
+
+const REQUIRED = [
+  'platformio.ini',
+  'capabilities.json',
+  'src/main.cpp',
+  'src/rebeldeck_master.cpp',
+  'include/rebeldeck_config.h',
+  'include/rebeldeck_contract.h',
+  'scripts/test_master.py',
+  'scripts/test_capabilities.py',
+  'tests/host/test_master.cpp',
+  'tests/host/stubs/Arduino.h',
+]
+
+const GENERATED = new Set([
+  'rebeldeck_common_config.h',
+  'rebeldeck_board0_config.h',
+  'rebeldeck_board1_config.h',
+  'rebeldeck_controls_config.h',
+  'rebeldeck_obs_config.h',
+])
+
+const SKIP = /(^|[\\/])(\.git|\.pio|__pycache__)([\\/]|$)|\.pyc$/
+
+// What the snapshot is meant to contain. Comparing whole trees would report the
+// files the sync deliberately leaves out (the generated headers, the firmware
+// repo's own CI and .gitignore) as permanent drift.
+const ENTRIES = ['src/', 'include/', 'docs/', 'tests/', 'scripts/']
+const TOP_LEVEL = ['platformio.ini', 'capabilities.json', 'README.md']
+
+function isSnapshotFile(relative) {
+  if (TOP_LEVEL.includes(relative)) return true
+  if (relative.startsWith('include/') && GENERATED.has(relative.slice('include/'.length))) return false
+  return ENTRIES.some((prefix) => relative.startsWith(prefix))
+}
+
+function walk(dir, base = dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (SKIP.test(full)) continue
+    if (entry.isDirectory()) walk(full, base, out)
+    else out.push(path.relative(base, full).split(path.sep).join('/'))
+  }
+  return out
+}
+
+function hashFile(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+}
+
+// 1. Complete snapshot -------------------------------------------------------
+
+assert.ok(fs.existsSync(VENDOR), 'firmware/ is missing; run node scripts/sync-firmware.mjs')
+for (const relative of REQUIRED) {
+  assert.ok(fs.existsSync(path.join(VENDOR, relative)), `firmware/${relative} is missing from the snapshot`)
+}
+
+const upstream = JSON.parse(fs.readFileSync(path.join(VENDOR, 'UPSTREAM.json'), 'utf8'))
+assert.ok(upstream.upstream && /RebellDeck/i.test(upstream.upstream), 'UPSTREAM.json must name the firmware repository')
+assert.ok(upstream.commit && /^[0-9a-f]{7,40}$/.test(upstream.commit), 'UPSTREAM.json must record the upstream commit')
+assert.ok(upstream.synced_at && /^\d{4}-\d{2}-\d{2}$/.test(upstream.synced_at), 'UPSTREAM.json must record the sync date')
+
+// 2. No generated headers ---------------------------------------------------
+
+const includeFiles = fs.readdirSync(path.join(VENDOR, 'include'))
+const committed = includeFiles.filter((name) => GENERATED.has(name))
+assert.deepStrictEqual(committed, [], `generated headers must not be committed: ${committed.join(', ')} — they belong to a config`)
+
+// 3. The build must read the snapshot, not a sibling --------------------------
+
+const buildScript = fs.readFileSync(path.join(ROOT, 'scripts', 'build_uf2.py'), 'utf8')
+const candidates = /DEFAULT_FIRMWARE_CANDIDATES = \[([\s\S]*?)\]/.exec(buildScript)
+assert.ok(candidates, 'scripts/build_uf2.py has no DEFAULT_FIRMWARE_CANDIDATES')
+assert.ok(/"firmware"/.test(candidates[1].split(',')[0]), 'the vendored firmware/ snapshot must be the first build candidate')
+
+// 4. Drift against a real checkout, when this machine has one ----------------
+
+const siblings = [
+  process.env.REBELDECK_FIRMWARE_DIR,
+  path.resolve(ROOT, '..', 'RebellDeck', 'RebellDeck-v2-Firmware-beta'),
+  path.resolve(ROOT, '..', 'RebellDeck-v2-Firmware-beta'),
+  path.resolve(ROOT, '..', 'RebellDeck-v2-Firmware'),
+].filter(Boolean)
+
+const checkout = siblings.find((dir) => fs.existsSync(path.join(dir, 'platformio.ini')))
+
+if (!checkout) {
+  console.log('FIRMWARE-VENDOR TEST: PASS (no upstream checkout to compare against)')
+  process.exit(0)
+}
+
+let head = null
+try {
+  head = execFileSync('git', ['-C', checkout, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+} catch {
+  console.log('FIRMWARE-VENDOR TEST: PASS (upstream checkout has no git metadata)')
+  process.exit(0)
+}
+
+const vendoredFiles = walk(VENDOR).filter((file) => file !== 'UPSTREAM.json' && isSnapshotFile(file))
+const upstreamFiles = walk(checkout).filter((file) => {
+  if (!isSnapshotFile(file)) return false
+  return fs.existsSync(path.join(checkout, file.split('/').join(path.sep)))
+})
+const shared = vendoredFiles.filter((file) => upstreamFiles.includes(file))
+
+const differing = []
+for (const file of shared) {
+  const a = hashFile(path.join(VENDOR, file.split('/').join(path.sep)))
+  const b = hashFile(path.join(checkout, file.split('/').join(path.sep)))
+  if (a !== b) differing.push(file)
+}
+
+const onlyVendored = vendoredFiles.filter((file) => !upstreamFiles.includes(file))
+const onlyUpstream = upstreamFiles.filter((file) => !vendoredFiles.includes(file))
+
+if (differing.length === 0 && onlyUpstream.length === 0) {
+  console.log(`FIRMWARE-VENDOR TEST: PASS (${shared.length} files match ${checkout.split(path.sep).pop()} @ ${head.slice(0, 7)})`)
+  process.exit(0)
+}
+
+console.error('firmware/ is out of step with the checkout on this machine.')
+console.error(`  upstream: ${checkout}`)
+console.error(`  recorded: ${upstream.commit.slice(0, 7)}   actual: ${head.slice(0, 7)}`)
+if (differing.length) console.error(`  differs (${differing.length}): ${differing.slice(0, 6).join(', ')}`)
+if (onlyUpstream.length) console.error(`  missing here (${onlyUpstream.length}): ${onlyUpstream.slice(0, 6).join(', ')}`)
+if (onlyVendored.length) console.error(`  only in the snapshot (${onlyVendored.length}): ${onlyVendored.slice(0, 6).join(', ')}`)
+console.error('Run `node scripts/sync-firmware.mjs` and commit the result with the change that needs it.')
+console.log('FIRMWARE-VENDOR TEST: FAIL')
+process.exit(1)
