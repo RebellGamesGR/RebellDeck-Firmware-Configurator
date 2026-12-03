@@ -20,6 +20,7 @@ import {
 import { cn } from './lib/utils'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
+import { buildObsProfile } from './lib/obs-profile'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
 
 // Architecture Definitions (ONLY Single/Dual Pico & Pico 2 - NO EXPANDERS)
@@ -138,119 +139,6 @@ function findPinConflicts(uses: PinUse[]): Array<{ board: PinUse['board']; pin: 
 
 /** A self-contained, print-friendly wiring sheet: pin tables per board, the
  * I2C link, spare pins and the MIDI map. Hand it to whoever is soldering. */
-const OBS_MSG_CC = 16560 // 0x40B0 MMGMessageControlChange
-const OBS_MSG_NOTE_ON = 16528 // 0x4090 MMGMessageNoteOn
-const OBS_ACTION_PLACEHOLDER = 4609 // the plugin's "Untitled Action" from an export
-
-type ObsMsg = {
-  channel: { state: number; value: number }
-  device: string
-  group: { state: number; value: number }
-  id: number
-  name: string
-  control?: { state: number; value: number }
-  note?: { state: number; value: number }
-  velocity?: { state: number; value: number }
-  value: { state: number; value: number }
-}
-
-/**
- * Build an obs-midi-mg v3 configuration (file_version 4) whose bindings already carry the
- * messages the firmware sends. Actions are left as the plugin's placeholder, because an action
- * needs scene and source UUIDs from the user's own OBS install.
- */
-function buildObsConfig(config: Config): Record<string, unknown> {
-  // The plugin matches on the name Windows enumerates, which is the firmware's USB product
-  // string — not the config's product name. The device the user already has reports this.
-  const device = 'RebellDeck v2 MIDI Interface'
-  const base = () => ({
-    actions: [
-      {
-        id: OBS_ACTION_PLACEHOLDER,
-        name: 'Untitled Action',
-        scene: { state: 0, value: '' },
-        source: { state: 0, value: '' },
-        visible: { state: 0, value: false },
-      },
-    ],
-    enabled: true,
-    reset_mode: 0,
-    type: 0,
-  })
-
-  const cc = (ch: number, control: number, name: string): ObsMsg => ({
-    // state 1 = MIDI: the incoming value is used rather than matched against a fixed one
-    channel: { state: 0, value: ch },
-    control: { state: 0, value: control },
-    device,
-    group: { state: 0, value: 1 },
-    id: OBS_MSG_CC,
-    name,
-    value: { state: 1, value: 0 },
-  })
-
-  const note = (ch: number, number: number, name: string): ObsMsg => ({
-    channel: { state: 0, value: ch },
-    device,
-    group: { state: 0, value: 1 },
-    id: OBS_MSG_NOTE_ON,
-    name,
-    note: { state: 0, value: number },
-    velocity: { state: 1, value: 0 },
-    value: { state: 1, value: 0 },
-  })
-
-  const bindings: Record<string, unknown>[] = []
-  const add = (name: string, message: ObsMsg) => bindings.push({ ...base(), name, messages: [message] })
-
-  const m = config.midi?.mappings
-  if (m?.encoder) add('Encoder rotate -> level', cc(m.encoder.channel + 1, m.encoder.cc, 'Encoder'))
-  const masterFaders = config.master?.faders?.count ?? 0
-  if (m?.master_faders) {
-    for (let i = 0; i < masterFaders; i++) {
-      add(`Master fader ${i + 1}`, cc(m.master_faders.channel + 1, (m.master_faders.base_cc ?? 21) + i, `Master fader ${i + 1}`))
-    }
-  }
-  if (config.slave && m?.slave_faders) {
-    const n = config.slave?.faders?.count ?? 0
-    for (let i = 0; i < n; i++) {
-      add(`Slave fader ${i + 1}`, cc(m.slave_faders.channel + 1, (m.slave_faders.base_cc ?? 24) + i, `Slave fader ${i + 1}`))
-    }
-  }
-  if (config.slave && m?.slave_buttons) {
-    const n = config.slave?.buttons?.count ?? 0
-    for (let i = 0; i < n; i++) {
-      add(`Slave button ${i + 1}`, note(m.slave_buttons.channel + 1, (m.slave_buttons.base_note ?? 60) + i, `Slave button ${i + 1}`))
-    }
-  }
-  if (config.slave && m?.slave_keypad) {
-    const rows = config.slave?.keypad?.rows ?? 4
-    const cols = config.slave?.keypad?.cols ?? 4
-    const isCc = m.slave_keypad.type === 'cc'
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const n = (isCc ? (m.slave_keypad.base_cc ?? 20) : (m.slave_keypad.base_note ?? 36)) + r * cols + c
-        add(
-          `Keypad ${r + 1}-${c + 1} -> scene ${r * cols + c + 1}`,
-          isCc ? cc(m.slave_keypad.channel + 1, n, `Keypad ${r + 1}-${c + 1}`) : note(m.slave_keypad.channel + 1, n, `Keypad ${r + 1}-${c + 1}`),
-        )
-      }
-    }
-  }
-
-  return {
-    collections: [{ name: 'RebellDeck', bindings }],
-    devices: [
-      { active: 0, name: 'Microsoft GS Wavetable Synth', thru: '' },
-      { active: 1, name: device, thru: '' },
-    ],
-    file_version: 4,
-    plugin_version: 'v3.1.5',
-    preferences: { api: 5, message_mode: 0 },
-    savedate: new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-') + '-000',
-  }
-}
-
 function buildWiringSheet(config: Config): string {
   const uses = collectPinUses(config)
   const boards: Array<[BoardComponents | undefined, 'Master' | 'Slave']> = [
@@ -1312,6 +1200,10 @@ export default function App() {
                 requiredCount={m.faders.count}
                 maxPin={29}
               />
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
+                Only GP26 to GP29 have an ADC. A fader on any other pin reads nothing, and the generator will refuse it.
+              </p>
+
               
               <NumberInput label="Min Raw ADC Value" value={m.faders.calibration.min_raw} onChange={(v) => updateConfig('master.faders.calibration.min_raw', v)} min={0} max={65535} />
               <NumberInput label="Max Raw ADC Value" value={m.faders.calibration.max_raw} onChange={(v) => updateConfig('master.faders.calibration.max_raw', v)} min={0} max={65535} />
@@ -1512,6 +1404,10 @@ export default function App() {
                 requiredCount={s.faders.count}
                 maxPin={29}
               />
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
+                Only GP26 to GP29 have an ADC. A fader on any other pin reads nothing, and the generator will refuse it.
+              </p>
+
               
               <NumberInput label="Cal Min" value={s.faders.calibration.min_raw} onChange={(v) => updateConfig('slave.faders.calibration.min_raw', v)} min={0} max={65535} />
               <NumberInput label="Cal Max" value={s.faders.calibration.max_raw} onChange={(v) => updateConfig('slave.faders.calibration.max_raw', v)} min={0} max={65535} />
@@ -1765,20 +1661,18 @@ export default function App() {
                     <Input value={config.obs_midi_mg.scene_collection} onChange={(e) => updateConfig('obs_midi_mg.scene_collection', e.target.value)} placeholder="Main" />
                   </div>
                   <div className="sm:col-span-2 pt-2">
-                    <Label className="text-xs font-medium text-muted-foreground">Scene Mapping (MIDI Note/CC → Scene)</Label>
-                    <div className="space-y-2 p-3 bg-muted/30 rounded-lg border border-border/50">
-                      <p className="text-xs text-muted-foreground text-center py-4">
-                        Scene mapping table — to be implemented when obs-midi-mg plugin schema is finalized.
-                        <br />Each row: Scene Name | MIDI Message (Note/CC) | Value/Note | Channel
+                    <Label className="text-xs font-medium text-muted-foreground">What the export contains</Label>
+                    <div className="space-y-1 p-3 bg-muted/30 rounded-lg border border-border/50 text-xs text-muted-foreground">
+                      <p>
+                        One binding per control, with the MIDI message already filled in: the encoder as CC, the faders as
+                        CC, the buttons and keypad as notes on their configured channel.
                       </p>
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label className="text-xs font-medium text-muted-foreground">Feedback Mapping (Scene → LED/Fader Feedback)</Label>
-                    <div className="space-y-2 p-3 bg-muted/30 rounded-lg border border-border/50">
-                      <p className="text-xs text-muted-foreground text-center py-4">
-                        Feedback mapping table — to be implemented when obs-midi-mg plugin schema is finalized.
-                        <br />Each row: Target (LED/Fader/Display) | Trigger Scene | MIDI Message | Color/Value
+                      <p>
+                        Each binding ships with the plugin's placeholder action. Pick the scene or source in obs-midi-mg
+                        after importing — an action needs UUIDs that only your OBS install knows.
+                      </p>
+                      <p>
+                        The device name is the one Windows enumerates, so the bindings attach to the deck without editing.
                       </p>
                     </div>
                   </div>
@@ -2235,7 +2129,7 @@ export default function App() {
                   URL.revokeObjectURL(url)
                 }}><Grid3X3 className="h-3.5 w-3.5 mr-1.5" />Wiring</Button>
                 <Button variant="outline" size="sm" title="Export an obs-midi-mg configuration with every binding pre-filled" onClick={() => {
-                  const json = JSON.stringify(buildObsConfig(config), null, 2)
+                  const json = JSON.stringify(buildObsProfile(config), null, 2)
                   const blob = new Blob([json], { type: 'application/json' })
                   const url = URL.createObjectURL(blob)
                   const a = document.createElement('a')

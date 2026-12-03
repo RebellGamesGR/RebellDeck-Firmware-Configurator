@@ -65,8 +65,68 @@ def validate_config(config_path: Path, schema: dict) -> dict:
         print(f"Validation error in {label}: {e.message}", file=sys.stderr)
         sys.exit(1)
 
+    problems = check_pin_capabilities(config)
+    if problems:
+        print(f"Validation error in {label}: {problems[0]}", file=sys.stderr)
+        for extra in problems[1:4]:
+            print(f"  also: {extra}", file=sys.stderr)
+        sys.exit(1)
+
     print(f"Configuration validated: {label}")
     return config
+
+
+# Pin facts the schema cannot express. GP23-25 are not on the Pico header (GP25 is
+# the onboard LED on some boards), so they cannot drive anything. Only GP26-29
+# reach the ADC, so a fader anywhere else reads nothing at all — which is the
+# failure that shipped a faderless image once. GP29 is shared with the VSYS divider
+# on a Pico, and the Pico 2 builds do use it as a fourth fader.
+UNAVAILABLE_PINS = {23, 24, 25}
+ADC_PINS = {26, 27, 28, 29}
+COMPONENTS = ("display", "encoder", "faders", "leds", "ws2812", "keypad", "buttons")
+
+
+def _component_pins(component: dict):
+    for key, value in component.items():
+        if key in ("pins", "row_pins", "col_pins") and isinstance(value, list):
+            for pin in value:
+                yield pin
+        elif key == "pins" and isinstance(value, dict):
+            for pin in value.values():
+                yield pin
+        elif key == "pin" and isinstance(value, int):
+            yield value
+        elif key.endswith("_pin") and isinstance(value, int):
+            yield value
+
+
+def check_pin_capabilities(config: dict) -> list:
+    """Problems the schema allows and the silicon does not."""
+    problems = []
+
+    for board in ("master", "slave"):
+        section = config.get(board) or {}
+        for name in COMPONENTS:
+            component = section.get(name) or {}
+            if not component.get("enabled", False):
+                continue
+            for pin in _component_pins(component):
+                if not isinstance(pin, int) or pin < 0 or pin == 255:
+                    continue
+                if pin in UNAVAILABLE_PINS:
+                    problems.append(f"{board}.{name}: GP{pin} is not available on the board")
+                elif name == "faders" and pin not in ADC_PINS:
+                    problems.append(
+                        f"{board}.faders: GP{pin} has no ADC — faders can only be read on GP26 to GP29"
+                    )
+
+    i2c = config.get("i2c") or {}
+    for key in ("sda_gpio", "scl_gpio"):
+        pin = i2c.get(key)
+        if isinstance(pin, int) and pin in UNAVAILABLE_PINS:
+            problems.append(f"i2c.{key}: GP{pin} is not available on the board")
+
+    return problems
 
 
 def generate_cpp_config(config: dict, out_dir: Path) -> None:

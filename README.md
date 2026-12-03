@@ -1,6 +1,22 @@
-# RebellDeck Firmware Configurator v1.5.0
+# RebellDeck Firmware Configurator v1.6.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.6.0
+
+- **The generator refuses pins the silicon cannot use.** A fader outside GP26-29
+  reads nothing; GP23-25 are not on the header. Both are rejected with the reason,
+  and because the wizard's live validation runs the same pass, the refusal appears
+  as a banner before a build can start.
+- **The obs-midi-mg export follows the Key Map.** It used to write base-note
+  arithmetic, so a project with per-key notes imported bindings that never fired.
+  It now carries the configured notes, with the old arithmetic only as a fallback.
+- `tests/obs-profile.test.cjs` guards the file the plugin has to accept: envelope,
+  one binding per control, message classes, one-based channels, and the keypad
+  following the map. `tests/pin-capabilities.test.cjs` covers the refusals,
+  including that a *disabled* component may keep stale pins.
+- The two "to be implemented" tables in the OBS section are gone — they described
+  what the working export button already does.
 
 ## What's New in v1.5.0
 
