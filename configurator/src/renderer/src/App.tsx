@@ -23,6 +23,8 @@ import { KeypadMapEditor } from './components/KeypadMap'
 import { buildObsProfile } from './lib/obs-profile'
 import { diffConfigs } from './lib/config-diff'
 import { FlashPreview } from './components/FlashPreview'
+import { TemplateGallery } from './components/TemplateGallery'
+import type { Template } from './components/TemplateGallery'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
 
 // Architecture Definitions (ONLY Single/Dual Pico & Pico 2 - NO EXPANDERS)
@@ -141,6 +143,29 @@ function findPinConflicts(uses: PinUse[]): Array<{ board: PinUse['board']; pin: 
 
 /** A self-contained, print-friendly wiring sheet: pin tables per board, the
  * I2C link, spare pins and the MIDI map. Hand it to whoever is soldering. */
+/** Merge a loaded config onto the current defaults.
+ *
+ * Files (and templates) may be partial or hand-edited; merging keeps every
+ * component object present so the wizard cannot crash on an undefined slot. */
+function mergeOntoDefaults(loaded: any): Config {
+  const arch = loaded?.architecture as ArchitectureId
+  const defaults = createDefaultConfig(arch)
+  const merged: Config = {
+    ...defaults,
+    ...loaded,
+    master: { ...defaults.master, ...(loaded.master || {}) },
+    slave: loaded.slave ? { ...(defaults.slave as SlaveConfig), ...loaded.slave } : defaults.slave,
+    metadata: { ...defaults.metadata, ...(loaded.metadata || {}) },
+    i2c: { ...defaults.i2c, ...(loaded.i2c || {}) },
+    midi: { ...defaults.midi, ...(loaded.midi || {}) },
+    obs_midi_mg: { ...defaults.obs_midi_mg, ...(loaded.obs_midi_mg || {}) },
+    pullup_global: { ...defaults.pullup_global, ...(loaded.pullup_global || {}) },
+    features: { ...defaults.features, ...(loaded.features || {}) },
+  }
+  if (!String(arch).startsWith('dual')) delete (merged as any).slave
+  return merged
+}
+
 function buildWiringSheet(config: Config): string {
   const uses = collectPinUses(config)
   const boards: Array<[BoardComponents | undefined, 'Master' | 'Slave']> = [
@@ -996,6 +1021,19 @@ export default function App() {
                 </Button>
               ))}
             </div>
+
+            <Section
+              title="Start from a template"
+              icon={LayoutDashboard}
+              description="Complete, generator-validated configurations: pins, components and MIDI together. Each one replaces the current draft, so pick it before you start editing."
+            >
+              <TemplateGallery
+                onPick={(template: Template) => {
+                  commitConfig(() => mergeOntoDefaults(template.config))
+                  setStep(0)
+                }}
+              />
+            </Section>
 
             {/* Pull-up Resistor Settings - NEW */}
             <Separator className="my-4" />
@@ -2108,25 +2146,7 @@ export default function App() {
                             )
                             return
                           }
-                          // Merge onto defaults so a partial/hand-edited file cannot
-                          // leave component objects undefined and crash the wizard.
-                          const defaults = createDefaultConfig(arch as ArchitectureId)
-                          const merged: Config = {
-                            ...defaults,
-                            ...loaded,
-                            master: { ...defaults.master, ...(loaded.master || {}) },
-                            slave: loaded.slave
-                              ? { ...(defaults.slave as SlaveConfig), ...loaded.slave }
-                              : defaults.slave,
-                            metadata: { ...defaults.metadata, ...(loaded.metadata || {}) },
-                            i2c: { ...defaults.i2c, ...(loaded.i2c || {}) },
-                            midi: { ...defaults.midi, ...(loaded.midi || {}) },
-                            obs_midi_mg: { ...defaults.obs_midi_mg, ...(loaded.obs_midi_mg || {}) },
-                            pullup_global: { ...defaults.pullup_global, ...(loaded.pullup_global || {}) },
-                            features: { ...defaults.features, ...(loaded.features || {}) },
-                          }
-                          if (!arch.startsWith('dual')) delete (merged as any).slave
-                          commitConfig(() => merged)
+                          commitConfig(() => mergeOntoDefaults(loaded))
                           setStep(0)
                         } catch { alert('Failed to parse JSON file') }
                       }

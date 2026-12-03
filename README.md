@@ -1,6 +1,23 @@
-# RebellDeck Firmware Configurator v1.7.0
+# RebellDeck Firmware Configurator v1.8.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.8.0
+
+- **Template gallery**: the Architecture step offers four complete, generator-validated
+  configurations — Camera Switcher, Audio Only, Scene Pad and Bench Rig — instead of
+  starting every project from nineteen flags and an empty pin map. Each covers pins,
+  components and MIDI together; picking one replaces the draft.
+- `node scripts/build-templates.mjs` generates them from the same defaults the app
+  ships, validates each through `cli.py` (schema plus pin capabilities), and writes
+  both `templates/<id>.json` for CLI users and the bundled module the renderer
+  imports. `tests/templates.test.cjs` fails if the two copies drift, if the generator
+  rejects one, if a template is identical to a shipped default, or if a single-board
+  template claims slave-only hardware.
+- Import and template loading now share one merge path, so a partial file cannot
+  leave a component undefined.
+- The flash preview no longer prints an opaque `pins → empty` line above the per-pin
+  changes it already lists.
 
 ## What's New in v1.7.0
 

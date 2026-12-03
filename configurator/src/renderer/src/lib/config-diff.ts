@@ -12,13 +12,13 @@ export type ConfigChange = {
 
 function flatten(value: unknown, prefix = '', out = new Map<string, unknown>()): Map<string, unknown> {
   if (Array.isArray(value)) {
-    if (value.length === 0) out.set(prefix, '')
+    // An empty array is reported through its entries ("pins 1 26 → not set")
+    // rather than as an opaque `pins → empty` line above them.
     value.forEach((item, index) => flatten(item, `${prefix}[${index}]`, out))
     return out
   }
   if (value && typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
-    if (entries.length === 0) out.set(prefix, '')
     for (const [key, item] of entries) flatten(item, prefix ? `${prefix}.${key}` : key, out)
     return out
   }
