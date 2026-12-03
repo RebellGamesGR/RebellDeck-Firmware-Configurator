@@ -71,7 +71,7 @@ export function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
       pins: [26, 27, 28],
       adc_bits: 12,
       calibration: { min_raw: 64, max_raw: 4030 },
-      noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 },
+      noise_filter: { enabled: true, capacitor_uf: 0.1, resistor_kohm: 10 },
       curve: 'linear',
     },
     leds: {
@@ -97,7 +97,7 @@ export function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
   return {
     display: { enabled: false, controller: 'ST7789V2', width: 240, height: 280, rotation: 0, spi: { frequency_mhz: 24 }, pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 } },
     encoder: { enabled: false, pin_a: 2, pin_b: 3, pin_btn: 4, pulses_per_revolution: 20, quadrature_states_per_detent: 4, pullup_external: true, voltage_supply: '3V3' },
-    faders: { enabled: false, count: 0, pins: [], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 }, noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 } },
+    faders: { enabled: true, count: 3, pins: [26, 27, 28], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 }, noise_filter: { enabled: true, capacitor_uf: 0.1, resistor_kohm: 10 } },
     leds: { enabled: false, count: 0, pins: [] },
     // Slave WS2812 on GP16 with 17 pixels: 16 keypad LEDs behind a sacrificial
     // LED 0, plus one status LED. Buttons sit on GP10-15 so nothing clashes.
@@ -112,9 +112,9 @@ export function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
 export function createDefaultConfig(arch: ArchitectureId, date = new Date().toISOString().split('T')[0]): Config {
   const base: BaseConfig = {
     metadata: { name: 'RebellDeck_v2', version: '1.0.0', description: 'RebellDeck MIDI & OBS Controller', author: 'Rebell', date },
-    i2c: { address: 0x08, frequency_khz: 400, sda_gpio: 0, scl_gpio: 1 },
+    i2c: { address: 0x24, frequency_khz: 400, sda_gpio: 0, scl_gpio: 1 },
     midi: {
-      usb_product_name: 'RebellDeck', vendor_id: 0x1209, product_id: 0x4D44, channel_base: 0,
+      usb_product_name: 'RebellDeck v2', vendor_id: 0x1209, product_id: 1, channel_base: 0,
       mappings: {
         encoder: { type: 'relative_cc', channel: 0, cc: 10, acceleration: true },
         master_faders: { type: 'cc', channel: 0, base_cc: 21, invert: false },
@@ -127,8 +127,10 @@ export function createDefaultConfig(arch: ArchitectureId, date = new Date().toIS
     presets: { names: ['Preset 1', 'Preset 2', 'Preset 3', 'Preset 4'] },
     features: {
       master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,
-      slave_keypad: true, slave_buttons: true, slave_faders: false, slave_ws2812: false, slave_leds: false,
-      midi_output: true, midi_input: false, obs_integration: true, display_menu_system: true,
+      slave_keypad: true, slave_buttons: true, slave_faders: true, slave_ws2812: true, slave_leds: false,
+      // midi_input is on by default: the deck reads OBS feedback for its LEDs, the
+      // scene name and fader pickup, so a build that ignores input looks dead.
+      midi_output: true, midi_input: true, obs_integration: true, display_menu_system: true,
       encoder_navigation: true, led_feedback: true,
       eeprom_persistence: true, boot_animation: true, idle_screensaver: true,
     },

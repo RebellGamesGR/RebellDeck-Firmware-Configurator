@@ -326,6 +326,14 @@ the firmware has no code for them, so a toggle would have been a lie. The firmwa
 `capabilities.json` lists them under `not_implemented`, and the app reads that file to
 grey out anything the selected build does not honour.
 
+Nine behavioural flags are real switches, marked **wired** in the Advanced step: boot
+animation, display menu, EEPROM persistence, encoder navigation, idle screensaver, LED
+feedback, MIDI input, MIDI output and OBS integration. The firmware gates each subsystem
+on the generated constant with `if constexpr`, so turning one off compiles that behaviour
+out. The remaining ten flags repeat a component step (`master_faders`, `slave_keypad`, …)
+and stay disabled with a note saying the component step already decides what is fitted.
+Turning a wired flag off needs the headers regenerated and a flash to take effect.
+
 **Rotation** is stored as `0` / `1` / `2` / `3` (= 0° / 90° / 180° / 270°) so the generated
 headers stay firmware-compatible; the UI shows degrees.
 

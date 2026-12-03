@@ -7,15 +7,15 @@
     "date": "2026-01-01"
   },
   "i2c": {
-    "address": 8,
+    "address": 36,
     "frequency_khz": 400,
     "sda_gpio": 0,
     "scl_gpio": 1
   },
   "midi": {
-    "usb_product_name": "RebellDeck",
+    "usb_product_name": "RebellDeck v2",
     "vendor_id": 4617,
-    "product_id": 19780,
+    "product_id": 1,
     "channel_base": 0,
     "mappings": {
       "encoder": {
@@ -71,11 +71,11 @@
     "master_ws2812": false,
     "slave_keypad": true,
     "slave_buttons": true,
-    "slave_faders": false,
-    "slave_ws2812": false,
+    "slave_faders": true,
+    "slave_ws2812": true,
     "slave_leds": false,
     "midi_output": true,
-    "midi_input": false,
+    "midi_input": true,
     "obs_integration": true,
     "display_menu_system": true,
     "encoder_navigation": true,
@@ -132,7 +132,7 @@
         "max_raw": 4030
       },
       "noise_filter": {
-        "enabled": false,
+        "enabled": true,
         "capacitor_uf": 0.1,
         "resistor_kohm": 10
       },

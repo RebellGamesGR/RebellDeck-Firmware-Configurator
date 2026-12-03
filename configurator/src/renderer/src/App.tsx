@@ -40,6 +40,13 @@ import {
 import type { ArchitectureId, BaseConfig, BoardComponents, Config, MasterConfig, SlaveConfig } from './lib/default-config'
 export type { Config, ArchitectureId }
 
+// Contract between the generator and the firmware. capabilities.json ships in
+// the firmware folder; the app reads it to stop offering options that build
+// does not honour. Bump together with CONTRACT_VERSION in generator/cli.py and
+// kExpectedContractVersion in the firmware's include/rebeldeck_contract.h.
+const APP_CONTRACT_VERSION = 1
+const CONFIG_STORAGE_KEY = 'rebelldeck.config'
+
 interface FirmwareCapabilities {
   contract_version: number
   firmware_name?: string
@@ -1769,7 +1776,7 @@ export default function App() {
                 </FormGrid>
               </Section>
 
-              <Section title="Feature Toggles" icon={Sparkles} description="Enable or disable optional firmware features. Unsupported features are hidden based on the loaded firmware contract.">
+              <Section title="Feature Toggles" icon={Sparkles} description="Behavioural features are compiled into the firmware or left out of it by the generated headers — a change here needs Generate Headers and a flash to take effect.">
                 <div className="space-y-3">
                   {(() => {
                     const caps = capabilities?.features || {}
@@ -1778,31 +1785,44 @@ export default function App() {
                       .sort(([a], [b]) => a.localeCompare(b))
                     return enabledFeatures.map(([key, value]) => {
                       const isSupported = caps[key] === true
+                      // The ten per-component flags are still duplicates of the
+                      // component steps, so the contract lists them as ignored and
+                      // they keep the amber "fixed by firmware" note.
+                      const ignored = firmwareIgnores(capabilities, `features.${key}`)
+                      const wired = isSupported && !ignored
                       const label = key
                         .replace(/_/g, ' ')
                         .replace(/\b\w/g, (c) => c.toUpperCase())
                       const board = key.startsWith('master_') ? 'Master' : key.startsWith('slave_') ? 'Slave' : 'Global'
                       return (
-                        <div key={key} className="flex items-center justify-between p-2 rounded-lg border border-border/60 bg-background/50">
-                          <div className="flex items-center gap-3">
-                            <Badge variant={isSupported ? 'default' : 'secondary'} className="text-[10px] w-20 text-center">
-                              {board}
-                            </Badge>
-                            <Label className="text-sm font-medium capitalize">{label}</Label>
+                        <div key={key} className="flex flex-col gap-1 p-2 rounded-lg border border-border/60 bg-background/50">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Badge variant={wired ? 'default' : 'secondary'} className="text-[10px] w-20 text-center shrink-0">
+                                {board}
+                              </Badge>
+                              <Label className="text-sm font-medium capitalize truncate">{label}</Label>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {wired && (
+                                <span className="text-[10px] uppercase tracking-wide text-green-500">wired</span>
+                              )}
+                              <Checkbox
+                                checked={value}
+                                onCheckedChange={(c) => updateConfig(`features.${key}`, c)}
+                                disabled={!wired}
+                              />
+                            </div>
                           </div>
-                          <Checkbox
-                            checked={value}
-                            onCheckedChange={(c) => updateConfig(`features.${key}`, c)}
-                            disabled={!isSupported}
-                          />
+                          <FirmwareFixed reason={ignored} />
                         </div>
                       )
                     })
                   })()}
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Features marked as unsupported by the current firmware contract are shown but cannot be enabled.
-                  The feature block is documentation until wired into the firmware build.
+                  "Wired" means the firmware gates that subsystem on the generated constant, so turning it off really removes
+                  the behaviour. The rest are still documentation: the component steps above already decide what is fitted.
                 </p>
               </Section>
             </div>

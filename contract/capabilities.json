@@ -127,10 +127,18 @@
     "midi.mappings.master_faders",
     "midi.mappings.slave_faders",
     "midi.mappings.slave_buttons",
-    "midi.mappings.slave_keypad"
+    "midi.mappings.slave_keypad",
+    "features.boot_animation",
+    "features.display_menu_system",
+    "features.eeprom_persistence",
+    "features.encoder_navigation",
+    "features.idle_screensaver",
+    "features.led_feedback",
+    "features.midi_input",
+    "features.midi_output",
+    "features.obs_integration"
   ],
   "config_ignored": {
-    "features.*": "The firmware reads no kFeature* constants; the feature block is documentation until wired.",
     "pullup_global.*": "Inputs are configured with internal pull-ups in code; the value is not read.",
     "master.encoder.pullup_external": "Encoder pins are always INPUT_PULLUP in code.",
     "master.encoder.voltage_supply": "Not read.",
@@ -139,7 +147,17 @@
     "slave.faders.noise_filter": "Filtering is a software moving average (kFaderFilterShift); the RC values document the hardware and are not read.",
     "*.leds.brightness_limit": "RGB brightness is runtime/preset-owned and pushed over I2C.",
     "slave.keypad.diodes": "Read but assumed; the scan drives one row low at a time either way.",
-    "slave.ws2812.voltage": "Not read."
+    "slave.ws2812.voltage": "Not read.",
+    "features.master_display": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.master_encoder": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.master_faders": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.master_leds": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.master_ws2812": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.slave_buttons": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.slave_faders": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.slave_keypad": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.slave_leds": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board.",
+    "features.slave_ws2812": "Per-component flag, not read by the firmware; the component step already decides what is fitted to the board."
   },
   "hardware_fixed": {
     "i2c_pins": {
