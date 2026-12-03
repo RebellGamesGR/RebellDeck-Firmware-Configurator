@@ -3,6 +3,7 @@
 #include <stdexcept>
 #define private public
 #include "rebeldeck_master.h"
+#include "rebeldeck_identity.h"
 #undef private
 #include "rebeldeck_preset.cpp"
 #include "rebeldeck_master.cpp"
@@ -39,8 +40,30 @@ void feature_menu(){MasterApp a;init(a);a.setupInputs();fakeDigital[Config::kEnc
 void feature_encoder_nav(){MasterApp a;a.setupInputs();const int start=int(a.state_.activeView);static const int forward[4]={2,0,1,3};for(int i=0;i<4;++i){int code=forward[i];fakeDigital[Config::kEncoderPinA]=((code>>1)&1)?HIGH:LOW;fakeDigital[Config::kEncoderPinB]=(code&1)?HIGH:LOW;a.updateEncoder();}require((int(a.state_.activeView)!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");}
 void feature_eeprom(){MasterApp a;init(a);require(a.presetStore_.save()==bool(::kFeatureEepromPersist),"EEPROM persistence must follow kFeatureEepromPersist");}
 void feature_screensaver(){MasterApp a;init(a);fakeNow+=Config::kScreensaverIdleMs+1000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");}
+
+// The configurator asks this over SysEx to learn what the board is running.
+void identity_request_is_answered(){
+ MasterApp a;init(a);g_usbMidi.tx.clear();
+ static const uint8_t request[]={RebelDeckIdentity::kManufacturer,RebelDeckIdentity::kVendorA,RebelDeckIdentity::kVendorB,RebelDeckIdentity::kCommandRequest};
+ require(a.handleSysEx(request,sizeof(request)),"the identity request must be answered");
+ require(g_usbMidi.tx.size()==RebelDeckIdentity::kReplyPayload+2,"reply length changed");
+ require(g_usbMidi.tx.front()==0xF0&&g_usbMidi.tx.back()==0xF7,"reply is not framed as SysEx");
+ require(g_usbMidi.tx[4]==RebelDeckIdentity::kCommandReply,"reply command changed");
+ require(g_usbMidi.tx[5]==2&&g_usbMidi.tx[6]==0&&g_usbMidi.tx[7]==0,"firmware version bytes changed");
+ require(g_usbMidi.tx[8]==1,"contract version byte changed");
+ const uint32_t revision=uint32_t(g_usbMidi.tx[9])|(uint32_t(g_usbMidi.tx[10])<<8)|(uint32_t(g_usbMidi.tx[11])<<16)|(uint32_t(g_usbMidi.tx[12])<<24);
+ require(revision==::kConfigRevision,"reply carries a different config revision");
+require(g_usbMidi.tx[13]==0xFF,"the default build must report the eight low flags");
+ require(g_usbMidi.tx[14]==0x01,"the default build must report OBS integration");
+}
+void identity_request_ignores_other_sysex(){
+ MasterApp a;init(a);g_usbMidi.tx.clear();
+ static const uint8_t junk[]={0x7D,'X','Y',0x01};
+ require(!a.handleSysEx(junk,sizeof(junk)),"an unknown SysEx must not be answered");
+ require(g_usbMidi.tx.empty(),"an unknown SysEx produced traffic");
+}
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

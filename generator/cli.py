@@ -727,10 +727,20 @@ def main():
         "--validate-only", action="store_true",
         help="Only validate the configuration, do not generate headers",
     )
+    parser.add_argument(
+        "--revision-only", action="store_true",
+        help="Print the config revision (CRC of the firmware-seeded values) and exit",
+    )
     args = parser.parse_args()
 
     schema = load_schema()
     config = validate_config(args.config, schema)
+
+    if args.revision_only:
+        # The connected deck reports this over SysEx; printing it here lets the app
+        # compare the board with the configuration on screen without generating.
+        print(f"0x{config_revision(config):08X}")
+        return
 
     if args.validate_only:
         print("Validation successful.")

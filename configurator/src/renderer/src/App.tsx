@@ -24,6 +24,9 @@ import { buildObsProfile } from './lib/obs-profile'
 import { diffConfigs } from './lib/config-diff'
 import { FlashPreview } from './components/FlashPreview'
 import { TemplateGallery } from './components/TemplateGallery'
+import { DeviceReport } from './components/DeviceReport'
+import type { DeviceReportState } from './components/DeviceReport'
+import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
 
@@ -806,6 +809,40 @@ export default function App() {
   }, [config, busy])
 
   const hasValidationErrors = validation.status === 'error'
+
+  // The connected deck answers a SysEx identity request; the app compares the
+  // revision it reports with the one this configuration would compile.
+  const [deviceState, setDeviceState] = useState<DeviceReportState>({ status: 'idle' })
+
+  const readConnectedDeck = useCallback(async () => {
+    setDeviceState({ status: 'reading' })
+    let expected: string | null = null
+    try {
+      const paths = await window.electron.app.getPaths()
+      const generatorPath = `${paths.resources}\generator\cli.py`
+      const pythonExe = `${paths.resources}\runtime\python\python.exe`
+      const bundled = (await window.electron.fs.readFile(pythonExe) as any)?.success
+      const res = await window.electron.process.spawn(
+        bundled ? pythonExe : 'python',
+        [generatorPath, '--config', '-', '--revision-only'],
+        { input: JSON.stringify(config, null, 2) }
+      )
+      const match = /0x[0-9A-Fa-f]{8}/.exec(res.stdout || '')
+      // Same shape as the report's revisionHex: 0x plus eight upper-case digits.
+      if (res.code === 0 && match) expected = '0x' + match[0].slice(2).toUpperCase()
+    } catch {
+      // a missing revision is reported as such, not as a failure to read the board
+    }
+
+    const result = await readDeviceReport()
+    // `in` rather than a boolean discriminant: this project runs with
+    // strictNullChecks off, where TS does not narrow the union on `!result.ok`.
+    if ('reason' in result) {
+      setDeviceState({ status: 'error', message: result.reason })
+      return
+    }
+    setDeviceState({ status: 'ready', report: result.report, device: result.device, expected })
+  }, [config])
 
   // Does the shipped prebuilt image still describe the config on screen? The
   // images are built from contract/default-configs/<arch>.json; the moment a pin
@@ -1926,6 +1963,9 @@ export default function App() {
                       <div className="mt-2">
                         <FlashPreview changes={flashChanges} />
                       </div>
+                      <div className="mt-3 border-t border-border/40 pt-3">
+                        <DeviceReport state={deviceState} onRead={readConnectedDeck} />
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -1953,6 +1993,9 @@ export default function App() {
                       <PrebuiltStatus prebuilt={prebuilt} />
                       <div className="mt-2">
                         <FlashPreview changes={flashChanges} />
+                      </div>
+                      <div className="mt-3 border-t border-border/40 pt-3">
+                        <DeviceReport state={deviceState} onRead={readConnectedDeck} />
                       </div>
                     </>
                   )}

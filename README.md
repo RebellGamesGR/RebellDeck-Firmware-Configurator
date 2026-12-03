@@ -1,6 +1,19 @@
-# RebellDeck Firmware Configurator v1.8.0
+# RebellDeck Firmware Configurator v1.9.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.9.0
+
+- **The deck can tell you what it is running.** A SysEx identity handshake returns
+  the firmware version, the contract it was built against, the config revision it
+  compiled with, and which behavioural features are compiled in. The Build step
+  compares that revision with the one your configuration would produce, so a board
+  flashed from an older config says so instead of behaving oddly.
+- The firmware side lives in `include/rebeldeck_identity.h` and
+  `MasterApp::handleSysEx`; `generator/cli.py --revision-only` prints the revision
+  of a config so both sides compare the same CRC.
+- The app asks with Web MIDI (no native module), parses the reply with
+  `lib/device-report.ts`, and grants only the MIDI permissions in the main process.
 
 ## What's New in v1.8.0
 

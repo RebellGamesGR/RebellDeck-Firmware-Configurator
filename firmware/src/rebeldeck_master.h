@@ -10,6 +10,8 @@ public:
 	void loop();
 	void handleNote(bool on, byte channel, byte note, byte velocity);
 	void handleControl(byte channel, byte control, byte value);
+	/** Answer the identity SysEx with version, contract, revision and feature flags. */
+	bool handleSysEx(const uint8_t *data, size_t size);
 
 private:
 	void setupUsb();

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, shell, session } from 'electron'
 import { join, dirname, sep as pathSep } from 'path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, cpSync } from 'fs'
 import { spawn } from 'child_process'
@@ -69,6 +69,13 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Web MIDI is how the renderer asks the deck what it is running. Electron refuses
+  // the request by default, and SysEx needs its own permission, so grant the MIDI
+  // ones and nothing else.
+  const allowMidi = (permission: string) => permission === 'midi' || permission === 'midiSysex'
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(allowMidi(String(permission))))
+  session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowMidi(String(permission)))
+
   createWindow()
 
   app.on('activate', () => {

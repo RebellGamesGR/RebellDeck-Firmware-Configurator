@@ -4,6 +4,7 @@
 #include <Adafruit_ST7789.h>
 #include <Adafruit_TinyUSB.h>
 #include <MIDI.h>
+#include "rebeldeck_identity.h"
 #include <SPI.h>
 #include <Wire.h>
 
@@ -82,6 +83,11 @@ void onMidiNoteOff(byte channel, byte note, byte velocity)
 void onMidiControlChange(byte channel, byte control, byte value)
 {
 	if (g_master) g_master->handleControl(channel, control, value);
+}
+
+void onSysEx(byte *array, unsigned size)
+{
+	if (g_master) g_master->handleSysEx(reinterpret_cast<const uint8_t *>(array), size);
 }
 
 } // namespace
@@ -204,6 +210,7 @@ void MasterApp::setupUsb()
 	USBMIDI.setHandleNoteOn(onMidiNoteOn);
 	USBMIDI.setHandleNoteOff(onMidiNoteOff);
 	USBMIDI.setHandleControlChange(onMidiControlChange);
+	USBMIDI.setHandleSystemExclusive(onSysEx);
 
 	if (TinyUSBDevice.mounted()) {
 		TinyUSBDevice.detach();
@@ -475,6 +482,31 @@ void MasterApp::readMidi()
 	// The library parses one byte per read; false can mean an incomplete message.
 	// Bound work per loop without stopping at the first incomplete message.
 	for (uint8_t i = 0; i < 64 && g_usbMidi.available() > 0; ++i) USBMIDI.read();
+}
+
+bool MasterApp::handleSysEx(const uint8_t *data, size_t size)
+{
+	if (!RebelDeckIdentity::isIdentityRequest(data, size)) return false;
+
+	// The nine behavioural flags, as compiled: the configurator compares these with
+	// the toggles on screen, so a build that dropped a subsystem says so.
+	uint16_t flags = 0;
+	if constexpr (::kFeatureBootAnim) flags |= RebelDeckIdentity::kFlagBootAnim;
+	if constexpr (::kFeatureDisplayMenu) flags |= RebelDeckIdentity::kFlagDisplayMenu;
+	if constexpr (::kFeatureEepromPersist) flags |= RebelDeckIdentity::kFlagEepromPersist;
+	if constexpr (::kFeatureEncoderNav) flags |= RebelDeckIdentity::kFlagEncoderNav;
+	if constexpr (::kFeatureIdleScreensaver) flags |= RebelDeckIdentity::kFlagIdleScreensaver;
+	if constexpr (::kFeatureLedFeedback) flags |= RebelDeckIdentity::kFlagLedFeedback;
+	if constexpr (::kFeatureMidiInput) flags |= RebelDeckIdentity::kFlagMidiInput;
+	if constexpr (::kFeatureMidiOutput) flags |= RebelDeckIdentity::kFlagMidiOutput;
+	if constexpr (::kFeatureObsIntegration) flags |= RebelDeckIdentity::kFlagObsIntegration;
+
+	uint8_t reply[RebelDeckIdentity::kReplyPayload] {};
+	RebelDeckIdentity::buildIdentityReply(reply, ::kConfigRevision, flags,
+					      uint8_t(REBELDECK_CONTRACT_VERSION));
+	// false = the payload already carries the manufacturer byte; the library adds F0/F7.
+	USBMIDI.sendSysEx(RebelDeckIdentity::kReplyPayload, reply, false);
+	return true;
 }
 
 void MasterApp::syncMidi()
