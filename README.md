@@ -237,11 +237,14 @@ node tests/firmware-vendor.test.cjs     # snapshot complete, and in step with it
 `sync-firmware.mjs` copies `src/`, `include/`, `tests/`, `scripts/`, `docs/`,
 `platformio.ini` and `capabilities.json`, records the upstream commit in
 `firmware/UPSTREAM.json`, and deliberately leaves out the generated
-per-architecture headers — those belong to a config, not to the repo. Never edit
-`firmware/` by hand: change it upstream, sync, and commit the snapshot with the
-configurator change that needs it. The vendor test fails when the snapshot and a
-local checkout disagree, and CI runs the firmware host suites against the
-snapshot, so a stale copy is caught before it ships.
+per-architecture headers — those belong to a config, not to the repo.
+
+`firmware/` may also carry declared local work: `UPSTREAM.json` lists it under
+`patches.files`, and the vendor test fails on any difference that is not declared
+there. Today that is the nine behavioural feature flags, which live here rather
+than upstream. The sync refuses to run while patches are declared, because it
+would overwrite them; re-apply from git history and pass `--force` if you really
+mean to drop them.
 
 ### Contract and CI helpers
 

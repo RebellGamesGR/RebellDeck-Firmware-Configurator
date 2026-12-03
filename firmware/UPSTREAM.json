@@ -1,7 +1,22 @@
 {
   "upstream": "https://github.com/agalitsas/RebellDeck-v2-Firmware.git",
   "branch": "gen-firm",
-  "commit": "ede59db5c5dd8ddb2a76142dc618d41d61a90de4",
+  "commit": "d5273d1",
   "synced_at": "2026-12-03",
-  "note": "Snapshot copied by scripts/sync-firmware.mjs. Do not edit firmware/ here; change it upstream and re-run the sync."
+  "note": "Base snapshot copied by scripts/sync-firmware.mjs. firmware/ is the build source for this repo; the patches below are local to it.",
+  "patches": {
+    "reason": "The nine behavioural feature flags are gated with if constexpr here rather than upstream, so the firmware repository stays untouched. scripts/test_features.py proves each gate and capabilities.json claims them.",
+    "files": [
+      "capabilities.json",
+      "docs/FEATURE_FLAGS.md",
+      "include/rebeldeck_config.h",
+      "scripts/test_capabilities.py",
+      "scripts/test_features.py",
+      "scripts/test_master.py",
+      "src/rebeldeck_master.cpp",
+      "src/rebeldeck_master.h",
+      "src/rebeldeck_preset.cpp",
+      "tests/host/test_master.cpp"
+    ]
+  }
 }

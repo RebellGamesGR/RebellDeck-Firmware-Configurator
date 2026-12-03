@@ -136,17 +136,28 @@ for (const file of shared) {
 const onlyVendored = vendoredFiles.filter((file) => !upstreamFiles.includes(file))
 const onlyUpstream = upstreamFiles.filter((file) => !vendoredFiles.includes(file))
 
-if (differing.length === 0 && onlyUpstream.length === 0) {
-  console.log(`FIRMWARE-VENDOR TEST: PASS (${shared.length} files match ${checkout.split(path.sep).pop()} @ ${head.slice(0, 7)})`)
+// The snapshot may carry work that is deliberately not upstream yet. UPSTREAM.json
+// declares it by file; anything differing without a declaration is real drift.
+const declared = new Set((upstream.patches && upstream.patches.files) || [])
+const undeclaredDiff = differing.filter((file) => !declared.has(file))
+const undeclaredExtra = onlyVendored.filter((file) => !declared.has(file))
+const stalePatches = [...declared].filter((file) => !differing.includes(file) && !onlyVendored.includes(file))
+
+if (undeclaredDiff.length === 0 && undeclaredExtra.length === 0 && onlyUpstream.length === 0 && stalePatches.length === 0) {
+  const patched = differing.length + onlyVendored.length
+  const detail = patched ? `${shared.length} compared, ${patched} declared` : `${shared.length} files match`
+  console.log(`FIRMWARE-VENDOR TEST: PASS (${detail} ${checkout.split(path.sep).pop()} @ ${head.slice(0, 7)})`)
   process.exit(0)
 }
 
 console.error('firmware/ is out of step with the checkout on this machine.')
 console.error(`  upstream: ${checkout}`)
-console.error(`  recorded: ${upstream.commit.slice(0, 7)}   actual: ${head.slice(0, 7)}`)
-if (differing.length) console.error(`  differs (${differing.length}): ${differing.slice(0, 6).join(', ')}`)
-if (onlyUpstream.length) console.error(`  missing here (${onlyUpstream.length}): ${onlyUpstream.slice(0, 6).join(', ')}`)
-if (onlyVendored.length) console.error(`  only in the snapshot (${onlyVendored.length}): ${onlyVendored.slice(0, 6).join(', ')}`)
-console.error('Run `node scripts/sync-firmware.mjs` and commit the result with the change that needs it.')
+console.error(`  recorded: ${String(upstream.commit).slice(0, 7)}   actual: ${head.slice(0, 7)}`)
+if (undeclaredDiff.length) console.error(`  changed without a declared patch (${undeclaredDiff.length}): ${undeclaredDiff.slice(0, 6).join(', ')}`)
+if (undeclaredExtra.length) console.error(`  added without a declared patch (${undeclaredExtra.length}): ${undeclaredExtra.slice(0, 6).join(', ')}`)
+if (onlyUpstream.length) console.error(`  new upstream work not in the snapshot (${onlyUpstream.length}): ${onlyUpstream.slice(0, 6).join(', ')}`)
+if (stalePatches.length) console.error(`  declared as patched but identical (${stalePatches.length}): ${stalePatches.slice(0, 6).join(', ')}`)
+console.error('Either run `node scripts/sync-firmware.mjs` and commit the result, or declare the')
+console.error('deliberate difference under "patches.files" in firmware/UPSTREAM.json.')
 console.log('FIRMWARE-VENDOR TEST: FAIL')
 process.exit(1)

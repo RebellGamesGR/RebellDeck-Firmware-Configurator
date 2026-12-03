@@ -61,6 +61,23 @@ if (!source) {
   process.exit(1)
 }
 
+// A sync overwrites everything, so local work recorded in UPSTREAM.json would be
+// lost. Refuse unless asked: the patch list is the record of what this repo keeps
+// that upstream does not have.
+const manifestPath = join(target, 'UPSTREAM.json')
+if (existsSync(manifestPath) && !process.argv.includes('--force')) {
+  const existing = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const patched = (existing.patches && existing.patches.files) || []
+  if (patched.length) {
+    console.error(`[sync-firmware] firmware/ carries ${patched.length} declared local patch(es):`)
+    for (const file of patched) console.error(`  ${file}`)
+    console.error('[sync-firmware] a sync would replace them with upstream content.')
+    console.error('[sync-firmware] Re-apply them from git history (git show <sha>:firmware/<file>) and re-run')
+    console.error('[sync-firmware] with --force, or clear "patches" in UPSTREAM.json first.')
+    process.exit(1)
+  }
+}
+
 const filter = (path) => {
   const rel = relative(source, path).split(sep).join('/')
   if (SKIP.test(path)) return false

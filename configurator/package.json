@@ -1,6 +1,6 @@
 {
   "name": "rebelldeck-configurator",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
   "main": "out/main/index.js",
   "author": "RebellDeck",
@@ -38,7 +38,7 @@
   "build": {
     "appId": "com.rebeldeck.configurator",
     "productName": "RebellDeck Firmware Configurator",
-    "copyright": "Copyright \u00a9 2026 RebellDeck",
+    "copyright": "Copyright © 2026 RebellDeck",
     "directories": {
       "output": "dist-installer",
       "buildResources": "build-resources"
