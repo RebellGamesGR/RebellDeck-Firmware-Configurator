@@ -21,6 +21,8 @@ import { cn } from './lib/utils'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
 import { buildObsProfile } from './lib/obs-profile'
+import { diffConfigs } from './lib/config-diff'
+import { FlashPreview } from './components/FlashPreview'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
 
 // Architecture Definitions (ONLY Single/Dual Pico & Pico 2 - NO EXPANDERS)
@@ -785,6 +787,8 @@ export default function App() {
   // or component changes, flashing one would write the defaults instead of what
   // the user built. Same comparison the build uses, so it cannot drift.
   const [prebuilt, setPrebuilt] = useState<{ status: 'unknown' | 'match' | 'mismatch' | 'missing'; detail?: string }>({ status: 'unknown' })
+  // The parsed shipped config, kept so the build step can show what differs.
+  const [shippedConfig, setShippedConfig] = useState<Config | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -800,6 +804,7 @@ export default function App() {
         }
         const shipped = JSON.parse(res.content)
         const same = canonicalJson(comparableConfig(config as any)) === canonicalJson(comparableConfig(shipped))
+        setShippedConfig(shipped)
         setPrebuilt({ status: same ? 'match' : 'mismatch', detail: config.architecture })
       } catch (e: any) {
         if (!cancelled) setPrebuilt({ status: 'missing', detail: e?.message || String(e) })
@@ -809,6 +814,12 @@ export default function App() {
   }, [config])
 
   const prebuiltBlocked = prebuilt.status === 'mismatch'
+
+  // What this build would change against the image that ships with the app.
+  const flashChanges = useMemo(
+    () => (shippedConfig ? diffConfigs(shippedConfig, config) : null),
+    [shippedConfig, config]
+  )
 
   // Build & Flash
   const handleBuild = async () => {
@@ -1874,6 +1885,9 @@ export default function App() {
                         </p>
                       )}
                       <PrebuiltStatus prebuilt={prebuilt} />
+                      <div className="mt-2">
+                        <FlashPreview changes={flashChanges} />
+                      </div>
                     </div>
                   ) : (
                     <>
@@ -1899,6 +1913,9 @@ export default function App() {
                         </p>
                       )}
                       <PrebuiltStatus prebuilt={prebuilt} />
+                      <div className="mt-2">
+                        <FlashPreview changes={flashChanges} />
+                      </div>
                     </>
                   )}
                 </CardContent>

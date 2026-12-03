@@ -1,6 +1,19 @@
-# RebellDeck Firmware Configurator v1.6.0
+# RebellDeck Firmware Configurator v1.7.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.7.0
+
+- **Flash preview**: the Build step now lists what a build would change against the
+  shipped image — `features · midi output on → off`, `slave · keypad · row pins 2 8 → 11`
+  — instead of only reporting that something differs. Paths read like the wizard,
+  arrays are one-based, flags read on/off, and the list is capped so a wholesale
+  change does not bury the card. Metadata and preset names are excluded, because
+  they do not alter the firmware.
+- `lib/config-diff.ts` holds the comparison; `tests/config-diff.test.cjs` pins the
+  naming, the on/off rendering, that reordering the Key Map shows per-entry lines,
+  that cosmetic edits produce no changes, and that the order is stable between
+  renders.
 
 ## What's New in v1.6.0
 
