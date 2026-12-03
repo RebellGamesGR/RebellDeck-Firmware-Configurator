@@ -1,6 +1,20 @@
-# RebellDeck Firmware Configurator v1.4.3
+# RebellDeck Firmware Configurator v1.5.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.5.0
+
+- **Key Map**: every keypad key now carries its own MIDI note and its own WS2812
+  pixel, edited on a 4x4 grid drawn as the board is wired, with the LED chain
+  underneath. Pixel 0 is the sacrificial booster and cannot be assigned; a
+  duplicate pixel is an error, a duplicate note a warning.
+- The generator emits `kBoard1KeypadNoteMap` and `kBoard1KeypadLedMap`; the
+  aggregator aliases the historical `kKeypadNotes` and `kKeyToLedIndex` onto them,
+  so the firmware reads the configured map and nothing else changed.
+- Both maps feed the config revision, so a reflash re-seeds them into the presets.
+- `tests/keypad-map.test.cjs` pins the defaults, the emitted arrays, the fallback
+  for configs without maps, and the revision; the firmware's slave suite asserts
+  the aliased table reaches the renderer.
 
 ## What's New in v1.4.3
 
@@ -365,6 +379,25 @@ on the generated constant with `if constexpr`, so turning one off compiles that 
 out. The remaining ten flags repeat a component step (`master_faders`, `slave_keypad`, …)
 and stay disabled with a note saying the component step already decides what is fitted.
 Turning a wired flag off needs the headers regenerated and a flash to take effect.
+
+### Key Map
+
+Every keypad key carries its own MIDI note and its own WS2812 pixel. The grid is
+drawn the way the board is wired — key 1 top-left, row-major — and the strip under
+it is the LED chain in wiring order, so a wrong pixel is visible here instead of
+on the bench.
+
+- Notes default to 36-51 and follow `base_note + index` until you set one
+  explicitly, so an older config keeps working.
+- The pixel map defaults to the serpentine order the PCB traces have: 1-4 across,
+  then 8-5 back, and so on. Row-major and "No LEDs" are one click away.
+- Pixel 0 is the sacrificial booster. It is drawn as `SAC`, is never assignable,
+  and the generator will not emit it.
+- Two keys on one pixel is an error, a pixel past the fitted strip is an error, and
+  a note used twice is a warning — sacrificing a note is legal, silently
+  mis-lighting a key is not.
+- Changing either map changes the config revision, so a reflash re-seeds the maps
+  into the presets rather than leaving the old ones in EEPROM.
 
 **Rotation** is stored as `0` / `1` / `2` / `3` (= 0° / 90° / 180° / 270°) so the generated
 headers stay firmware-compatible; the UI shows degrees.

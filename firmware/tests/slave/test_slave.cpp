@@ -451,11 +451,28 @@ void callback_wiring_and_ripple_visuals_preserved() {
         Host::require(Host::modes[row] == INPUT, "rows must stay high-impedance through RGB and Wire work");
 }
 
+
+// The aggregator aliases kKeyToLedIndex and kKeypadNotes onto the generated
+// tables. A wrong alias lights the wrong column or sends the wrong note, and no
+// compiler warning says so.
+void keypad_map_comes_from_generated_header() {
+    static const uint8_t expected[16] = {1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 12, 16, 15, 14, 13};
+    for (uint8_t i = 0; i < 16; ++i) {
+        Host::require(Config::kKeyToLedIndex[i] == expected[i],
+                      "keypad LED map lost the serpentine order");
+        Host::require(Config::kKeyToLedIndex[i] != 0,
+                      "pixel 0 is the sacrificial booster and cannot be assigned to a key");
+        Host::require(Config::kKeypadNotes[i] == uint8_t(36 + i),
+                      "keypad notes must come from the generated table");
+    }
+}
+
 int main(int argc, char **argv) {
     static_assert(sizeof(SlaveCommandPacket) == 10, "command packet ABI must remain ten bytes");
     static_assert(sizeof(SlaveStatePacket) == 10, "state packet ABI must remain ten bytes");
     const std::vector<std::pair<std::string, std::function<void()>>> tests {
         {"adc_before_initial_sample", adc_before_initial_sample},
+        {"keypad_map_comes_from_generated_header", keypad_map_comes_from_generated_header},
         {"keypad_setup_high_impedance", keypad_setup_high_impedance},
         {"keypad_same_column_safe_and_debounced", keypad_same_column_safe_and_debounced},
         {"command_staged_until_complete", command_staged_until_complete},

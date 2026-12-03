@@ -144,7 +144,45 @@ def config_revision(config: dict) -> int:
                 for field in ("type", "channel", "cc", "acceleration", "base_cc", "base_note", "invert")
             )
         )
+    # The keypad's per-key notes and LED map are seeded into presets, so a change
+    # to either has to bump the revision or a reflash would leave the old maps in
+    # EEPROM.
+    parts.append("keypad_notes:" + ",".join(str(note) for note in keypad_note_map(config)))
+    parts.append("keypad_leds:" + ",".join(str(pixel) for pixel in keypad_led_map(config)))
     return zlib.crc32("|".join(parts).encode("utf-8")) & 0xFFFFFFFF
+
+
+# Default key -> WS2812 pixel map for the 4x4 keypad: serpentine, because the PCB
+# traces run left to right, then right to left. Pixel 0 is the sacrificial
+# booster and is never addressable, so it never appears here.
+KEYPAD_LED_DEFAULT = [1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 12, 16, 15, 14, 13]
+
+
+def keypad_note_map(config: dict, count: int = 16) -> list:
+    """Per-key MIDI notes: slave.keypad.key_notes, else base_note + index."""
+    base = int(_mapping(config, "slave_keypad", "base_note", 36) or 36)
+    keypad = (config.get("slave") or {}).get("keypad") or {}
+    explicit = keypad.get("key_notes") or []
+    notes = []
+    for index in range(count):
+        value = explicit[index] if index < len(explicit) else None
+        note = int(value) if isinstance(value, int) and 0 <= value <= 127 else base + index
+        notes.append(max(0, min(127, note)))
+    return notes
+
+
+def keypad_led_map(config: dict, count: int = 16) -> list:
+    """Key -> WS2812 pixel. Zero means that key lights nothing."""
+    keypad = (config.get("slave") or {}).get("keypad") or {}
+    explicit = keypad.get("led_map") or []
+    mapping = []
+    for index in range(count):
+        value = explicit[index] if index < len(explicit) else None
+        if isinstance(value, int) and value >= 0:
+            mapping.append(int(value))
+        else:
+            mapping.append(KEYPAD_LED_DEFAULT[index] if index < len(KEYPAD_LED_DEFAULT) else 0)
+    return mapping
 
 
 def resolve_preset_names(config: dict) -> list:
@@ -392,6 +430,13 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadLedPin = 255;")
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadLedsPerKey = 1;")
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadDebounce = 10;")
+    # Per-key MIDI notes and the key -> WS2812 pixel map. Both are emitted for
+    # every board so the aggregator can alias them; a single-board build gets the
+    # defaults and never uses them.
+    note_map = keypad_note_map(config)
+    led_map = keypad_led_map(config)
+    lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadNoteMap[16] = {{{_fmt_list(note_map)}}};")
+    lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadLedMap[16] = {{{_fmt_list(led_map)}}};")
     lines.append("")
 
     # ---- Buttons (firmware maps 6) ----

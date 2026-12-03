@@ -96,12 +96,13 @@ inline constexpr uint8_t kWs2812Count = kBoard1Ws2812PixelCount;
 inline constexpr uint8_t kKeypadLedCount = kBoard1Ws2812Seg0Len;
 inline constexpr uint8_t kSacrificialLedIndex = kBoard1Ws2812Sacrificial ? 0 : 255;
 
-// Keypad LED mapping (16 keys -> WS2812 segment 0)
+// Keypad LED mapping: key -> WS2812 pixel, generated from slave.keypad.led_map.
+// Pixel 0 is the sacrificial booster and is never in this table.
 inline constexpr uint8_t kKeyToLedIndex[16] = {
-    1, 2, 3, 4,
-    8, 7, 6, 5,
-    9, 10, 11, 12,
-    16, 15, 14, 13,
+    kBoard1KeypadLedMap[0], kBoard1KeypadLedMap[1], kBoard1KeypadLedMap[2], kBoard1KeypadLedMap[3],
+    kBoard1KeypadLedMap[4], kBoard1KeypadLedMap[5], kBoard1KeypadLedMap[6], kBoard1KeypadLedMap[7],
+    kBoard1KeypadLedMap[8], kBoard1KeypadLedMap[9], kBoard1KeypadLedMap[10], kBoard1KeypadLedMap[11],
+    kBoard1KeypadLedMap[12], kBoard1KeypadLedMap[13], kBoard1KeypadLedMap[14], kBoard1KeypadLedMap[15],
 };
 
 // ===== MIDI Mapping =====
@@ -126,12 +127,12 @@ inline constexpr uint8_t kButtonNotes[6] = {
     kMidiSlaveButtonsBaseNote + 4, kMidiSlaveButtonsBaseNote + 5
 };
 
-// Keypad -> Notes 36-51 (4x4 = 16 keys)
+// Keypad -> notes, generated from slave.keypad.key_notes (4x4 = 16 keys)
 inline constexpr uint8_t kKeypadNotes[16] = {
-    kMidiSlaveKeypadBaseNote + 0,  kMidiSlaveKeypadBaseNote + 1,  kMidiSlaveKeypadBaseNote + 2,  kMidiSlaveKeypadBaseNote + 3,
-    kMidiSlaveKeypadBaseNote + 4,  kMidiSlaveKeypadBaseNote + 5,  kMidiSlaveKeypadBaseNote + 6,  kMidiSlaveKeypadBaseNote + 7,
-    kMidiSlaveKeypadBaseNote + 8,  kMidiSlaveKeypadBaseNote + 9,  kMidiSlaveKeypadBaseNote + 10, kMidiSlaveKeypadBaseNote + 11,
-    kMidiSlaveKeypadBaseNote + 12, kMidiSlaveKeypadBaseNote + 13, kMidiSlaveKeypadBaseNote + 14, kMidiSlaveKeypadBaseNote + 15
+    kBoard1KeypadNoteMap[0],  kBoard1KeypadNoteMap[1],  kBoard1KeypadNoteMap[2],  kBoard1KeypadNoteMap[3],
+    kBoard1KeypadNoteMap[4],  kBoard1KeypadNoteMap[5],  kBoard1KeypadNoteMap[6],  kBoard1KeypadNoteMap[7],
+    kBoard1KeypadNoteMap[8],  kBoard1KeypadNoteMap[9],  kBoard1KeypadNoteMap[10], kBoard1KeypadNoteMap[11],
+    kBoard1KeypadNoteMap[12], kBoard1KeypadNoteMap[13], kBoard1KeypadNoteMap[14], kBoard1KeypadNoteMap[15]
 };
 
 // ===== OBS Integration =====

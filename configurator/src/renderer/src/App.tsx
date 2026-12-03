@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { HardwarePreview } from './components/preview/HardwarePreview'
+import { KeypadMapEditor } from './components/KeypadMap'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
 
 // Architecture Definitions (ONLY Single/Dual Pico & Pico 2 - NO EXPANDERS)
@@ -1461,6 +1462,14 @@ export default function App() {
                 maxPin={29}
               />
             </FormGrid>
+
+            <Section
+              title="Key Map"
+              icon={Keyboard}
+              description="One MIDI note and one WS2812 pixel per key. The chain strip shows the LEDs in wiring order, so a wrong pixel is visible here rather than on the bench."
+            >
+              <KeypadMapEditor config={config} updateConfig={updateConfig} />
+            </Section>
           </StepContent>
         )
       }
