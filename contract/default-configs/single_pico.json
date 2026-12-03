@@ -1,0 +1,176 @@
+{
+  "metadata": {
+    "name": "RebellDeck_v2",
+    "version": "1.0.0",
+    "description": "RebellDeck MIDI & OBS Controller",
+    "author": "Rebell",
+    "date": "2026-01-01"
+  },
+  "i2c": {
+    "address": 8,
+    "frequency_khz": 400,
+    "sda_gpio": 0,
+    "scl_gpio": 1
+  },
+  "midi": {
+    "usb_product_name": "RebellDeck",
+    "vendor_id": 4617,
+    "product_id": 19780,
+    "channel_base": 0,
+    "mappings": {
+      "encoder": {
+        "type": "relative_cc",
+        "channel": 0,
+        "cc": 10,
+        "acceleration": true
+      },
+      "master_faders": {
+        "type": "cc",
+        "channel": 0,
+        "base_cc": 21,
+        "invert": false
+      },
+      "slave_faders": {
+        "type": "cc",
+        "channel": 0,
+        "base_cc": 24,
+        "invert": false
+      },
+      "slave_buttons": {
+        "type": "note",
+        "channel": 0,
+        "base_note": 60,
+        "base_cc": 0
+      },
+      "slave_keypad": {
+        "type": "note",
+        "channel": 0,
+        "base_note": 36,
+        "base_cc": 20
+      }
+    }
+  },
+  "obs_midi_mg": {
+    "enabled": true,
+    "profile_name": "RebellDeck Profile",
+    "scene_collection": "Main"
+  },
+  "presets": {
+    "names": [
+      "Preset 1",
+      "Preset 2",
+      "Preset 3",
+      "Preset 4"
+    ]
+  },
+  "features": {
+    "master_display": true,
+    "master_encoder": true,
+    "master_faders": true,
+    "master_leds": true,
+    "master_ws2812": false,
+    "slave_keypad": true,
+    "slave_buttons": true,
+    "slave_faders": false,
+    "slave_ws2812": false,
+    "slave_leds": false,
+    "midi_output": true,
+    "midi_input": false,
+    "obs_integration": true,
+    "display_menu_system": true,
+    "encoder_navigation": true,
+    "led_feedback": true,
+    "eeprom_persistence": true,
+    "boot_animation": true,
+    "idle_screensaver": true
+  },
+  "pullup_global": {
+    "enabled": true,
+    "voltage": "3V3"
+  },
+  "architecture": "single_pico",
+  "master": {
+    "display": {
+      "enabled": true,
+      "controller": "ST7789V2",
+      "width": 240,
+      "height": 280,
+      "rotation": 1,
+      "spi": {
+        "frequency_mhz": 24
+      },
+      "pins": {
+        "cs": 5,
+        "dc": 6,
+        "rst": 7,
+        "sck": 18,
+        "mosi": 19,
+        "blk": 8
+      }
+    },
+    "encoder": {
+      "enabled": true,
+      "pin_a": 2,
+      "pin_b": 3,
+      "pin_btn": 4,
+      "pulses_per_revolution": 20,
+      "quadrature_states_per_detent": 4,
+      "pullup_external": true,
+      "voltage_supply": "3V3"
+    },
+    "faders": {
+      "enabled": true,
+      "count": 3,
+      "pins": [
+        26,
+        27,
+        28
+      ],
+      "adc_bits": 12,
+      "calibration": {
+        "min_raw": 64,
+        "max_raw": 4030
+      },
+      "noise_filter": {
+        "enabled": false,
+        "capacitor_uf": 0.1,
+        "resistor_kohm": 10
+      },
+      "curve": "linear"
+    },
+    "leds": {
+      "enabled": true,
+      "count": 6,
+      "pins": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    "ws2812": {
+      "enabled": false,
+      "pin": 16,
+      "pixel_count": 17,
+      "voltage": "5V",
+      "brightness_limit": 64,
+      "led_zero_sacrificial": true,
+      "pixel_order": "GRB"
+    },
+    "keypad": {
+      "enabled": false,
+      "rows": 4,
+      "cols": 4,
+      "row_pins": [],
+      "col_pins": [],
+      "diodes": true
+    },
+    "buttons": {
+      "enabled": false,
+      "count": 0,
+      "pins": []
+    }
+  }
+}

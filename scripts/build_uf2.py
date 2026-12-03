@@ -120,6 +120,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--firmware", help="firmware checkout (defaults to the sibling repo)")
     parser.add_argument("--out", default=DEFAULT_OUT, help="where the UF2 files are collected")
+    parser.add_argument("--configs", default=os.path.join(ROOT, "examples"),
+                        help="directory of configs to build, one <name>.json per image folder "
+                             "(default: examples; the installer passes contract/default-configs)")
     args = parser.parse_args()
 
     firmware = find_firmware(args.firmware)
@@ -131,10 +134,12 @@ def main():
         print("pio is not on PATH; install PlatformIO to build the UF2 files.", file=sys.stderr)
         return 1
 
-    examples = sorted(glob.glob(os.path.join(ROOT, "examples", "*.json")))
+    configs_dir = os.path.abspath(args.configs)
+    examples = sorted(glob.glob(os.path.join(configs_dir, "*.json")))
     if not examples:
-        print("No example configurations found.", file=sys.stderr)
+        print(f"No configurations found in {configs_dir}.", file=sys.stderr)
         return 1
+    print(f"Building {len(examples)} configuration(s) from {configs_dir}")
 
     failures = []
     for example in examples:

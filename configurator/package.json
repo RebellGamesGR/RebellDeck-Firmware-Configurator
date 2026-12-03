@@ -1,6 +1,6 @@
 {
   "name": "rebelldeck-configurator",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
   "main": "out/main/index.js",
   "author": "RebellDeck",
@@ -8,11 +8,12 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "build:installer": "node scripts/stage-firmware.mjs && (python ../scripts/build_uf2.py || echo \"UF2 build skipped\") && electron-builder --win --x64",
+    "build:installer": "node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs && (python ../scripts/build_uf2.py --configs ../contract/default-configs || echo \"UF2 build skipped\") && electron-builder --win --x64",
     "build:installer:msi": "electron-builder --win --x64 msi",
-    "build:uf2": "python ../scripts/build_uf2.py",
+    "build:uf2": "node scripts/export-defaults.mjs && python ../scripts/build_uf2.py --configs ../contract/default-configs",
     "test:bridge": "node tests/bridge-shape.test.cjs",
-    "test": "node tests/bridge-shape.test.cjs && node tests/spawn-stdin.test.cjs && node tests/midi-mapping-spec.test.cjs && node tests/validator-contract.test.cjs"
+    "test": "node tests/bridge-shape.test.cjs && node tests/spawn-stdin.test.cjs && node tests/midi-mapping-spec.test.cjs && node tests/validator-contract.test.cjs && node tests/default-configs.test.cjs",
+    "export:defaults": "node scripts/export-defaults.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -84,6 +85,13 @@
           "!**/.pio/**",
           "!**/__pycache__/**",
           "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "../contract/default-configs",
+        "to": "contract/default-configs",
+        "filter": [
+          "**/*"
         ]
       },
       {

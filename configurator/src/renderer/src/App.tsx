@@ -29,45 +29,16 @@ const ARCHITECTURES = [
   { id: 'dual_pico2', label: 'Dual Pico 2 (RP2350)', icon: GitBranch, desc: 'Two RP2350 boards — Master + Slave, maximum performance', chips: '2 × RP2350', boardCount: 2 },
 ] as const
 
-type ArchitectureId = typeof ARCHITECTURES[number]['id']
-
-// Component Types per Board
-interface BoardComponents {
-  display: { enabled: boolean; controller: string; width: number; height: number; rotation: number; spi: { frequency_mhz: number }; pins: { cs: number; dc: number; rst: number; sck: number; mosi: number; blk: number } }
-  encoder: { enabled: boolean; pin_a: number; pin_b: number; pin_btn: number; pulses_per_revolution: number; quadrature_states_per_detent: number; pullup_external: boolean; voltage_supply: string }
-  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number }; curve?: string }
-  leds: { enabled: boolean; count: number; pins: number[] }
-  ws2812: { enabled: boolean; pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
-  keypad: { enabled: boolean; rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean }
-  buttons: { enabled: boolean; count: number; pins: number[] }
-}
-
-interface MasterConfig extends BoardComponents {}
-interface SlaveConfig extends BoardComponents {}
-
-interface BaseConfig {
-  metadata: { name: string; version: string; description: string; author: string; date: string }
-  i2c: { address: number; frequency_khz: number; sda_gpio: number; scl_gpio: number }
-  midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number; mappings: Record<string, any> }
-  obs_midi_mg: { enabled: boolean; profile_name: string; scene_collection: string }
-  presets: { names: string[] }
-  features: Record<string, boolean>
-  pullup_global: { enabled: boolean; voltage: string }
-}
-
-type Config = BaseConfig & {
-  architecture: ArchitectureId
-  master: MasterConfig
-  slave?: SlaveConfig
-}
-
-// Contract between the generator and the firmware. capabilities.json ships in
-// the firmware folder; the app reads it to stop offering options that build
-// does not honour. Bump together with CONTRACT_VERSION in generator/cli.py and
-// kExpectedContractVersion in the firmware's include/rebeldeck_contract.h.
-const APP_CONTRACT_VERSION = 1
-const CONFIG_STORAGE_KEY = 'rebelldeck.config'
-const ARCH_IDS: string[] = ['single_pico', 'dual_pico', 'single_pico2', 'dual_pico2']
+// The config shape and its defaults live in ./lib/default-config so the export
+// script that produces contract/default-configs can share one definition.
+import {
+  ARCH_IDS,
+  createDefaultConfig,
+  canonicalJson,
+  comparableConfig,
+} from './lib/default-config'
+import type { ArchitectureId, BaseConfig, BoardComponents, Config, MasterConfig, SlaveConfig } from './lib/default-config'
+export type { Config, ArchitectureId }
 
 interface FirmwareCapabilities {
   contract_version: number
@@ -404,6 +375,38 @@ function cleanValidatorMessage(raw: string): string {
   return first.replace(/^Validation error in .*?:\s*/i, '')
 }
 
+function PrebuiltStatus({ prebuilt }: { prebuilt: { status: 'unknown' | 'match' | 'mismatch' | 'missing'; detail?: string } }) {
+  if (prebuilt.status === 'match') {
+    return (
+      <p className="flex items-start gap-1.5 text-[11px] leading-snug text-green-500">
+        <CheckCircleIcon className="mt-px h-3.5 w-3.5 shrink-0" />
+        <span>The prebuilt image was built from exactly this configuration. Put the board in BOOTSEL mode and press the button.</span>
+      </p>
+    )
+  }
+  if (prebuilt.status === 'mismatch') {
+    return (
+      <div className="rounded-lg border border-amber-500/60 bg-amber-500/5 p-3">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+          <XCircle className="h-3.5 w-3.5" />
+          This configuration no longer matches the prebuilt image
+        </p>
+        <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+          The image on disk was built from the default pins and components for
+          {' '}<span className="font-mono text-foreground">{prebuilt.detail}</span>. Flashing it would write those, not yours —
+          which is only obvious after the board boots wrong. Use <span className="font-medium text-foreground">Build &amp; Flash</span> below
+          so the firmware is compiled from this configuration.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <p className="text-[11px] leading-snug text-muted-foreground">
+      Prebuilt image not verified{prebuilt.detail ? ` — ${prebuilt.detail}` : ''}. Build &amp; Flash compiles from this configuration and always matches.
+    </p>
+  )
+}
+
 function ValidationBanner({ validation }: { validation: ValidationState }) {
   if (validation.status === 'error') {
     return (
@@ -461,109 +464,6 @@ const COMPONENT_DEFINITIONS_SLAVE = [
 ] as const
 
 // Default Configurations
-function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
-  // Defaults mirror the physical RebellDeck v2 board: ST7789 on GP5/6/7/18/19
-  // with BLK on GP8, encoder on GP2/3/4, three faders on GP26-28, six LEDs on
-  // GP9-14. They are conflict-free by construction; the wizard refuses to
-  // generate when an assignment clashes.
-  return {
-    display: {
-      enabled: true,
-      controller: arch.includes('pico2') ? 'ST7789V3' : 'ST7789V2',
-      width: 240,
-      height: 280,
-      rotation: 1,
-      spi: { frequency_mhz: 24 },
-      pins: { cs: 5, dc: 6, rst: 7, sck: 18, mosi: 19, blk: 8 },
-    },
-    encoder: {
-      enabled: true,
-      pin_a: 2,
-      pin_b: 3,
-      pin_btn: 4,
-      pulses_per_revolution: 20,
-      quadrature_states_per_detent: 4,
-      pullup_external: true,
-      voltage_supply: '3V3',
-    },
-    faders: {
-      enabled: true,
-      count: 3,
-      pins: [26, 27, 28],
-      adc_bits: 12,
-      calibration: { min_raw: 64, max_raw: 4030 },
-      noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 },
-      curve: 'linear',
-    },
-    leds: {
-      enabled: true,
-      count: 6,
-      pins: [9, 10, 11, 12, 13, 14],
-    },
-    ws2812: {
-      enabled: false,
-      pin: 16,
-      pixel_count: 17,
-      voltage: '5V',
-      brightness_limit: 64,
-      led_zero_sacrificial: true,
-      pixel_order: 'GRB',
-    },
-    keypad: { enabled: false, rows: 4, cols: 4, row_pins: [], col_pins: [], diodes: true },
-    buttons: { enabled: false, count: 0, pins: [] },
-  }
-}
-
-function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
-  return {
-    display: { enabled: false, controller: 'ST7789V2', width: 240, height: 280, rotation: 0, spi: { frequency_mhz: 24 }, pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 } },
-    encoder: { enabled: false, pin_a: 2, pin_b: 3, pin_btn: 4, pulses_per_revolution: 20, quadrature_states_per_detent: 4, pullup_external: true, voltage_supply: '3V3' },
-    faders: { enabled: false, count: 0, pins: [], adc_bits: 12, calibration: { min_raw: 64, max_raw: 4030 }, noise_filter: { enabled: false, capacitor_uf: 0.1, resistor_kohm: 10 } },
-    leds: { enabled: false, count: 0, pins: [] },
-    // Slave WS2812 on GP16 with 17 pixels: 16 keypad LEDs behind a sacrificial
-    // LED 0, plus one status LED. Buttons sit on GP10-15 so nothing clashes.
-    ws2812: { enabled: true, pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
-    keypad: { enabled: true, rows: 4, cols: 4, row_pins: [2, 3, 4, 5], col_pins: [6, 7, 8, 9], diodes: true },
-    buttons: { enabled: true, count: 6, pins: [10, 11, 12, 13, 14, 15] },
-  }
-}
-
-function createDefaultConfig(arch: ArchitectureId): Config {
-  const base: BaseConfig = {
-    metadata: { name: 'RebellDeck_v2', version: '1.0.0', description: 'RebellDeck MIDI & OBS Controller', author: 'Rebell', date: new Date().toISOString().split('T')[0] },
-    i2c: { address: 0x08, frequency_khz: 400, sda_gpio: 0, scl_gpio: 1 },
-    midi: {
-      usb_product_name: 'RebellDeck', vendor_id: 0x1209, product_id: 0x4D44, channel_base: 0,
-      mappings: {
-        encoder: { type: 'relative_cc', channel: 0, cc: 10, acceleration: true },
-        master_faders: { type: 'cc', channel: 0, base_cc: 21, invert: false },
-        slave_faders: { type: 'cc', channel: 0, base_cc: 24, invert: false },
-        slave_buttons: { type: 'note', channel: 0, base_note: 60, base_cc: 0 },
-        slave_keypad: { type: 'note', channel: 0, base_note: 36, base_cc: 20 },
-      } as any,
-    },
-    obs_midi_mg: { enabled: true, profile_name: 'RebellDeck Profile', scene_collection: 'Main' },
-    presets: { names: ['Preset 1', 'Preset 2', 'Preset 3', 'Preset 4'] },
-    features: {
-      master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,
-      slave_keypad: true, slave_buttons: true, slave_faders: false, slave_ws2812: false, slave_leds: false,
-      midi_output: true, midi_input: false, obs_integration: true, display_menu_system: true,
-      encoder_navigation: true, led_feedback: true,
-      eeprom_persistence: true, boot_animation: true, idle_screensaver: true,
-    },
-    pullup_global: { enabled: true, voltage: '3V3' },
-  }
-
-  const isDual = arch.startsWith('dual_')
-
-  return {
-    ...base,
-    architecture: arch,
-    master: createDefaultMasterConfig(arch),
-    slave: isDual ? createDefaultSlaveConfig(arch) : undefined,
-  }
-}
-
 // PinGrid Component - Visual GPIO pin selector with checkboxes
 function PinGrid({
   label,
@@ -983,6 +883,36 @@ export default function App() {
   }, [config, busy])
 
   const hasValidationErrors = validation.status === 'error'
+
+  // Does the shipped prebuilt image still describe the config on screen? The
+  // images are built from contract/default-configs/<arch>.json; the moment a pin
+  // or component changes, flashing one would write the defaults instead of what
+  // the user built. Same comparison the build uses, so it cannot drift.
+  const [prebuilt, setPrebuilt] = useState<{ status: 'unknown' | 'match' | 'mismatch' | 'missing'; detail?: string }>({ status: 'unknown' })
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const paths = await window.electron.app.getPaths()
+        const file = `${paths.resources}\\contract\\default-configs\\${config.architecture}.json`
+        const res: any = await window.electron.fs.readFile(file)
+        if (cancelled) return
+        if (!res?.success || !res.content) {
+          setPrebuilt({ status: 'missing', detail: `no default config at ${file}` })
+          return
+        }
+        const shipped = JSON.parse(res.content)
+        const same = canonicalJson(comparableConfig(config as any)) === canonicalJson(comparableConfig(shipped))
+        setPrebuilt({ status: same ? 'match' : 'mismatch', detail: config.architecture })
+      } catch (e: any) {
+        if (!cancelled) setPrebuilt({ status: 'missing', detail: e?.message || String(e) })
+      }
+    })()
+    return () => { cancelled = true }
+  }, [config])
+
+  const prebuiltBlocked = prebuilt.status === 'mismatch'
 
   // Build & Flash
   const handleBuild = async () => {
@@ -1971,85 +1901,99 @@ export default function App() {
                 </CardContent>
               </Card>
 
+              {/* The prebuilt flash lives in its own card: it needs no generated
+                  headers and no PlatformIO, so it must not be gated behind them. */}
+              <Card className="bg-card border-border shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <Upload className="h-4 w-4 text-primary-soft" /> Step 3: Flash prebuilt firmware
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Copies the shipped image for this architecture. No Python, no PlatformIO — put the board in
+                    BOOTSEL mode and press the button.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {config.architecture.startsWith('dual') ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => handleFlashUf2('master')}
+                          disabled={busy || hasPinConflicts || prebuiltBlocked}
+                          className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
+                        >
+                          {uf2Status === 'running' && uf2Target === 'master'
+                            ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            : <Upload className="h-4 w-4 mr-2" />}
+                          {uf2Status === 'running' && uf2Target === 'master' ? 'Waiting for master…' : 'Flash Master'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => handleFlashUf2('slave')}
+                          disabled={busy || hasPinConflicts || prebuiltBlocked}
+                          className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
+                        >
+                          {uf2Status === 'running' && uf2Target === 'slave'
+                            ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            : <Upload className="h-4 w-4 mr-2" />}
+                          {uf2Status === 'running' && uf2Target === 'slave' ? 'Waiting for slave…' : 'Flash Slave'}
+                        </Button>
+                      </div>
+                      {uf2Output && (
+                        <p
+                          className={cn(
+                            'text-[11px] leading-snug',
+                            uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                          )}
+                        >
+                          {uf2Output}
+                        </p>
+                      )}
+                      <PrebuiltStatus prebuilt={prebuilt} />
+                    </div>
+                  ) : (
+                    <>
+                      <Button
+                        variant="outline"
+                        onClick={() => handleFlashUf2('master')}
+                        disabled={busy || hasPinConflicts || prebuiltBlocked}
+                        className="w-full py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
+                      >
+                        {uf2Status === 'running'
+                          ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          : <Upload className="h-4 w-4 mr-2" />}
+                        {uf2Status === 'running' ? 'Waiting for the board…' : 'Flash Prebuilt UF2'}
+                      </Button>
+                      {uf2Output && (
+                        <p
+                          className={cn(
+                            'text-[11px] leading-snug',
+                            uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                          )}
+                        >
+                          {uf2Output}
+                        </p>
+                      )}
+                      <PrebuiltStatus prebuilt={prebuilt} />
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
               {firmwarePath && (
                 <Card className="bg-card border-border shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                      <Upload className="h-4 w-4 text-primary-soft" /> Step 3: Compile & Flash (PlatformIO)
+                      <Play className="h-4 w-4 text-primary-soft" /> Step 4: Build &amp; flash this configuration
                     </CardTitle>
                     <p className="text-xs text-muted-foreground">
-                      Builds {config.architecture.startsWith('dual') ? 'master + slave' : 'master'} and uploads over USB
+                      Compiles the generated headers with PlatformIO and uploads
+                      {config.architecture.startsWith('dual') ? ' master + slave' : ' the board'} over USB.
+                      Required whenever the prebuilt image does not match.
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {config.architecture.startsWith('dual') ? (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
-                          <Button
-                            variant="outline"
-                            onClick={() => handleFlashUf2('master')}
-                            disabled={busy || hasPinConflicts}
-                            className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
-                          >
-                            {uf2Status === 'running' && uf2Target === 'master'
-                              ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              : <Upload className="h-4 w-4 mr-2" />}
-                            {uf2Status === 'running' && uf2Target === 'master' ? 'Waiting for master…' : 'Flash Master'}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            onClick={() => handleFlashUf2('slave')}
-                            disabled={busy || hasPinConflicts}
-                            className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
-                          >
-                            {uf2Status === 'running' && uf2Target === 'slave'
-                              ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              : <Upload className="h-4 w-4 mr-2" />}
-                            {uf2Status === 'running' && uf2Target === 'slave' ? 'Waiting for slave…' : 'Flash Slave'}
-                          </Button>
-                        </div>
-                        {uf2Output && (
-                          <p
-                            className={cn(
-                              'text-[11px] leading-snug',
-                              uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
-                            )}
-                          >
-                            {uf2Output}
-                          </p>
-                        )}
-                        <p className="text-[11px] text-muted-foreground">
-                          No PlatformIO needed: copies the prebuilt image for this architecture. Put the board in BOOTSEL mode, press its button.
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <Button
-                          variant="outline"
-                          onClick={() => handleFlashUf2('master')}
-                          disabled={busy || hasPinConflicts}
-                          className="w-full py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
-                        >
-                          {uf2Status === 'running'
-                            ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            : <Upload className="h-4 w-4 mr-2" />}
-                          {uf2Status === 'running' ? 'Waiting for the board…' : 'Flash Prebuilt UF2'}
-                        </Button>
-                        {uf2Output && (
-                          <p
-                            className={cn(
-                              'text-[11px] leading-snug',
-                              uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
-                            )}
-                          >
-                            {uf2Output}
-                          </p>
-                        )}
-                        <p className="text-[11px] text-muted-foreground">
-                          No PlatformIO needed: copies the prebuilt image for this architecture. Put the board in BOOTSEL mode and press the button.
-                        </p>
-                      </>
-                    )}
                     <Button onClick={handleFlash} disabled={busy || !firmwareProject || hasPinConflicts || hasValidationErrors} className="w-full py-3 text-base font-medium bg-primary hover:bg-primary/90">
                       {buildStatus === 'building' && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                       {buildStatus !== 'building' && <Upload className="h-5 w-5 mr-2" />}
