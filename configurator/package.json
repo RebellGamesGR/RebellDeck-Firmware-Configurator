@@ -12,7 +12,7 @@
     "build:installer:msi": "electron-builder --win --x64 msi",
     "build:uf2": "node scripts/export-defaults.mjs && python ../scripts/build_uf2.py --configs ../contract/default-configs",
     "test:bridge": "node tests/bridge-shape.test.cjs",
-    "test": "npm run typecheck && node tests/bridge-shape.test.cjs && node tests/spawn-stdin.test.cjs && node tests/midi-mapping-spec.test.cjs && node tests/validator-contract.test.cjs && node tests/default-configs.test.cjs && node tests/firmware-vendor.test.cjs",
+    "test": "npm run typecheck && node tests/bridge-shape.test.cjs && node tests/spawn-stdin.test.cjs && node tests/midi-mapping-spec.test.cjs && node tests/validator-contract.test.cjs && node tests/default-configs.test.cjs && node ../tests/firmware-vendor.test.cjs",
     "export:defaults": "node scripts/export-defaults.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -38,7 +38,7 @@
   "build": {
     "appId": "com.rebeldeck.configurator",
     "productName": "RebellDeck Firmware Configurator",
-    "copyright": "Copyright © 2026 RebellDeck",
+    "copyright": "Copyright \u00a9 2026 RebellDeck",
     "directories": {
       "output": "dist-installer",
       "buildResources": "build-resources"

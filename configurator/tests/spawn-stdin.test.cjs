@@ -4,8 +4,9 @@ const { spawn } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 
-const root = 'C:/Users/agali/Documents/AI Projects/RebellDeck-Firmware-Configurator'
-const outDir = path.join(process.env.TMPDIR || 'C:/Users/agali/AppData/Local/Temp', 'spawn_test_out')
+const os = require('os')
+const root = path.resolve(__dirname, '..', '..')
+const outDir = path.join(os.tmpdir(), 'rebelldeck-spawn-test')
 fs.rmSync(outDir, { recursive: true, force: true })
 
 const config = fs.readFileSync(path.join(root, 'examples/dual_pico2.json'), 'utf8')

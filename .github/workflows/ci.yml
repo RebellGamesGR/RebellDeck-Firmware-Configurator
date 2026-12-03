@@ -62,6 +62,9 @@ jobs:
       - name: Snapshot is complete
         run: node tests/firmware-vendor.test.cjs
 
+      - name: Install generator dependencies
+        run: pip install jsonschema
+
       - name: Generate headers for the host build
         run: python generator/cli.py --config contract/default-configs/dual_pico.json --out firmware/include
 
