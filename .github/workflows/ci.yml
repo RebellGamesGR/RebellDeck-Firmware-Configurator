@@ -63,7 +63,23 @@ jobs:
         run: node tests/firmware-vendor.test.cjs
 
       - name: Install generator dependencies
-        run: pip install jsonschema
+        run: pip install platformio jsonschema
+
+      # The host harness compiles against the same libraries the firmware links
+      # (MIDI, TinyUSB, Adafruit), so the packages must be resolved first — it
+      # refuses to run without them.
+      - name: Cache PlatformIO
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio
+            firmware/.pio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Resolve firmware dependencies
+        run: pio pkg install -e master
+        working-directory: firmware
 
       - name: Generate headers for the host build
         run: python generator/cli.py --config contract/default-configs/dual_pico.json --out firmware/include
