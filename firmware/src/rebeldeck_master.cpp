@@ -72,16 +72,19 @@ const char *viewName(ViewId view)
 
 void onMidiNoteOn(byte channel, byte note, byte velocity)
 {
+	if constexpr (!::kFeatureMidiInput) return;
 	if (g_master) g_master->handleNote(velocity > 0, channel, note, velocity);
 }
 
 void onMidiNoteOff(byte channel, byte note, byte velocity)
 {
+	if constexpr (!::kFeatureMidiInput) return;
 	if (g_master) g_master->handleNote(false, channel, note, velocity);
 }
 
 void onMidiControlChange(byte channel, byte control, byte value)
 {
+	if constexpr (!::kFeatureMidiInput) return;
 	if (g_master) g_master->handleControl(channel, control, value);
 }
 
@@ -476,7 +479,9 @@ void MasterApp::readMidi()
 {
 	// kFeatureMidiInput off: nothing is parsed, so feedback never reaches the
 	// state machine and the panel cannot claim to know what OBS is doing.
-	if constexpr (!::kFeatureMidiInput) return;
+	// The byte pump runs whatever kFeatureMidiInput says: it is transport. The
+	// flag decides whether note and CC feedback is *applied*, in the callbacks —
+	// otherwise a build with MIDI input off could not even answer this handshake.
 	if (millis() - lastMidiReadAt_ < Config::kMidiReadMs) return;
 	lastMidiReadAt_ = millis();
 	// The library parses one byte per read; false can mean an incomplete message.

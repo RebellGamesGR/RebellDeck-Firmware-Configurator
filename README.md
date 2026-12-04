@@ -1,8 +1,17 @@
-# RebellDeck Firmware Configurator v1.9.0
+# RebellDeck Firmware Configurator v1.9.2
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
 
-## What's New in v1.9.0
+## What's New in v1.9.2
+
+- The identity handshake no longer depends on the MIDI input feature flag. The byte
+  pump always runs; the flag decides whether note and CC feedback is applied, in the
+  callbacks. A build with `midi_input` off can answer — it is a diagnostic channel,
+  not a feature.
+- The read waits four seconds and sends four times, which covers a deck that has
+  only just enumerated.
+
+## What's New in v1.9.1
 
 - **The deck can tell you what it is running.** A SysEx identity handshake returns
   the firmware version, the contract it was built against, the config revision it

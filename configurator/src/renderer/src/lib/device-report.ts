@@ -93,7 +93,7 @@ function describeSilence(input: any): string {
   return `Sent the request on "${input?.name || 'unknown port'}"${connection} and waited; nothing arrived.`
 }
 
-export async function readDeviceReport(timeoutMs = 1500): Promise<DeviceReportResult> {
+export async function readDeviceReport(timeoutMs = 4000): Promise<DeviceReportResult> {
   const midi = (navigator as any)?.requestMIDIAccess
   if (typeof midi !== 'function') {
     return { ok: false, reason: 'This build has no Web MIDI support, so it cannot ask the deck.' }
@@ -189,7 +189,7 @@ export async function readDeviceReport(timeoutMs = 1500): Promise<DeviceReportRe
     // Windows MIDI drops the occasional message; three attempts cost nothing and
     // remove a whole class of "try again" answers.
     sendAll()
-    for (const delay of [400, 900]) {
+    for (const delay of [600, 1500, 2600]) {
       if (delay < timeoutMs - 100) retries.push(setTimeout(sendAll, delay))
     }
   })

@@ -35,6 +35,11 @@ reply   : F0 7D 52 44 02  maj min pat  contract  rev0 rev1 rev2 rev3  lo hi  F7
 Anything that is not this request is ignored, so a SysEx from another device in
 the chain is never answered.
 
+The handshake does not depend on the `midi_input` feature flag: the byte pump in
+`MasterApp::readMidi` always runs, and the flag decides whether note and CC feedback
+is *applied* in the callbacks. A build that ignores OBS feedback can still answer —
+that is a diagnostic channel, not a feature.
+
 ## Host side
 
 The app asks from the renderer with Web MIDI (`navigator.requestMIDIAccess({sysex:

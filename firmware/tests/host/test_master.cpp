@@ -33,7 +33,16 @@ void encoder_detents(){MasterApp a;a.setupInputs();auto apply=[&](int code){fake
 // build compiled with that single feature flipped (scripts/test_features.py).
 void feature_boot_anim(){MasterApp a;init(a);a.splashStartedAt_=millis();g_tft.prints.clear();a.render();bool splashed=std::find(g_tft.prints.begin(),g_tft.prints.end(),std::string(Config::kSplashText))!=g_tft.prints.end();require(splashed==bool(::kFeatureBootAnim),"boot animation must follow kFeatureBootAnim");}
 void feature_midi_output(){MasterApp a;init(a);a.state_.faders[0]=40;g_usbMidi.tx.clear();a.syncMidi();require((!g_usbMidi.tx.empty())==bool(::kFeatureMidiOutput),"MIDI output must follow kFeatureMidiOutput");}
-void feature_midi_input(){MasterApp a;init(a);g_usbMidi.rx={0x91,60,127};fakeNow+=2;a.readMidi();require(g_usbMidi.rx.empty()==bool(::kFeatureMidiInput),"MIDI input must follow kFeatureMidiInput");}
+void feature_midi_input(){
+ // The byte pump is transport and always runs, so the identity handshake stays
+ // answerable; the flag decides whether incoming feedback is applied at all.
+ MasterApp a;init(a);g_usbMidi.rx={0xB0,70,127};fakeNow+=2;a.readMidi();
+ require(a.state_.live==bool(::kFeatureMidiInput),"incoming feedback must only be applied when MIDI input is on");
+ require(g_usbMidi.rx.empty(),"the byte pump must run regardless of kFeatureMidiInput");
+ static const uint8_t request[]={0x7D,'R','D',0x01};
+ g_usbMidi.tx.clear();
+ require(a.handleSysEx(request,sizeof(request)),"the deck must answer the handshake with MIDI input off");
+}
 void feature_obs(){MasterApp a;init(a);a.handleControl(1,70,127);require(a.state_.live==bool(::kFeatureObsIntegration),"OBS feedback must follow kFeatureObsIntegration");}
 void feature_leds(){MasterApp a;init(a);a.state_.mute[0]=true;a.muteFeedbackKnown_[0]=true;fakeDigital.fill(LOW);a.syncWhiteLeds();require((fakeDigital[Config::kWhiteLedPins[0]]==HIGH)==bool(::kFeatureLedFeedback),"white LED feedback must follow kFeatureLedFeedback");}
 void feature_menu(){MasterApp a;init(a);a.setupInputs();fakeDigital[Config::kEncoderButtonPin]=LOW;a.updateButtonHold();fakeNow+=Config::kLongPressMs+10;a.updateButtonHold();require(a.menuOpen_==bool(::kFeatureDisplayMenu),"menu system must follow kFeatureDisplayMenu");}
