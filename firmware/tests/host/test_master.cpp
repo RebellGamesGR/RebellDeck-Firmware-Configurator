@@ -55,16 +55,19 @@ void identity_announced_on_its_own(){
  MasterApp a;init(a);a.lastIdentityAnnounceAt_=0;g_usbMidi.tx.clear();
  static const std::vector<uint8_t> head={0xF0,0x7D,'R','D',0x02};
  auto announces=[&](){return std::search(g_usbMidi.tx.begin(),g_usbMidi.tx.end(),head.begin(),head.end())!=g_usbMidi.tx.end();};
- sync(a);
+ a.maybeAnnounceIdentity();
  require(announces(),"a mounted deck must announce itself unprompted");
  g_usbMidi.tx.clear();
- sync(a);
+ a.maybeAnnounceIdentity();
  require(!announces(),"announcement must not repeat within its interval");
  fakeNow+=RebelDeckIdentity::kAnnounceIntervalMs;
- sync(a);
+ a.maybeAnnounceIdentity();
  require(announces(),"announcement must repeat after its interval");
- TinyUSBDevice.online=false;g_usbMidi.tx.clear();sync(a);
+ TinyUSBDevice.online=false;g_usbMidi.tx.clear();a.maybeAnnounceIdentity();
  require(!announces(),"an unmounted deck must not announce");
+ a.selfTestMode_=true;TinyUSBDevice.online=true;g_usbMidi.tx.clear();fakeNow+=RebelDeckIdentity::kAnnounceIntervalMs;
+ a.maybeAnnounceIdentity();
+ require(announces(),"a deck in self-test must still be identifiable");
 }
 
 void identity_request_is_answered(){

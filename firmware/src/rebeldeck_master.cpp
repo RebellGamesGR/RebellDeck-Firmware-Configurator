@@ -127,6 +127,7 @@ void MasterApp::loop()
 	updateButtonHold();
 	pollSlave();
 	readMidi();
+	maybeAnnounceIdentity();
 	syncMidi();
 	syncWhiteLeds();
 	syncSlaveCommand();
@@ -540,6 +541,18 @@ bool MasterApp::handleSysEx(const uint8_t *data, size_t size)
 	return true;
 }
 
+void MasterApp::maybeAnnounceIdentity()
+{
+	// Independent of every UI mode on purpose: a deck in self-test, a deck with a menu
+	// open, a deck with no components configured — all of them must still be able to
+	// say what they are. This is the channel that has to work before anything else can
+	// be diagnosed, so it is the one thing the application state cannot gate.
+	if (!TinyUSBDevice.mounted()) return;
+	if (millis() - lastIdentityAnnounceAt_ < RebelDeckIdentity::kAnnounceIntervalMs) return;
+	lastIdentityAnnounceAt_ = millis();
+	sendIdentityReply();
+}
+
 void MasterApp::sendIdentityReply()
 {
 	// The nine behavioural flags, as compiled: the configurator compares these with
@@ -576,13 +589,6 @@ void MasterApp::syncMidi()
 			lastSentFaders_[i] = faderFeedbackKnown_[i] ? state_.faders[i] : 0xff;
 	}
 	if (!mounted) return;
-
-	// Announced on its own schedule: the deck must be identifiable even when nothing
-	// the host sends ever reaches it.
-	if (millis() - lastIdentityAnnounceAt_ >= RebelDeckIdentity::kAnnounceIntervalMs) {
-		lastIdentityAnnounceAt_ = millis();
-		sendIdentityReply();
-	}
 
 	const auto &map = presetStore_.currentPreset().midiMap;
 
