@@ -49,7 +49,11 @@ for (const entry of entries) {
   }
   await cp(from, join(target, entry), {
     recursive: true,
-    filter: (path) => !/[\\/]\.pio[\\/]|__pycache__|\.pyc$/.test(path),
+    // Generated headers belong to a configuration: shipping a stale set means the
+    // bundled project starts with someone else's pin map.
+    filter: (path) =>
+      !/[\\/]\.pio[\\/]|__pycache__|\.pyc$/.test(path) &&
+      !/rebeldeck_(common|board0|board1|controls|obs)_config\.h$/.test(path),
   })
 }
 
