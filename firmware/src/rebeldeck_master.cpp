@@ -526,7 +526,12 @@ void MasterApp::appendSysExByte(uint8_t byte)
 bool MasterApp::handleSysEx(const uint8_t *data, size_t size)
 {
 	if (!RebelDeckIdentity::isIdentityRequest(data, size)) return false;
+	sendIdentityReply();
+	return true;
+}
 
+void MasterApp::sendIdentityReply()
+{
 	// The nine behavioural flags, as compiled: the configurator compares these with
 	// the toggles on screen, so a build that dropped a subsystem says so.
 	uint16_t flags = 0;
@@ -545,7 +550,6 @@ bool MasterApp::handleSysEx(const uint8_t *data, size_t size)
 					      uint8_t(REBELDECK_CONTRACT_VERSION));
 	// false = the payload already carries the manufacturer byte; the library adds F0/F7.
 	USBMIDI.sendSysEx(RebelDeckIdentity::kReplyPayload, reply, false);
-	return true;
 }
 
 void MasterApp::syncMidi()
@@ -562,6 +566,14 @@ void MasterApp::syncMidi()
 			lastSentFaders_[i] = faderFeedbackKnown_[i] ? state_.faders[i] : 0xff;
 	}
 	if (!mounted) return;
+
+	// Announced on its own schedule: the deck must be identifiable even when nothing
+	// the host sends ever reaches it.
+	if (millis() - lastIdentityAnnounceAt_ >= RebelDeckIdentity::kAnnounceIntervalMs) {
+		lastIdentityAnnounceAt_ = millis();
+		sendIdentityReply();
+	}
+
 	const auto &map = presetStore_.currentPreset().midiMap;
 
 	for (uint8_t i = 0; i < 6; ++i) {

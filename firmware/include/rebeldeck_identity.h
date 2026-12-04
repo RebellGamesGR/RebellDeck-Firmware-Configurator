@@ -37,6 +37,11 @@ inline constexpr uint8_t kFirmwarePatch = 0;
 // Manufacturer, vendor, command, version (3), contract, revision (4), flags (2).
 inline constexpr size_t kReplyPayload = 14;
 
+// The deck also announces itself unprompted: a host that cannot write to the
+// device — one direction wired, a permission never granted, a driver that drops
+// SysEx — still hears the deck, because this is the direction that works.
+inline constexpr uint32_t kAnnounceIntervalMs = 2000;
+
 // Flag bits, in the order the configurator lists them.
 inline constexpr uint8_t kFlagBootAnim = 1u << 0;
 inline constexpr uint8_t kFlagDisplayMenu = 1u << 1;

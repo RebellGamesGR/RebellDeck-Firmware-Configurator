@@ -10,7 +10,7 @@
 using namespace RebelDeck;
 void require(bool ok,const char*message){if(!ok)throw std::runtime_error(message);}
 void reset(){fakeNow=6000;fakeReadBits=10;fakeDigital.fill(HIGH);fakeAnalog.fill(4095);Wire=FakeWire{};EEPROM=FakeEEPROM{};TinyUSBDevice.online=true;g_usbMidi.rx.clear();g_usbMidi.tx.clear();g_usbMidi.attempts=0;g_usbMidi.acceptWrites=true;g_tft.prints.clear();}
-void init(MasterApp&a){g_master=&a;a.presetStore_.begin();a.setupState();a.setupUsb();g_usbMidi.tx.clear();}
+void init(MasterApp&a){g_master=&a;a.presetStore_.begin();a.setupState();a.setupUsb();a.lastIdentityAnnounceAt_=fakeNow;g_usbMidi.tx.clear();}
 void adc(){MasterApp a;a.setupInputs();require(fakeReadBits==12,"master must set ADC to 12 bits before reading");a.presetStore_.begin();a.setupState();a.updateLocalFaders();for(int i=0;i<3;++i)require(a.state_.faders[i]==127,"full travel must reach MIDI127");}
 void midi_silence(){MasterApp a;init(a);a.selfTestMode_=true;g_usbMidi.rx={0x91,60,127};for(int i=0;i<8&&!g_usbMidi.rx.empty();++i){fakeNow+=2;a.readMidi();}require(g_usbMidi.rx.empty(),"receive path must process input");require(g_usbMidi.tx.empty(),"incoming MIDI must never echo, including self-test/wrong channel");}
 void usb_recovery(){MasterApp a;init(a);a.state_.faders[0]=42;TinyUSBDevice.online=false;a.syncMidi();require(g_usbMidi.attempts==0,"unmounted sync must not attempt writes");TinyUSBDevice.online=true;a.syncMidi();require(g_usbMidi.tx.size()==9&&g_usbMidi.tx[2]==42,"mount must send all valid fader state");g_usbMidi.tx.clear();g_usbMidi.acceptWrites=false;a.state_.faders[0]=43;a.syncMidi();require(a.lastSentFaders_[0]==42,"failed enqueue must not advance sent cache");g_usbMidi.acceptWrites=true;a.syncMidi();require(g_usbMidi.tx==std::vector<uint8_t>({0xB0,21,43}),"failed message must retry unchanged");g_usbMidi.tx.clear();TinyUSBDevice.online=false;a.syncMidi();TinyUSBDevice.online=true;a.syncMidi();require(g_usbMidi.tx.size()==9,"new USB session must resynchronise unchanged faders");}
@@ -50,6 +50,22 @@ void feature_eeprom(){MasterApp a;init(a);require(a.presetStore_.save()==bool(::
 void feature_screensaver(){MasterApp a;init(a);fakeNow+=Config::kScreensaverIdleMs+1000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");}
 
 // The configurator asks this over SysEx to learn what the board is running.
+void identity_announced_on_its_own(){
+ MasterApp a;init(a);a.lastIdentityAnnounceAt_=0;g_usbMidi.tx.clear();
+ static const std::vector<uint8_t> head={0xF0,0x7D,'R','D',0x02};
+ auto announces=[&](){return std::search(g_usbMidi.tx.begin(),g_usbMidi.tx.end(),head.begin(),head.end())!=g_usbMidi.tx.end();};
+ a.syncMidi();
+ require(announces(),"a mounted deck must announce itself unprompted");
+ g_usbMidi.tx.clear();
+ a.syncMidi();
+ require(!announces(),"announcement must not repeat within its interval");
+ fakeNow+=RebelDeckIdentity::kAnnounceIntervalMs;
+ a.syncMidi();
+ require(announces(),"announcement must repeat after its interval");
+ TinyUSBDevice.online=false;g_usbMidi.tx.clear();a.syncMidi();
+ require(!announces(),"an unmounted deck must not announce");
+}
+
 void identity_request_is_answered(){
  MasterApp a;init(a);g_usbMidi.tx.clear();
  static const uint8_t request[]={RebelDeckIdentity::kManufacturer,RebelDeckIdentity::kVendorA,RebelDeckIdentity::kVendorB,RebelDeckIdentity::kCommandRequest};
@@ -82,7 +98,7 @@ void identity_request_arrives_over_midi_input(){
  require(g_usbMidi.tx.size()==RebelDeckIdentity::kReplyPayload+2,"the answer is not a full reply");
 }
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

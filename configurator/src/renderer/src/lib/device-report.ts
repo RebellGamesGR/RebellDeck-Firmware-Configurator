@@ -93,7 +93,7 @@ function describeSilence(input: any): string {
   return `Sent the request on "${input?.name || 'unknown port'}"${connection} and waited; nothing arrived.`
 }
 
-export async function readDeviceReport(timeoutMs = 4000): Promise<DeviceReportResult> {
+export async function readDeviceReport(timeoutMs = 5000): Promise<DeviceReportResult> {
   const midi = (navigator as any)?.requestMIDIAccess
   if (typeof midi !== 'function') {
     return { ok: false, reason: 'This build has no Web MIDI support, so it cannot ask the deck.' }
@@ -163,7 +163,7 @@ export async function readDeviceReport(timeoutMs = 4000): Promise<DeviceReportRe
           detail:
             (heard > 0
               ? 'It is probably running firmware older than 1.9.0, which has no handshake to answer with. '
-              : 'It may be running firmware older than 1.9.0, or another program (OBS with obs-midi-mg) may be holding the MIDI port. ') +
+              : 'It may be running firmware older than 1.9.4, or another program (OBS with obs-midi-mg) may be holding the MIDI port. The deck announces itself every two seconds, so five seconds of silence means it is not reaching this app at all. ') +
             describe(),
         }),
       timeoutMs

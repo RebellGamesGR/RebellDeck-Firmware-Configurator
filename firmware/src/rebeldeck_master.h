@@ -12,6 +12,8 @@ public:
 	void handleControl(byte channel, byte control, byte value);
 	/** Answer the identity SysEx with version, contract, revision and feature flags. */
 	bool handleSysEx(const uint8_t *data, size_t size);
+	/** Send the identity reply, whether asked or unprompted. */
+	void sendIdentityReply();
 	void appendSysExByte(uint8_t byte);
 
 private:
@@ -92,6 +94,7 @@ private:
 	// to say "a SysEx starts", so the leading F0 is implied by the packet code.
 	uint8_t sysexBuffer_[64] = {};
 	uint8_t sysexLength_ = 0;
+	uint32_t lastIdentityAnnounceAt_ = 0;
 	uint8_t encoderState_ = 3;
 	int8_t encoderAccum_ = 0;
 	bool encoderButtonPrev_ = true;
