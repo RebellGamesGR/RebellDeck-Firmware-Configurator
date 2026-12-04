@@ -817,21 +817,35 @@ export default function App() {
   const readConnectedDeck = useCallback(async () => {
     setDeviceState({ status: 'reading' })
     let expected: string | null = null
+    let expectedError: string | null = null
     try {
       const paths = await window.electron.app.getPaths()
       const generatorPath = `${paths.resources}\generator\cli.py`
       const pythonExe = `${paths.resources}\runtime\python\python.exe`
-      const bundled = (await window.electron.fs.readFile(pythonExe) as any)?.success
-      const res = await window.electron.process.spawn(
-        bundled ? pythonExe : 'python',
-        [generatorPath, '--config', '-', '--revision-only'],
-        { input: JSON.stringify(config, null, 2) }
-      )
-      const match = /0x[0-9A-Fa-f]{8}/.exec(res.stdout || '')
-      // Same shape as the report's revisionHex: 0x plus eight upper-case digits.
-      if (res.code === 0 && match) expected = '0x' + match[0].slice(2).toUpperCase()
-    } catch {
+      // Try the interpreter that ships with the app first: whether 'python' exists on
+      // the user's PATH is not something this feature should depend on.
+      for (const exe of [pythonExe, 'python']) {
+        try {
+          const res = await window.electron.process.spawn(
+            exe,
+            [generatorPath, '--config', '-', '--revision-only'],
+            { input: JSON.stringify(config, null, 2) }
+          )
+          const match = /0x[0-9A-Fa-f]{8}/.exec(res.stdout || '')
+          if (res.code === 0 && match) {
+            // Same shape as the report's revisionHex: 0x plus eight upper-case digits.
+            expected = '0x' + match[0].slice(2).toUpperCase()
+            break
+          }
+          const lastLine = (res.stderr || res.stdout || '').trim().split(/\r?\n/).pop() || ''
+          expectedError = `the generator exited ${res.code}${lastLine ? `: ${lastLine}` : ''}`
+        } catch (error: any) {
+          expectedError = `could not run ${exe}: ${error?.message || error}`
+        }
+      }
+    } catch (error: any) {
       // a missing revision is reported as such, not as a failure to read the board
+      expectedError = String(error?.message || error)
     }
 
     const result = await readDeviceReport()
@@ -841,7 +855,7 @@ export default function App() {
       setDeviceState({ status: 'error', message: result.reason, detail: result.detail })
       return
     }
-    setDeviceState({ status: 'ready', report: result.report, device: result.device, expected })
+    setDeviceState({ status: 'ready', report: result.report, device: result.device, expected, expectedError })
   }, [config])
 
   // Does the shipped prebuilt image still describe the config on screen? The

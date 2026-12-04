@@ -7,7 +7,7 @@ export type DeviceReportState =
   | { status: 'idle' }
   | { status: 'reading' }
   | { status: 'error'; message: string; detail?: string }
-  | { status: 'ready'; report: Report; device: string; expected: string | null }
+  | { status: 'ready'; report: Report; device: string; expected: string | null; expectedError?: string | null }
 
 /**
  * Ask the connected deck what it is running and compare it with the configuration
@@ -61,9 +61,14 @@ export function DeviceReport({ state, onRead }: { state: DeviceReportState; onRe
                 : `The board was built from a different configuration (this one is ${state.expected}). Reflash to align it.`}
             </p>
           ) : (
-            <p className="text-[11px] leading-snug text-muted-foreground">
-              This configuration has no revision yet — fix any validation error, then read again.
-            </p>
+            <div className="space-y-1">
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                This configuration has no revision yet — fix any validation error, then read again.
+              </p>
+              {state.expectedError && (
+                <p className="text-[10px] leading-snug text-amber-500">{state.expectedError}</p>
+              )}
+            </div>
           )}
 
           {state.report.missing.length > 0 ? (
