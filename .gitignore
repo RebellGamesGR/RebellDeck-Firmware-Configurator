@@ -33,3 +33,11 @@ configurator/build-resources/firmware/
 
 # Generated per architecture by scripts/build_uf2.py
 build-resources/uf2/
+
+# Generated per configuration by generator/cli.py — never committed, so a build
+# in the working tree cannot be staged by `git add -A` and CI never sees them.
+firmware/include/rebeldeck_common_config.h
+firmware/include/rebeldeck_board0_config.h
+firmware/include/rebeldeck_board1_config.h
+firmware/include/rebeldeck_controls_config.h
+firmware/include/rebeldeck_obs_config.h
