@@ -102,7 +102,11 @@ void MasterApp::setup()
 	setupInputs();
 	setupLinkLed();
 	delay(Config::kSelfTestBootHoldMs);
-	selfTestMode_ = digitalRead(Config::kEncoderButtonPin) == LOW;
+	// Self-test is entered by holding the encoder button at boot. With no encoder the
+	// pin is 255 and reads low, which used to boot every fitless deck into diagnostics.
+	selfTestMode_ = false;
+	if constexpr (Config::kEncoderPresent)
+		selfTestMode_ = digitalRead(Config::kEncoderButtonPin) == LOW;
 	presetStore_.begin();
 	setupState();
 	setupDisplay();
@@ -246,7 +250,7 @@ void MasterApp::setupI2c()
 void MasterApp::setupInputs()
 {
 	analogReadResolution(12);
-	for (uint8_t i = 0; i < 3; ++i) {
+	for (uint8_t i = 0; i < Config::kMasterFaderCount; ++i) {
 		pinMode(Config::kMasterFaderPins[i], INPUT);
 		localFaderFiltered_[i] = analogRead(Config::kMasterFaderPins[i]);
 		const uint8_t midi =
@@ -261,13 +265,15 @@ void MasterApp::setupInputs()
 		digitalWrite(Config::kWhiteLedPins[i], LOW);
 	}
 
-	pinMode(Config::kEncoderPinA, INPUT_PULLUP);
-	pinMode(Config::kEncoderPinB, INPUT_PULLUP);
-	pinMode(Config::kEncoderButtonPin, INPUT_PULLUP);
-	encoderState_ = uint8_t((digitalRead(Config::kEncoderPinA) == HIGH ? 2 : 0) |
-				(digitalRead(Config::kEncoderPinB) == HIGH ? 1 : 0));
-	encoderAccum_ = 0;
-	encoderButtonPrev_ = digitalRead(Config::kEncoderButtonPin);
+	if constexpr (Config::kEncoderPresent) {
+		pinMode(Config::kEncoderPinA, INPUT_PULLUP);
+		pinMode(Config::kEncoderPinB, INPUT_PULLUP);
+		pinMode(Config::kEncoderButtonPin, INPUT_PULLUP);
+		encoderState_ = uint8_t((digitalRead(Config::kEncoderPinA) == HIGH ? 2 : 0) |
+					(digitalRead(Config::kEncoderPinB) == HIGH ? 1 : 0));
+		encoderAccum_ = 0;
+		encoderButtonPrev_ = digitalRead(Config::kEncoderButtonPin);
+	}
 }
 
 void MasterApp::setupLinkLed()
@@ -317,7 +323,7 @@ void MasterApp::processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t 
 
 void MasterApp::updateLocalFaders()
 {
-	for (uint8_t i = 0; i < 3; ++i) {
+	for (uint8_t i = 0; i < Config::kMasterFaderCount; ++i) {
 		const uint16_t raw = analogRead(Config::kMasterFaderPins[i]);
 		localFaderFiltered_[i] = (localFaderFiltered_[i] * ((1U << Config::kFaderFilterShift) - 1U) + raw) >>
 					 Config::kFaderFilterShift;
@@ -329,6 +335,9 @@ void MasterApp::updateLocalFaders()
 
 void MasterApp::updateEncoder()
 {
+	// No encoder fitted: nothing to read, and pin 255 reads low forever, which the
+	// quadrature table would interpret as endless rotation.
+	if constexpr (!Config::kEncoderPresent) return;
 	// kFeatureEncoderNav off: the knob is a mechanical part that is not wired to
 	// the UI, so its edges are ignored rather than half-tracked.
 	if constexpr (!::kFeatureEncoderNav) return;
@@ -375,6 +384,7 @@ void MasterApp::updateEncoder()
 
 void MasterApp::updateButtonHold()
 {
+	if constexpr (!Config::kEncoderPresent) return;
 	const bool pressed = digitalRead(Config::kEncoderButtonPin) == LOW;
 	if (pressed) lastActivityAt_ = millis();
 

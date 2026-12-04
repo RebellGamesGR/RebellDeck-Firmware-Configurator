@@ -60,6 +60,12 @@ inline constexpr uint16_t kMidiReadMs = 2;
 inline constexpr uint16_t kFaderSendIntervalMs = 10;
 
 // ===== Encoder (Board 0) =====
+// A component switched off in the configuration compiles to pin 255 and a count of
+// zero. The firmware must not touch those pins: reading one returns low, and a deck
+// that reads its (absent) encoder button low at boot starts in diagnostics, where it
+// sends no MIDI at all.
+inline constexpr bool kEncoderPresent = kBoard0EncoderPinBtn != 255;
+inline constexpr uint8_t kMasterFaderCount = kBoard0FaderCount > 3 ? 3 : kBoard0FaderCount;
 inline constexpr uint8_t kEncoderPinA = kBoard0EncoderPinA;
 inline constexpr uint8_t kEncoderPinB = kBoard0EncoderPinB;
 inline constexpr uint8_t kEncoderButtonPin = kBoard0EncoderPinBtn;
