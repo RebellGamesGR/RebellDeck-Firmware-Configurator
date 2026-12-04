@@ -1,6 +1,49 @@
-# RebellDeck Firmware Configurator v1.9.2
+# RebellDeck Firmware Configurator v1.9.13
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v1.9.13
+
+- **Documentation only** — the binary is functionally identical to v1.9.12. This
+  records what the last twelve releases actually fixed, because the story matters
+  more than the diff: the device report now works on a real board end to end.
+
+## What's New in v1.9.12
+
+- **The app computes the configuration revision itself.** Asking
+  `generator/cli.py` for it made a packaged app depend on an interpreter, on a path
+  inside its own installer and on an IPC round trip, which failed with a path error
+  the user could do nothing about. `lib/config-revision.ts` reproduces the CRC exactly
+  — same values, same order, and Python's `str()` for the booleans the MIDI mappings
+  carry — and `tests/config-revision.test.cjs` asserts it agrees with the generator for
+  every shipped configuration, and pins the revision a real deck reported: `0x294F7CA9`.
+
+## What's New in v1.9.10
+
+- **The installer was packaging a renderer from hours earlier.** `build:installer`
+  never ran `electron-vite build`, so electron-builder shipped whatever sat in `out/`
+  — the same panel, with the same wording, release after release, while the fixes were
+  only ever in source. It now builds the renderer first, and
+  `scripts/assert-fresh-renderer.mjs` refuses to package when any renderer source is
+  newer than the bundle, naming the file that is newer.
+
+## What's New in v1.9.9
+
+- **The deck reports itself as plain channel messages as well as SysEx.** On Windows
+  the SysEx reply arrives as a malformed short message — the revision bytes delivered
+  as if they were note-ons — so the deck now also sends the same ten bytes as control
+  changes: `CC 63 127` starts a report, then two nibbles per byte on `CC 64`, on
+  channel 16. The app decodes either form and takes whichever arrives.
+- **The announcement no longer depends on application state.** It lived in `syncMidi`,
+  which returns early in self-test mode, so the channel that exists to report the
+  deck's condition was silenced by the fault it was meant to report. It now runs from
+  the loop, every two seconds, whatever the screen is doing.
+- Firmware side over v1.9.3 to v1.9.8: the deck reads USB packets and reassembles
+  SysEx itself (the transport's byte stream strips the leading `F0`, which is why an
+  incoming request could never be parsed), fader updates are capped at one batch per
+  ten milliseconds (an unconnected ADC pin was putting seven hundred messages a second
+  on the wire and truncating the reply), and a build with no encoder no longer boots
+  into diagnostics by reading pin 255 as a held button.
 
 ## What's New in v1.9.2
 
@@ -288,7 +331,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.3.5.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-1.9.13.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -386,6 +429,12 @@ I²C bus, USB MIDI identity, feature flags and the OBS MIDI-MG profile.
 - **Firmware Project** — pick your RebellDeck firmware checkout (the folder with `platformio.ini`); the generated
   headers are copied into its `include/` folder
 - **Build & Flash** — PlatformIO compiles `master` (and `slave` on dual architectures) and uploads over USB
+- **Read deck** — asks the connected board what it is running and compares it with the configuration on
+  screen: firmware version, contract, config revision and the nine behavioural features. The deck announces
+  itself every two seconds as well, so the read succeeds even if the board cannot hear the app. A green line
+  means the board was built from exactly this configuration; amber shows both revisions and asks you to
+  reflash. Nothing needs Python: the expected revision is computed in the app and pinned to the generator by
+  a test.
 
 Put the boards in BOOTSEL mode before flashing.
 
@@ -494,8 +543,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.3.5.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.3.5.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.9.13.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-1.9.13.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

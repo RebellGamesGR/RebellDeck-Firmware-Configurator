@@ -6,7 +6,7 @@ request, the deck replies with its version, the contract it was built against, t
 config revision it compiled with, and which behavioural features are actually
 compiled in.
 
-Defined in `include/rebeldeck_identity.h`; answered by `MasterApp::handleSysEx`.
+Defined in `include/rebeldeck_identity.h`; answered by `MasterApp::sendIdentityReply`.
 
 ## Messages
 
@@ -38,7 +38,26 @@ the chain is never answered.
 The handshake does not depend on the `midi_input` feature flag: the byte pump in
 `MasterApp::readMidi` always runs, and the flag decides whether note and CC feedback
 is *applied* in the callbacks. A build that ignores OBS feedback can still answer —
-that is a diagnostic channel, not a feature.
+that is a diagnostic channel, not a feature. It does not depend on application state
+either: the announcement runs from `MasterApp::loop`, so a deck in self-test, or with
+a menu cycling, still says what it is.
+
+## Two transports, because one is not reliable
+
+The deck announces itself every two seconds while mounted and answers a request when
+it hears one. The same ten facts go out twice, because on Windows the SysEx arrives
+mangled — the revision bytes delivered as if they were note-ons, with one MIM_ERROR,
+and no long message ever appearing:
+
+```
+CC 63 127          start of a report        (channel 16, status 0xBF)
+CC 64 <nibble>     two nibbles per byte, high nibble first
+                   bytes: version 3, contract 1, revision 4, flags 2
+```
+
+The app accepts either form and takes whichever arrives first
+(`parseIdentityReply` / `parseCompactReport` in
+`configurator/src/renderer/src/lib/device-report.ts`).
 
 ## Host side
 
@@ -48,26 +67,30 @@ true})`), which needs no native module; Electron grants the MIDI permissions in
 `configurator/src/renderer/src/lib/device-report.ts`, which accepts the payload with
 or without the F0/F7 framing because browsers differ.
 
-The expected revision comes from `generator/cli.py --revision-only`, so the
-comparison uses the same CRC the generator emits into the headers — one
-implementation, no second definition to drift.
+The expected revision is computed in the app (`lib/config-revision.ts`), not asked of
+the Python generator at run time: a packaged application should not need an interpreter
+and a path inside its own installer to hash a configuration. The value is the same CRC
+the generator emits into the headers, and
+`configurator/tests/config-revision.test.cjs` asserts the two agree for every shipped
+configuration.
 
-## What is proved, and what is not
+## What is proved
 
 - `firmware/scripts/test_master.py` asserts the reply byte for byte: framing,
-  version, contract, revision and the flag word for a default build, and that an
-  unknown SysEx produces no traffic.
+  version, contract, revision and the flag word for a default build; that an unknown
+  SysEx produces no traffic; that the announcement fires unprompted, does not repeat
+  inside its interval, repeats after it, stays silent when unmounted, and still fires
+  in self-test.
 - `configurator/tests/device-report.test.cjs` asserts the request bytes and that
   the parser accepts framed and bare replies, refuses a wrong vendor or command,
-  and reports missing features.
-- The app path was exercised against a simulated port that answers the request:
-  the panel showed firmware 2.0.0, contract 1, revision 0x294F7CA9 and "built from
-  this configuration".
-
-**Not yet verified on hardware.** No board has answered this request over a real
-cable, and the Web MIDI permission has not been tested in a packaged build. If the
-panel reports "no RebellDeck MIDI port found" on real hardware, check the device
-name Windows enumerates before assuming the handshake is wrong.
+  reports missing features, and decodes the compact report.
+- `configurator/tests/read-compact.test.cjs` drives the whole read path against a
+  simulated port that speaks the compact report — permission, port matching, message
+  handling and decoding, the way the app does it.
+- **Verified on hardware.** A dual-Pico carrier reported firmware 2.0.0, contract 1,
+  revision 0x294F7CA9 and flags 0x01FF — three reports in seven seconds with nothing
+  sent — and the app matched it against its own configuration and showed the green
+  "built from this configuration".
 
 ## Transport
 
