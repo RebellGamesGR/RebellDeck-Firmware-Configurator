@@ -18,6 +18,7 @@
       "src/rebeldeck_master.cpp",
       "src/rebeldeck_master.h",
       "src/rebeldeck_preset.cpp",
+      "tests/host/stubs/Adafruit_TinyUSB.h",
       "tests/host/test_master.cpp",
       "tests/slave/test_slave.cpp"
     ]

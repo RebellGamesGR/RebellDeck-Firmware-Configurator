@@ -477,16 +477,50 @@ void MasterApp::setSlaveOnline(bool online)
 
 void MasterApp::readMidi()
 {
-	// kFeatureMidiInput off: nothing is parsed, so feedback never reaches the
-	// state machine and the panel cannot claim to know what OBS is doing.
-	// The byte pump runs whatever kFeatureMidiInput says: it is transport. The
-	// flag decides whether note and CC feedback is *applied*, in the callbacks —
-	// otherwise a build with MIDI input off could not even answer this handshake.
+	// The byte pump is transport and runs whatever kFeatureMidiInput says: the flag
+	// decides, in the callbacks, whether note and CC feedback is applied.
 	if (millis() - lastMidiReadAt_ < Config::kMidiReadMs) return;
 	lastMidiReadAt_ = millis();
-	// The library parses one byte per read; false can mean an incomplete message.
-	// Bound work per loop without stopping at the first incomplete message.
-	for (uint8_t i = 0; i < 64 && g_usbMidi.available() > 0; ++i) USBMIDI.read();
+
+	// Packets, not bytes. On a USB MIDI device the transport's stream API returns
+	// the payload with the leading F0 stripped, because the packet's code index
+	// already said a SysEx had started — so a MIDI library reading that stream can
+	// never parse an incoming SysEx. The request would arrive as "7D 52 44 01 F7",
+	// look like stray data with no status, and be dropped in silence. Reassembling
+	// from packets is what makes the deck answer at all.
+	uint8_t packet[4];
+	for (uint8_t i = 0; i < 64 && g_usbMidi.readPacket(packet); ++i)
+	{
+		switch (packet[0] & 0x0f)
+		{
+		case 0x04: // SysEx starts or continues, three bytes
+			if (sysexLength_ == 0) sysexBuffer_[sysexLength_++] = 0xf0;
+			appendSysExByte(packet[1]);
+			appendSysExByte(packet[2]);
+			appendSysExByte(packet[3]);
+			break;
+		case 0x05: appendSysExByte(packet[1]); break;
+		case 0x06: appendSysExByte(packet[1]); appendSysExByte(packet[2]); break;
+		case 0x07: appendSysExByte(packet[1]); appendSysExByte(packet[2]); appendSysExByte(packet[3]); break;
+		case 0x08: onMidiNoteOff((packet[1] & 0x0f) + 1, packet[2], packet[3]); break;
+		case 0x09: onMidiNoteOn((packet[1] & 0x0f) + 1, packet[2], packet[3]); break;
+		case 0x0b: onMidiControlChange((packet[1] & 0x0f) + 1, packet[2], packet[3]); break;
+		default: break; // program change, pitch bend, aftertouch: not used
+		}
+	}
+}
+
+void MasterApp::appendSysExByte(uint8_t byte)
+{
+	if (sysexLength_ >= sizeof(sysexBuffer_))
+	{
+		sysexLength_ = 0; // malformed: a message longer than the buffer is dropped
+		return;
+	}
+	sysexBuffer_[sysexLength_++] = byte;
+	if (byte != 0xf7) return;
+	if (g_master) g_master->handleSysEx(sysexBuffer_, sysexLength_);
+	sysexLength_ = 0;
 }
 
 bool MasterApp::handleSysEx(const uint8_t *data, size_t size)

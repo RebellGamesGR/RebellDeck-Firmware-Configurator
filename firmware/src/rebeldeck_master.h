@@ -12,6 +12,7 @@ public:
 	void handleControl(byte channel, byte control, byte value);
 	/** Answer the identity SysEx with version, contract, revision and feature flags. */
 	bool handleSysEx(const uint8_t *data, size_t size);
+	void appendSysExByte(uint8_t byte);
 
 private:
 	void setupUsb();
@@ -87,6 +88,10 @@ private:
 	uint32_t lastUiRefreshAt_ = 0;
 	uint32_t lastSlavePollAt_ = 0;
 	uint32_t lastMidiReadAt_ = 0;
+	// USB MIDI packets are reassembled here: the transport's byte stream has no way
+	// to say "a SysEx starts", so the leading F0 is implied by the packet code.
+	uint8_t sysexBuffer_[64] = {};
+	uint8_t sysexLength_ = 0;
 	uint8_t encoderState_ = 3;
 	int8_t encoderAccum_ = 0;
 	bool encoderButtonPrev_ = true;
