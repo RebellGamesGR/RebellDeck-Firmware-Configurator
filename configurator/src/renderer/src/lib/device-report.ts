@@ -79,7 +79,7 @@ export function parseIdentityReply(data: ArrayLike<number>): DeviceReport | null
 
 export type DeviceReportResult =
   | { ok: true; report: DeviceReport; device: string }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; detail?: string }
 
 /**
  * Open the first RebellDeck MIDI port, ask, and wait briefly for the reply.
@@ -87,6 +87,12 @@ export type DeviceReportResult =
  * Everything here can fail for ordinary reasons — no Web MIDI, no permission, no
  * board plugged in — so the caller gets a reason rather than an exception.
  */
+/** What to say when nothing came back at all. */
+function describeSilence(input: any): string {
+  const connection = input?.connection ? ` (port state: ${input.connection})` : ''
+  return `Sent the request on "${input?.name || 'unknown port'}"${connection} and waited; nothing arrived.`
+}
+
 export async function readDeviceReport(timeoutMs = 1500): Promise<DeviceReportResult> {
   const midi = (navigator as any)?.requestMIDIAccess
   if (typeof midi !== 'function') {
@@ -101,43 +107,90 @@ export async function readDeviceReport(timeoutMs = 1500): Promise<DeviceReportRe
     return { ok: false, reason: `Web MIDI is unavailable: ${name}.` }
   }
 
-  const ports = [...(access.inputs?.values?.() || [])]
-  const outputs = [...(access.outputs?.values?.() || [])]
-  const input = ports.find((port: any) => /rebell/i.test(port.name || ''))
-  const output = outputs.find((port: any) => /rebell/i.test(port.name || ''))
+  const allInputs = [...(access.inputs?.values?.() || [])]
+  const allOutputs = [...(access.outputs?.values?.() || [])]
+  const looksLikeDeck = (port: any) => /rebell|deck/i.test(`${port?.name || ''} ${port?.manufacturer || ''}`)
 
-  if (!input || !output) {
-    return { ok: false, reason: 'No RebellDeck MIDI port found. Plug the master board in and try again.' }
+  let inputs = allInputs.filter(looksLikeDeck)
+  let outputs = allOutputs.filter(looksLikeDeck)
+  // A deck whose name Windows rewrote still deserves an answer: if nothing matches
+  // by name, ask everything and let the reply identify the device.
+  if (inputs.length === 0) inputs = allInputs.filter((port: any) => port.state === 'connected')
+  if (outputs.length === 0) outputs = allOutputs.filter((port: any) => port.state === 'connected')
+
+  const describe = () =>
+    `inputs: ${allInputs.map((p: any) => `${p.name}(${p.state})`).join(', ') || 'none'}; ` +
+    `outputs: ${allOutputs.map((p: any) => `${p.name}(${p.state})`).join(', ') || 'none'}`
+
+  if (outputs.length === 0 || inputs.length === 0) {
+    return { ok: false, reason: `No MIDI port to ask. ${describe()}` }
+  }
+
+  // Web MIDI hands ports over closed; a send works either way but a receive does
+  // not. Opening is what makes onmidimessage fire in Electron.
+  for (const port of [...inputs, ...outputs]) {
+    try {
+      await port.open?.()
+    } catch {
+      /* a port that refuses to open is reported below by its silence */
+    }
   }
 
   return await new Promise<DeviceReportResult>((resolve) => {
     let settled = false
+    let heard = 0
+    const retries: ReturnType<typeof setTimeout>[] = []
     const finish = (result: DeviceReportResult) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      try {
-        input.onmidimessage = null
-      } catch {
-        /* port may already be gone */
+      for (const retry of retries) clearTimeout(retry)
+      for (const port of inputs) {
+        try {
+          port.onmidimessage = null
+        } catch {
+          /* port may already be gone */
+        }
       }
       resolve(result)
     }
 
     const timer = setTimeout(
-      () => finish({ ok: false, reason: 'The deck did not answer. Check it is powered and running a build with this handshake.' }),
+      () =>
+        finish({
+          ok: false,
+          reason: heard > 0 ? 'The deck sent something that is not this reply.' : 'The deck did not answer.',
+          detail:
+            (heard > 0
+              ? 'It is probably running firmware older than 1.9.0, which has no handshake to answer with. '
+              : 'It may be running firmware older than 1.9.0, or another program (OBS with obs-midi-mg) may be holding the MIDI port. ') +
+            describe(),
+        }),
       timeoutMs
     )
 
-    input.onmidimessage = (event: any) => {
-      const report = parseIdentityReply(event?.data)
-      if (report) finish({ ok: true, report, device: input.name || 'RebellDeck' })
+    for (const port of inputs) {
+      port.onmidimessage = (event: any) => {
+        heard += 1
+        const report = parseIdentityReply(event?.data)
+        if (report) finish({ ok: true, report, device: port.name || 'RebellDeck' })
+      }
     }
 
-    try {
-      output.send(IDENTITY_REQUEST)
-    } catch (error: any) {
-      finish({ ok: false, reason: `Could not send to the deck: ${error?.message || error}` })
+    const sendAll = () => {
+      for (const port of outputs) {
+        try {
+          port.send(IDENTITY_REQUEST)
+        } catch {
+          /* one failing port must not stop the others */
+        }
+      }
+    }
+    // Windows MIDI drops the occasional message; three attempts cost nothing and
+    // remove a whole class of "try again" answers.
+    sendAll()
+    for (const delay of [400, 900]) {
+      if (delay < timeoutMs - 100) retries.push(setTimeout(sendAll, delay))
     }
   })
 }

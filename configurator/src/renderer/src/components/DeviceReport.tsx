@@ -6,7 +6,7 @@ import type { DeviceReport as Report } from '../lib/device-report'
 export type DeviceReportState =
   | { status: 'idle' }
   | { status: 'reading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; detail?: string }
   | { status: 'ready'; report: Report; device: string; expected: string | null }
 
 /**
@@ -32,7 +32,12 @@ export function DeviceReport({ state, onRead }: { state: DeviceReportState; onRe
         </Button>
       </div>
 
-      {state.status === 'error' && <p className="text-[11px] leading-snug text-amber-500">{state.message}</p>}
+      {state.status === 'error' && (
+        <div className="space-y-1">
+          <p className="text-[11px] leading-snug text-amber-500">{state.message}</p>
+          {state.detail && <p className="break-words font-mono text-[10px] leading-snug text-muted-foreground">{state.detail}</p>}
+        </div>
+      )}
 
       {state.status === 'ready' && (
         <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">

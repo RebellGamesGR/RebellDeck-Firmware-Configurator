@@ -838,7 +838,7 @@ export default function App() {
     // `in` rather than a boolean discriminant: this project runs with
     // strictNullChecks off, where TS does not narrow the union on `!result.ok`.
     if ('reason' in result) {
-      setDeviceState({ status: 'error', message: result.reason })
+      setDeviceState({ status: 'error', message: result.reason, detail: result.detail })
       return
     }
     setDeviceState({ status: 'ready', report: result.report, device: result.device, expected })
