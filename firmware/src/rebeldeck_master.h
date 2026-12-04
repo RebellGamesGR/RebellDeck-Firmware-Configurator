@@ -95,6 +95,7 @@ private:
 	uint8_t sysexBuffer_[64] = {};
 	uint8_t sysexLength_ = 0;
 	uint32_t lastIdentityAnnounceAt_ = 0;
+	uint32_t lastFaderSendAt_ = 0;
 	uint8_t encoderState_ = 3;
 	int8_t encoderAccum_ = 0;
 	bool encoderButtonPrev_ = true;

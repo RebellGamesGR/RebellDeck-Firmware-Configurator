@@ -576,12 +576,19 @@ void MasterApp::syncMidi()
 
 	const auto &map = presetStore_.currentPreset().midiMap;
 
-	for (uint8_t i = 0; i < 6; ++i) {
-		if (!faderValid_[i]) continue;
-		if (pickupArmed_[i]) continue;
-		if (state_.faders[i] == lastSentFaders_[i]) continue;
-		if (sendMidiMessage(0xb0, map.faderCc[i], state_.faders[i], map.channel))
-			lastSentFaders_[i] = state_.faders[i];
+	// An unconnected or noisy fader input changes on every single loop, which is how
+	// a deck ends up putting seven hundred messages a second on the wire. That fills
+	// the endpoint, and a SysEx write that runs out of room is cut in half — which is
+	// how the identity reply died. Faders go out on a schedule; keys stay immediate.
+	if (millis() - lastFaderSendAt_ >= Config::kFaderSendIntervalMs) {
+		lastFaderSendAt_ = millis();
+		for (uint8_t i = 0; i < 6; ++i) {
+			if (!faderValid_[i]) continue;
+			if (pickupArmed_[i]) continue;
+			if (state_.faders[i] == lastSentFaders_[i]) continue;
+			if (sendMidiMessage(0xb0, map.faderCc[i], state_.faders[i], map.channel))
+				lastSentFaders_[i] = state_.faders[i];
+		}
 	}
 
 	for (uint8_t i = 0; i < 6; ++i) {

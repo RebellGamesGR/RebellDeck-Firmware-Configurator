@@ -55,6 +55,9 @@ inline constexpr uint16_t kObsIdleTimeoutMs = 5000;
 // button press, slave packet or incoming MIDI counts as activity.
 inline constexpr uint32_t kScreensaverIdleMs = 60000;
 inline constexpr uint16_t kMidiReadMs = 2;
+// Outgoing fader updates are capped: a floating ADC pin produces a change on every
+// loop, and a saturated USB endpoint is how a SysEx write is cut in half.
+inline constexpr uint16_t kFaderSendIntervalMs = 10;
 
 // ===== Encoder (Board 0) =====
 inline constexpr uint8_t kEncoderPinA = kBoard0EncoderPinA;
