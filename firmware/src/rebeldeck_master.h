@@ -14,6 +14,8 @@ public:
 	bool handleSysEx(const uint8_t *data, size_t size);
 	/** Send the identity reply, whether asked or unprompted. */
 	void sendIdentityReply();
+	/** The same report as short channel messages, for hosts that mangle SysEx. */
+	void sendCompactIdentity(const uint8_t *reply);
 	/** Announce on a schedule, whatever state the UI is in. */
 	void maybeAnnounceIdentity();
 	void appendSysExByte(uint8_t byte);

@@ -15,6 +15,11 @@ const VENDOR = [0x52, 0x44] // "RD"
 const REPLY_COMMAND = 0x02
 const PAYLOAD_LENGTH = 14
 
+// A compact report: version 3, contract 1, revision 4, flags 2.
+const COMPACT_BYTES = 10
+const COMPACT_CC_START = 0x3f
+const COMPACT_CC_NIBBLE = 0x40
+
 /** Feature names in the order of the flag bits, low byte first. */
 export const FEATURE_BITS = [
   'boot animation',
@@ -38,6 +43,14 @@ export type DeviceReport = {
 }
 
 /** Parse a reply, with or without the F0/F7 framing. Returns null for anything else. */
+/** The same report as ten bytes, for decks whose SysEx arrives mangled. */
+export function parseCompactReport(bytes: ArrayLike<number>): DeviceReport | null {
+  if (!bytes || bytes.length < COMPACT_BYTES) return null
+  const [major, minor, patch, contract, r0, r1, r2, r3, lo, hi] = Array.from(bytes)
+  return parseIdentityReply([MANUFACTURER, VENDOR[0], VENDOR[1], REPLY_COMMAND,
+    major, minor, patch, contract, r0, r1, r2, r3, lo, hi])
+}
+
 export function parseIdentityReply(data: ArrayLike<number>): DeviceReport | null {
   if (!data || data.length < PAYLOAD_LENGTH) return null
 
@@ -169,10 +182,31 @@ export async function readDeviceReport(timeoutMs = 5000): Promise<DeviceReportRe
       timeoutMs
     )
 
+    // The deck also reports itself as plain channel messages, two nibbles per byte,
+    // because on some hosts its SysEx arrives mangled. Both paths are accepted.
+    let nibbles: number[] = []
+
     for (const port of inputs) {
       port.onmidimessage = (event: any) => {
         heard += 1
-        const report = parseIdentityReply(event?.data)
+        const data = event?.data
+        if (data && data[0] === 0xbf) {
+          const control = data[1]
+          const value = data[2]
+          if (control === COMPACT_CC_START) {
+            nibbles = []
+          } else if (control === COMPACT_CC_NIBBLE) {
+            nibbles.push(value & 0x0f)
+            if (nibbles.length === COMPACT_BYTES * 2) {
+              const bytes = []
+              for (let i = 0; i < nibbles.length; i += 2) bytes.push((nibbles[i] << 4) | nibbles[i + 1])
+              const compact = parseCompactReport(bytes)
+              if (compact) finish({ ok: true, report: compact, device: port.name || 'RebellDeck' })
+            }
+          }
+          return
+        }
+        const report = parseIdentityReply(data)
         if (report) finish({ ok: true, report, device: port.name || 'RebellDeck' })
       }
     }

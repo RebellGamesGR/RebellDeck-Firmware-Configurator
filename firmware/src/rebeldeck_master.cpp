@@ -590,7 +590,28 @@ void MasterApp::sendIdentityReply()
 		if (i > 0 && i + count == sizeof(frame)) codeIndex = count == 3 ? 7 : (count == 2 ? 6 : 5);
 		uint8_t packet[4] = {codeIndex, 0, 0, 0};
 		for (uint8_t k = 0; k < count; ++k) packet[1 + k] = frame[i + k];
-		if (!g_usbMidi.writePacket(packet)) return; // endpoint full: try next time
+		if (!g_usbMidi.writePacket(packet)) break; // endpoint full: try next time
+	}
+	sendCompactIdentity(reply);
+}
+
+void MasterApp::sendCompactIdentity(const uint8_t *reply)
+{
+	// The same ten facts as the SysEx, as plain channel messages — a message type the
+	// transport demonstrably delivers on this hardware, where the SysEx comes out
+	// mangled. Ten bytes, two nibbles each, framed by a start marker:
+	//   CC 0x3F 0x7F starts a report, CC 0x40 carries each nibble, high nibble first.
+	// 0xBF is channel 16, chosen because nothing else on the desk uses it.
+	auto send = [](uint8_t cc, uint8_t value) {
+		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
+		g_usbMidi.writePacket(packet);
+	};
+	const uint8_t bytes[10] = {reply[4], reply[5], reply[6], reply[7], reply[8],
+				   reply[9], reply[10], reply[11], reply[12], reply[13]};
+	send(0x3f, 0x7f);
+	for (uint8_t i = 0; i < 10; ++i) {
+		send(0x40, uint8_t(bytes[i] >> 4));
+		send(0x40, uint8_t(bytes[i] & 0x0f));
 	}
 }
 

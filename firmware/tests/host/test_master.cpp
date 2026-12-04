@@ -74,8 +74,12 @@ void identity_request_is_answered(){
  MasterApp a;init(a);g_usbMidi.tx.clear();
  static const uint8_t request[]={RebelDeckIdentity::kManufacturer,RebelDeckIdentity::kVendorA,RebelDeckIdentity::kVendorB,RebelDeckIdentity::kCommandRequest};
  require(a.handleSysEx(request,sizeof(request)),"the identity request must be answered");
- require(g_usbMidi.tx.size()==RebelDeckIdentity::kReplyPayload+2,"reply length changed");
- require(g_usbMidi.tx.front()==0xF0&&g_usbMidi.tx.back()==0xF7,"reply is not framed as SysEx");
+ const size_t frame=RebelDeckIdentity::kReplyPayload+2;
+ require(g_usbMidi.tx.size()>frame,"reply length changed");
+ require(g_usbMidi.tx.size()==frame+21*3,"the reply must also carry the compact report");
+ require(g_usbMidi.tx.front()==0xF0&&g_usbMidi.tx[frame-1]==0xF7,"reply is not framed as SysEx");
+ require(g_usbMidi.tx[frame]==0xBF&&g_usbMidi.tx[frame+1]==0x3F&&g_usbMidi.tx[frame+2]==0x7F,"compact report must start with its marker");
+ require(g_usbMidi.tx[frame+3]==0xBF&&g_usbMidi.tx[frame+4]==0x40,"compact report must carry nibbles");
  require(g_usbMidi.tx[4]==RebelDeckIdentity::kCommandReply,"reply command changed");
  require(g_usbMidi.tx[5]==2&&g_usbMidi.tx[6]==0&&g_usbMidi.tx[7]==0,"firmware version bytes changed");
  require(g_usbMidi.tx[8]==1,"contract version byte changed");
@@ -99,7 +103,8 @@ void identity_request_arrives_over_midi_input(){
  g_usbMidi.rx={0xF0,0x7D,0x52,0x44,0x01,0xF7};
  fakeNow+=2;a.readMidi();
  require(!g_usbMidi.tx.empty(),"a request arriving over MIDI input must be answered");
- require(g_usbMidi.tx.size()==RebelDeckIdentity::kReplyPayload+2,"the answer is not a full reply");
+ const size_t frame=RebelDeckIdentity::kReplyPayload+2;
+ require(g_usbMidi.tx.size()>=frame&&g_usbMidi.tx.front()==0xF0,"the answer is not a full reply");
 }
 int main(int argc,char**argv){
  std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input}};

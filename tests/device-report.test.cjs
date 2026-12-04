@@ -43,7 +43,8 @@ function replyBytes({ major = 2, minor = 0, patch = 0, contract = 1, revision = 
 }
 
 async function main() {
-  const { IDENTITY_REQUEST, parseIdentityReply, FEATURE_BITS } = await load()
+  const mod = await load()
+  const { IDENTITY_REQUEST, parseIdentityReply, FEATURE_BITS } = mod
 
   // 1. The request the app sends --------------------------------------------------------------
 
@@ -92,6 +93,16 @@ async function main() {
   const zero = parseIdentityReply(replyBytes({ revision: 0, flags: 0 }))
   assert.ok(zero)
   assert.strictEqual(zero.revisionHex, '0x00000000')
+
+  // The compact report: ten bytes, two nibbles each, the same facts as the SysEx.
+  const { parseCompactReport } = mod
+  assert.strictEqual(typeof parseCompactReport, 'function', 'the compact decoder must be exported')
+  const compact = parseCompactReport([2, 0, 0, 1, 0xa9, 0x7c, 0x4f, 0x29, 0xff, 0x01])
+  assert.ok(compact, 'a compact report must parse')
+  assert.strictEqual(compact.revisionHex, '0x294F7CA9', 'compact report must carry the revision')
+  assert.strictEqual(compact.firmware, '2.0.0', 'compact report must carry the version')
+  assert.strictEqual(compact.contract, 1, 'compact report must carry the contract')
+  assert.strictEqual(parseCompactReport([2, 0, 0, 1]), null, 'a short compact report must be refused')
 
   console.log('DEVICE-REPORT TEST: PASS')
 }
