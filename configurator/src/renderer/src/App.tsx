@@ -21,6 +21,7 @@ import { cn } from './lib/utils'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
 import { buildObsProfile } from './lib/obs-profile'
+import { configRevisionHex } from './lib/config-revision'
 import { diffConfigs } from './lib/config-diff'
 import { FlashPreview } from './components/FlashPreview'
 import { TemplateGallery } from './components/TemplateGallery'
@@ -819,32 +820,12 @@ export default function App() {
     let expected: string | null = null
     let expectedError: string | null = null
     try {
-      const paths = await window.electron.app.getPaths()
-      const generatorPath = `${paths.resources}\generator\cli.py`
-      const pythonExe = `${paths.resources}\runtime\python\python.exe`
-      // Try the interpreter that ships with the app first: whether 'python' exists on
-      // the user's PATH is not something this feature should depend on.
-      for (const exe of [pythonExe, 'python']) {
-        try {
-          const res = await window.electron.process.spawn(
-            exe,
-            [generatorPath, '--config', '-', '--revision-only'],
-            { input: JSON.stringify(config, null, 2) }
-          )
-          const match = /0x[0-9A-Fa-f]{8}/.exec(res.stdout || '')
-          if (res.code === 0 && match) {
-            // Same shape as the report's revisionHex: 0x plus eight upper-case digits.
-            expected = '0x' + match[0].slice(2).toUpperCase()
-            break
-          }
-          const lastLine = (res.stderr || res.stdout || '').trim().split(/\r?\n/).pop() || ''
-          expectedError = `the generator exited ${res.code}${lastLine ? `: ${lastLine}` : ''}`
-        } catch (error: any) {
-          expectedError = `could not run ${exe}: ${error?.message || error}`
-        }
-      }
+      // Computed here, not asked of the Python generator: a packaged app should not
+      // need an interpreter, a path inside its own installer and an IPC round trip to
+      // hash a configuration. tests/config-revision.test.cjs pins this against the
+      // generator for every shipped configuration.
+      expected = configRevisionHex(config)
     } catch (error: any) {
-      // a missing revision is reported as such, not as a failure to read the board
       expectedError = String(error?.message || error)
     }
 

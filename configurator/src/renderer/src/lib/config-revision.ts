@@ -1,0 +1,105 @@
+/**
+ * The configuration revision, computed the way generator/cli.py computes it.
+ *
+ * The firmware compares this against the value stored in EEPROM and re-seeds its
+ * presets when it changes. The app has to know what its own configuration would
+ * compile to, so it can compare that with what the deck reports.
+ *
+ * This used to be asked of the Python generator at run time, which made a packaged
+ * app depend on an interpreter, a path inside the installer, and an IPC round trip —
+ * three things that can be wrong in ways the user cannot see. A CRC-32 over a fixed
+ * list of values is not one of them. `tests/config-revision.test.cjs` pins this
+ * implementation against the generator for every shipped configuration, so the two
+ * cannot drift apart silently.
+ */
+
+const KEYPAD_LED_DEFAULT = [1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 12, 16, 15, 14, 13]
+
+const MAPPING_FIELDS = ['type', 'channel', 'cc', 'acceleration', 'base_cc', 'base_note', 'invert'] as const
+const MAPPING_GROUPS = ['encoder', 'master_faders', 'slave_faders', 'slave_buttons', 'slave_keypad'] as const
+
+let crcTable: Uint32Array | null = null
+
+/** CRC-32, as zlib computes it. */
+export function crc32(text: string): number {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256)
+    for (let n = 0; n < 256; n += 1) {
+      let c = n
+      for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+      crcTable[n] = c >>> 0
+    }
+  }
+  const bytes = new TextEncoder().encode(text)
+  let crc = 0xffffffff
+  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff]
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+/** Python's str() for the value a JSON config can hold. */
+function pyStr(value: any): string {
+  if (value === undefined || value === null) return 'None'
+  if (value === true) return 'True'
+  if (value === false) return 'False'
+  return String(value)
+}
+
+function mappingValue(config: any, group: string, field: string, fallback: any): any {
+  const maps = config?.midi?.mappings ?? {}
+  const groupMap = maps[group] ?? {}
+  return groupMap[field] === undefined ? fallback : groupMap[field]
+}
+
+/** Per-key notes: slave.keypad.key_notes, else base_note + index, clamped to MIDI. */
+export function keypadNoteMap(config: any, count = 16): number[] {
+  const rawBase = mappingValue(config, 'slave_keypad', 'base_note', 36)
+  const base = Number(rawBase || 36) || 36
+  const explicit: any[] = config?.slave?.keypad?.key_notes ?? []
+  const notes: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    const value = index < explicit.length ? explicit[index] : null
+    const note = typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 127
+      ? value
+      : base + index
+    notes.push(Math.max(0, Math.min(127, note)))
+  }
+  return notes
+}
+
+/** Key to WS2812 pixel; zero means that key lights nothing. */
+export function keypadLedMap(config: any, count = 16): number[] {
+  const explicit: any[] = config?.slave?.keypad?.led_map ?? []
+  const pixels: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    const value = index < explicit.length ? explicit[index] : null
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0) pixels.push(value)
+    else pixels.push(index < KEYPAD_LED_DEFAULT.length ? KEYPAD_LED_DEFAULT[index] : 0)
+  }
+  return pixels
+}
+
+/** The revision a configuration compiles to, as an unsigned 32-bit number. */
+export function configRevision(config: any): number {
+  const midi = config?.midi ?? {}
+  const parts: string[] = [
+    pyStr(midi.channel_base ?? 0),
+    pyStr(midi.vendor_id ?? 0),
+    pyStr(midi.product_id ?? 0),
+    pyStr(midi.usb_product_name ?? ''),
+    pyStr(config?.architecture ?? ''),
+  ]
+
+  for (const group of MAPPING_GROUPS) {
+    const fields = MAPPING_FIELDS.map((field) => `${field}=${pyStr(mappingValue(config, group, field, ''))}`)
+    parts.push(`${group}:${fields.join(',')}`)
+  }
+
+  parts.push('keypad_notes:' + keypadNoteMap(config).join(','))
+  parts.push('keypad_leds:' + keypadLedMap(config).join(','))
+  return crc32(parts.join('|'))
+}
+
+/** The revision in the shape the deck reports: 0x plus eight upper-case digits. */
+export function configRevisionHex(config: any): string {
+  return '0x' + configRevision(config).toString(16).toUpperCase().padStart(8, '0')
+}
