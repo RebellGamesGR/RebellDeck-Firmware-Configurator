@@ -1,7 +1,8 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, session } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } from 'electron'
 import { join, dirname, sep as pathSep } from 'path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, cpSync } from 'fs'
 import { spawn } from 'child_process'
+import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT, normaliseZoomPercent, stepZoomPercent, zoomFactor } from '../shared/ui-zoom'
 
 const isDev = process.env.NODE_ENV === 'development'
 const isPackaged = app.isPackaged
@@ -28,6 +29,47 @@ function getExamplesPath(): string {
   return join(getResourcesPath(), 'examples')
 }
 
+// The text size is a per-user preference, not part of a configuration: it lives
+// in the user's data directory, so it survives app updates and a reinstall, and
+// two Windows accounts keep their own.
+const zoomSettingsPath = () => join(app.getPath('userData'), 'ui-settings.json')
+
+function readZoomPercent(): number {
+  try {
+    const raw = JSON.parse(readFileSync(zoomSettingsPath(), 'utf-8'))
+    return normaliseZoomPercent(raw?.zoomPercent)
+  } catch {
+    // No file yet, or one we cannot parse: 100% is the honest default.
+    return DEFAULT_ZOOM_PERCENT
+  }
+}
+
+function writeZoomPercent(percent: number) {
+  try {
+    mkdirSync(app.getPath('userData'), { recursive: true })
+    writeFileSync(zoomSettingsPath(), JSON.stringify({ zoomPercent: percent }, null, 2), 'utf-8')
+  } catch {
+    /* a preference that cannot be saved must not stop the app from opening */
+  }
+}
+
+let zoomPercent = DEFAULT_ZOOM_PERCENT
+
+/**
+ * The only path by which the text size changes — the toolbar control, a menu
+ * item and startup all funnel through here, so the applied factor, the saved
+ * value and what the renderer shows cannot drift apart.
+ */
+function applyZoom(percent: unknown, persist = true): number {
+  zoomPercent = normaliseZoomPercent(percent)
+  if (persist) writeZoomPercent(zoomPercent)
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setZoomFactor(zoomFactor(zoomPercent))
+    mainWindow.webContents.send('ui:zoomChanged', zoomPercent)
+  }
+  return zoomPercent
+}
+
 let mainWindow: BrowserWindow | null = null
 
 function createWindow() {
@@ -37,6 +79,10 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 720,
     titleBarStyle: 'hidden',
+    // The app draws its own title bar, so the native menu bar stays out of the
+    // way. It is still installed (Alt reveals it) because its items carry the
+    // zoom and reload accelerators.
+    autoHideMenuBar: true,
     titleBarOverlay: {
       color: '#1a1a2e',
       symbolColor: '#ffffff',
@@ -47,6 +93,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Applying the saved text size here, before the first paint, is what stops
+      // the window opening at 100% and jumping to the user's size a frame later.
+      zoomFactor: zoomFactor(zoomPercent),
     },
     icon: join(__dirname, '../../assets/icon.ico'),
     show: false,
@@ -68,6 +117,46 @@ function createWindow() {
   })
 }
 
+/**
+ * A menu exists for two reasons: the accelerators, and a second, familiar way to
+ * change the text size. The menu bar itself is auto-hidden — the app draws its
+ * own title bar — but menu accelerators keep working while it is hidden.
+ *
+ * Chromium's default zoom roles are deliberately absent: they set a zoom *level*
+ * that this app would neither show nor save, so the two would disagree the moment
+ * someone pressed Ctrl+=.
+ */
+function installMenu() {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { label: 'File', submenu: [{ role: 'quit' }] },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' },
+        ],
+      },
+      {
+        label: 'View',
+        submenu: [
+          { label: 'Bigger Text', accelerator: 'CommandOrControl+=', click: () => applyZoom(stepZoomPercent(zoomPercent, +1)) },
+          { label: 'Smaller Text', accelerator: 'CommandOrControl+-', click: () => applyZoom(stepZoomPercent(zoomPercent, -1)) },
+          { label: 'Default Text Size', accelerator: 'CommandOrControl+0', click: () => applyZoom(DEFAULT_ZOOM_PERCENT) },
+          { type: 'separator' },
+          { role: 'reload' },
+          { role: 'toggleDevTools' },
+        ],
+      },
+    ])
+  )
+}
+
 app.whenReady().then(() => {
   // Web MIDI is how the renderer asks the deck what it is running. Electron refuses
   // the request by default, and SysEx needs its own permission, so grant the MIDI
@@ -76,7 +165,9 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(allowMidi(String(permission))))
   session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowMidi(String(permission)))
 
+  zoomPercent = readZoomPercent()
   createWindow()
+  installMenu()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -241,6 +332,11 @@ ipcMain.handle('firmware:flashUf2', async (_, arch: string, envs: string[]) => {
   return { success: true, copied }
 })
 
+// Text size. The renderer asks on mount so it shows what the window actually
+// opened at, rather than assuming 100%.
+ipcMain.handle('ui:getZoom', () => ({ percent: zoomPercent, presets: [...ZOOM_PRESETS] }))
+ipcMain.handle('ui:setZoom', (_, percent) => ({ percent: applyZoom(percent) }))
+
 ipcMain.handle('app:getPaths', () => {
   return {
     userData: app.getPath('userData'),
@@ -250,6 +346,9 @@ ipcMain.handle('app:getPaths', () => {
     generator: getGeneratorPath(),
     schema: getSchemaPath(),
     examples: getExamplesPath(),
+    // The renderer prints this in the title bar: a beta the user can identify from
+    // a screenshot, instead of a number they have to guess from the installer name.
+    version: app.getVersion(),
   }
 })
 

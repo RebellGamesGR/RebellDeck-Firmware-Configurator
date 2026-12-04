@@ -15,9 +15,10 @@ import {
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
   LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
-  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type
 } from 'lucide-react'
 import { cn } from './lib/utils'
+import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT } from '../../shared/ui-zoom'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
 import { buildObsProfile } from './lib/obs-profile'
@@ -568,6 +569,44 @@ export default function App() {
   const historyRef = useRef<Config[]>([])
   const redoRef = useRef<Config[]>([])
   const lastEditAt = useRef(0)
+
+  // Text size. The main process owns the value (it applies the zoom factor and
+  // saves it per user); this only mirrors it so the control can show which size
+  // is active. Null means "not known yet", which is also what an older preload
+  // without the ui group leaves behind — the control is then inert rather than
+  // fatal, because a throw inside an effect unmounts the whole wizard.
+  const [zoomPercent, setZoomPercent] = useState<number | null>(null)
+  useEffect(() => {
+    try {
+      window.electron.ui.getZoom().then((res) => setZoomPercent(res?.percent ?? null))
+      window.electron.ui.onZoomChanged((percent) => setZoomPercent(percent))
+    } catch {
+      setZoomPercent(null)
+    }
+  }, [])
+  const changeZoom = useCallback((percent: number) => {
+    try {
+      window.electron.ui.setZoom(percent).then((res) => setZoomPercent(res?.percent ?? percent))
+    } catch {
+      /* no bridge to the main process: leave the window as it is */
+    }
+  }, [])
+
+  // The version the app is actually running, read from the main process rather
+  // than baked into the bundle: a screenshot of a beta the user is reporting a
+  // bug in then identifies itself. Absent on an older preload, so the chip simply
+  // does not render.
+  const [appVersion, setAppVersion] = useState<string | null>(null)
+  useEffect(() => {
+    try {
+      window.electron.app
+        .getPaths()
+        .then((paths) => setAppVersion((paths as any)?.version || null))
+        .catch(() => setAppVersion(null))
+    } catch {
+      setAppVersion(null)
+    }
+  }, [])
 
   /** Every config change goes through here so it can be undone. */
   const commitConfig = useCallback((mutate: (prev: Config) => Config) => {
@@ -2053,11 +2092,49 @@ export default function App() {
             <Zap className="h-4 w-4" />
           </div>
           <span className="font-semibold text-sm tracking-tight">RebellDeck Configurator v2</span>
+          {appVersion && (
+            <span
+              className="hidden sm:inline text-[11px] font-mono text-muted-foreground border border-border/60 rounded px-1 py-0.5 leading-none"
+              title={`Running ${appVersion}`}
+            >
+              {appVersion}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2 no-drag">
           <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="truncate max-w-[220px]">{steps[step]?.label}</span>
             <span className="tabular-nums">({step + 1}/{steps.length})</span>
+          </div>
+          {/* Text size: the whole window is zoomed, so this is the one control
+              that helps on a laptop screen, a projector or tired eyes. It is
+              hidden on a narrow window, where the room is better spent on the
+              step content. */}
+          <div
+            role="group"
+            aria-label="Text size"
+            className="hidden md:flex items-center gap-0.5 rounded-md border border-border/70 bg-card/40 p-0.5"
+          >
+            <Type aria-hidden className="h-3.5 w-3.5 mx-1 text-muted-foreground" />
+            {ZOOM_PRESETS.map((percent) => {
+              const active = zoomPercent === percent
+              return (
+                <button
+                  key={percent}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`Text size ${percent} percent`}
+                  title={percent === DEFAULT_ZOOM_PERCENT ? 'Text size: default' : `Text size: ${percent}%`}
+                  onClick={() => changeZoom(percent)}
+                  className={cn(
+                    'h-6 min-w-[26px] rounded px-1 text-[11px] tabular-nums transition-colors',
+                    active ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                  )}
+                >
+                  {percent}
+                </button>
+              )
+            })}
           </div>
           {/* Below xl the preview column is hidden, so a user on a small laptop
               lost the only visual cue in the app. This opens it as a drawer. */}
@@ -2076,8 +2153,13 @@ export default function App() {
 
       <div className="flex h-full w-full pt-10 overflow-hidden">
         {/* Navigation Sidebar — grouped into phases: twelve flat items in a row
-            gave no sense of where the user was in the job. */}
-        <aside className="w-[248px] border-r border-border bg-card/40 flex flex-col hidden lg:flex shrink-0">
+            gave no sense of where the user was in the job. Shown from 960px
+            rather than lg because text size is a zoom: at 130% a 1280px window
+            is only 985 CSS px wide, and hiding the nav there would leave a
+            larger-text user paging through thirteen steps one at a time. Below
+            960 the step content needs more than the 539px left over — measured,
+            it wants 633 — so the nav gives way instead of the form. */}
+        <aside className="w-[248px] border-r border-border bg-card/40 flex-col hidden min-[960px]:flex shrink-0">
           <div className="px-3 pt-3 pb-2 border-b border-border">
             <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               <span>Configuration Pipeline</span>

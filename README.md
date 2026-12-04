@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v1.9.13
+# RebellDeck Firmware Configurator v2.0.0-beta.1
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.1
+
+The first of the five v2.0 features. Nothing about the generated headers or the
+firmware has changed, so this beta produces byte-identical firmware to v1.9.13;
+the 1.9.x line stays installable alongside it.
+
+- **Text size is adjustable — 90, 100, 115 or 130 percent.** The whole window is
+  zoomed rather than re-typeset: Chromium's zoom factor scales layout, text and hit
+  targets together, which is what Ctrl+= does in a browser and what this UI, full of
+  fixed pixel sizes, could adopt without reworking its type scale. The control sits
+  in the title bar and the sizes are also on Ctrl+=, Ctrl+- and Ctrl+0. The choice is
+  saved per Windows user in `ui-settings.json` in the app's data directory, applied
+  before the first paint so the window never opens at one size and jumps to another.
+- **Measured at the extremes, not eyeballed.** All thirteen steps were rendered at
+  1440, 1280 and 1024-pixel windows at each of the four sizes — 156 layouts — and
+  every one has zero clipped elements and zero horizontal overflow. The sidebar gives
+  way below 960 CSS pixels, which is what a 1024-pixel window becomes at 130 percent;
+  step-to-step navigation stays in the footer so nothing becomes unreachable.
+- **The title bar shows the version it is actually running**, read from the main
+  process, so a screenshot of a beta identifies itself.
+- Still to come in the v2.0 line: the live view / test panel, removing the prebuilt
+  UF2 option in favour of a tested recovery, the auto-updater, and runtime pin
+  editing. The firmware/app contract is still version 1: it moves to 2 with the live
+  view, the first feature that needs the deck to send something new.
 
 ## What's New in v1.9.13
 
@@ -331,7 +356,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-1.9.13.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.1.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -543,8 +568,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-1.9.13.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-1.9.13.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.1.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.1.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

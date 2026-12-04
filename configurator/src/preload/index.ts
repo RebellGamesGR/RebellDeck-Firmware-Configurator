@@ -28,6 +28,15 @@ contextBridge.exposeInMainWorld('electron', {
   app: {
     getPaths: () => ipcRenderer.invoke('app:getPaths'),
   },
+  // Text size, applied to the web contents by the main process and saved in the
+  // user's data directory.
+  ui: {
+    getZoom: () => ipcRenderer.invoke('ui:getZoom'),
+    setZoom: (percent: number) => ipcRenderer.invoke('ui:setZoom', percent),
+    onZoomChanged: (callback: (percent: number) => void) => {
+      ipcRenderer.on('ui:zoomChanged', (_, percent) => callback(percent))
+    },
+  },
   // Top-level, because the renderer calls window.electron.firmware.*. Keeping it
   // nested under `app` made every firmware call a TypeError at runtime.
   firmware: {
@@ -65,7 +74,13 @@ declare global {
           generator: string
           schema: string
           examples: string
+          version: string
         }>
+      }
+      ui: {
+        getZoom: () => Promise<{ percent: number; presets: number[] }>
+        setZoom: (percent: number) => Promise<{ percent: number }>
+        onZoomChanged: (callback: (percent: number) => void) => void
       }
       firmware: {
         prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }>
