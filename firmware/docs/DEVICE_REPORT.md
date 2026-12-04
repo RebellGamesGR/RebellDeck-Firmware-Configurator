@@ -68,3 +68,11 @@ implementation, no second definition to drift.
 cable, and the Web MIDI permission has not been tested in a packaged build. If the
 panel reports "no RebellDeck MIDI port found" on real hardware, check the device
 name Windows enumerates before assuming the handshake is wrong.
+
+## Transport
+
+The reply is written as explicit USB MIDI packets, not through the library's SysEx
+path. The stream writer has to infer a code index from each byte, and on some hosts
+what arrives is a malformed short message rather than a SysEx; packets state the code
+index outright — 4 for a SysEx that starts or continues with three bytes, 5, 6 or 7
+for one that ends with one, two or three.

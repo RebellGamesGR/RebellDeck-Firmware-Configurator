@@ -19,11 +19,22 @@ public:
  int read(){if(rx.empty())return -1;int b=rx.front();rx.pop_front();return b;}
  bool acceptWrites=true;
  size_t write(uint8_t b){++attempts;if(!TinyUSBDevice.online||!acceptWrites)return 0;tx.push_back(b);return 1;}
- bool writePacket(const uint8_t p[4]){++attempts;if(!TinyUSBDevice.online||!acceptWrites)return false;tx.insert(tx.end(),p+1,p+4);return true;}
+ bool writePacket(const uint8_t p[4]){
+  ++attempts;if(!TinyUSBDevice.online||!acceptWrites)return false;
+  // The host rebuilds a SysEx from the code index, so a test sees the same framed
+  // bytes the device sent, without the packet headers.
+  const uint8_t cin=p[0]&0x0f;
+  if(cin==0x04&&!inSysex){if(p[1]!=0xF0)tx.push_back(0xF0);inSysex=true;}
+  if(cin==0x04){for(int i=1;i<4;++i)tx.push_back(p[i]);}
+  else if(cin==0x05||cin==0x06||cin==0x07){for(int i=1;i<=(cin==0x05?1:(cin==0x06?2:3));++i)tx.push_back(p[i]);inSysex=false;}
+  else{for(int i=1;i<4;++i)tx.push_back(p[i]);}
+  return true;
+ }
  // Faithful to the device side: payload bytes only, and a SysEx loses its F0
  // because the code index says a SysEx started. Tests feed raw bytes into rx and
  // get back the packets a host would have sent.
  std::deque<uint8_t> packets;
+ bool inSysex=false;
  void packetise(){
   if(rx.empty())return;
   uint8_t status=rx.front();

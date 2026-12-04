@@ -571,8 +571,27 @@ void MasterApp::sendIdentityReply()
 	uint8_t reply[RebelDeckIdentity::kReplyPayload] {};
 	RebelDeckIdentity::buildIdentityReply(reply, ::kConfigRevision, flags,
 					      uint8_t(REBELDECK_CONTRACT_VERSION));
-	// false = the payload already carries the manufacturer byte; the library adds F0/F7.
-	USBMIDI.sendSysEx(RebelDeckIdentity::kReplyPayload, reply, false);
+	// Written as explicit USB MIDI packets rather than through the library's SysEx
+	// path: the stream writer has to infer a code index per byte and, on this
+	// hardware, what arrives at the host is a malformed short message instead of a
+	// SysEx. Packets state the code index outright — 4 for a SysEx that starts or
+	// continues with three bytes, 5/6/7 for one that ends with one, two or three.
+	const uint8_t frame[RebelDeckIdentity::kReplyPayload + 2] = {
+		0xf0, reply[0], reply[1], reply[2], reply[3], reply[4], reply[5], reply[6],
+		reply[7], reply[8], reply[9], reply[10], reply[11], reply[12], reply[13],
+		0xf7};
+	for (uint8_t i = 0; i < sizeof(frame); i += 3) {
+		const uint8_t remaining = uint8_t(sizeof(frame) - i);
+		const uint8_t count = remaining > 3 ? 3 : remaining;
+		uint8_t codeIndex;
+		if (i == 0) codeIndex = 4; // starts with F0, three bytes
+		else if (count == 3) codeIndex = 4;
+		else codeIndex = count == 2 ? 6 : 5;
+		if (i > 0 && i + count == sizeof(frame)) codeIndex = count == 3 ? 7 : (count == 2 ? 6 : 5);
+		uint8_t packet[4] = {codeIndex, 0, 0, 0};
+		for (uint8_t k = 0; k < count; ++k) packet[1 + k] = frame[i + k];
+		if (!g_usbMidi.writePacket(packet)) return; // endpoint full: try next time
+	}
 }
 
 void MasterApp::syncMidi()
