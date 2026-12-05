@@ -5,6 +5,10 @@
 // makes a *mismatched* generated header set fail at compile time instead of
 // producing firmware that silently ignores settings.
 //
+// Contract 2 adds the live telemetry channel (include/rebeldeck_telemetry.h):
+// a host that can ask a deck what it sees. A contract-1 firmware cannot answer,
+// so the configurator refuses it rather than showing an empty panel.
+//
 // Bump kExpectedContractVersion only together with:
 //   - capabilities.json "contract_version"
 //   - generator/cli.py's emitted REBELDECK_CONTRACT_VERSION
@@ -24,7 +28,7 @@
 #endif
 
 namespace RebelDeck {
-inline constexpr uint16_t kExpectedContractVersion = 1;
+inline constexpr uint16_t kExpectedContractVersion = 2;
 
 // EEPROM preset layout. 2 was the pre-revision image; 3 appends the config
 // revision and migrates from 2 without disturbing stored brightness/RGB/view.

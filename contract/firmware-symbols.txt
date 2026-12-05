@@ -48,8 +48,10 @@ kBoard0KeypadColPins
 kBoard0KeypadCols
 kBoard0KeypadDebounce
 kBoard0KeypadDiodes
+kBoard0KeypadLedMap
 kBoard0KeypadLedPin
 kBoard0KeypadLedsPerKey
+kBoard0KeypadNoteMap
 kBoard0KeypadRowPins
 kBoard0KeypadRows
 kBoard0LedCount
@@ -120,8 +122,10 @@ kBoard1KeypadColPins
 kBoard1KeypadCols
 kBoard1KeypadDebounce
 kBoard1KeypadDiodes
+kBoard1KeypadLedMap
 kBoard1KeypadLedPin
 kBoard1KeypadLedsPerKey
+kBoard1KeypadNoteMap
 kBoard1KeypadRowPins
 kBoard1KeypadRows
 kBoard1LedCount
@@ -151,6 +155,7 @@ kControlCountFader
 kControlCountKeypad
 kControlCountLed
 kControlCountWs2812
+kFaderCurve
 kFeatureBootAnim
 kFeatureDisplayMenu
 kFeatureEepromPersist
@@ -233,5 +238,6 @@ kObsMap3MidiChannel
 kObsMap3Target
 kObsProfileName
 kObsSceneMappingCount
+kPresetNames
 kPullupGlobalEnabled
 kPullupGlobalVoltage5V

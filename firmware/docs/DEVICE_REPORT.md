@@ -92,6 +92,14 @@ configuration.
   sent — and the app matched it against its own configuration and showed the green
   "built from this configuration".
 
+## The live view
+
+The identity report says which firmware is running; it cannot say whether the deck
+*saw* a press. That second question is `docs/TELEMETRY.md` — a leased, 10 Hz
+snapshot of the deck's own inputs, added in contract 2. A contract-1 firmware
+answers the handshake but has no telemetry channel, which is why the configurator
+bumps the contract with it.
+
 ## Transport
 
 The reply is written as explicit USB MIDI packets, not through the library's SysEx

@@ -1,6 +1,32 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.1
+# RebellDeck Firmware Configurator v2.0.0-beta.2
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.2
+
+The second of the five v2.0 features: **the live view**, and the contract bump it
+required.
+
+- **The deck now reports what it sees, ten times a second.** The wizard knows what a
+  build *should* send; only the board knows which switch it actually read. The new Live
+  View step shows the deck's own strip buttons, 4×4 keypad, six faders, encoder detents
+  and white LEDs, plus slave link, self-test, menu and OBS state — so a key that lights
+  its LED but never sends its note is visible as exactly that, instead of looking
+  identical to a key that was never pressed.
+- **The stream is leased, not switched on.** The app asks, and refreshes every 500 ms
+  while the panel is open; the deck stops on its own 1.5 s after the last request. A
+  crashed or closed app cannot leave the board filling the USB endpoint — the failure
+  that used to truncate the identity reply.
+- **Contract 2, refused cleanly.** Telemetry is additive, so the app/firmware contract
+  moves to version 2 in one place and every side agrees: the generator emits it, the
+  firmware asserts it at compile time and reports it, the app refuses a deck that
+  predates it with a reason rather than an empty panel. **A board flashed before this
+  release reports contract 1 and must be rebuilt and flashed once** — after that the
+  live view works.
+- Verified: 36 firmware host tests (11 new, covering the lease, the payload, self-test
+  and the "not our channel" case), all nine feature-flag builds, both PlatformIO
+  environments compiled from every shipped example, and the panel measured at 12
+  zoom/window combinations with nothing clipped or overflowing.
 
 ## What's New in v2.0.0-beta.1
 
@@ -24,8 +50,8 @@ the 1.9.x line stays installable alongside it.
   process, so a screenshot of a beta identifies itself.
 - Still to come in the v2.0 line: the live view / test panel, removing the prebuilt
   UF2 option in favour of a tested recovery, the auto-updater, and runtime pin
-  editing. The firmware/app contract is still version 1: it moves to 2 with the live
-  view, the first feature that needs the deck to send something new.
+  editing. The firmware/app contract was still version 1 at this point; it moved to 2 with
+  the live view in beta.2, the first feature that needs the deck to send something new.
 
 ## What's New in v1.9.13
 
@@ -356,7 +382,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.1.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.2.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -463,6 +489,18 @@ I²C bus, USB MIDI identity, feature flags and the OBS MIDI-MG profile.
 
 Put the boards in BOOTSEL mode before flashing.
 
+### Step 12: Live View
+Opens the deck and shows what the **deck** sees — not what the app sent. Strip buttons,
+the 4×4 keypad, all six faders, the encoder's detents, the white LEDs as the board is
+driving them, plus slave link, self-test, menu and OBS state. Ten reports a second while
+the panel is open, and the deck stops on its own 1.5 s after the panel closes, so a
+crashed app cannot leave the board talking.
+
+This is the panel that separates "the key was never read" from "the key was read and its
+note never left the board" — the difference that no host-side view can show. It needs
+firmware built against **contract 2**: a contract-1 deck answers nothing, and the panel
+says so instead of showing zeros.
+
 ## Configuration Schema
 
 The configurator reads and writes `schema/rebelldeck.schema.json`. Controls are grouped per
@@ -568,8 +606,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.1.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.1.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.2.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.2.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

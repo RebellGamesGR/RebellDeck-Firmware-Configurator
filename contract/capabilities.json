@@ -1,6 +1,6 @@
 {
-  "contract_version": 1,
-  "description": "Machine-readable capability contract between this firmware and the RebellDeck Firmware Configurator. The configurator reads this file from the firmware folder and refuses to offer options this build does not honour. Bump contract_version only together with kExpectedContractVersion in include/rebeldeck_contract.h and the generator's emitted REBELDECK_CONTRACT_VERSION.",
+  "contract_version": 2,
+  "description": "Machine-readable capability contract between this firmware and the RebellDeck Firmware Configurator. The configurator reads this file from the firmware folder and refuses to offer options this build does not honour. Contract 2 adds the live telemetry channel. Bump contract_version only together with kExpectedContractVersion in include/rebeldeck_contract.h and the generator's emitted REBELDECK_CONTRACT_VERSION.",
   "firmware_name": "RebellDeck v2 Firmware",
   "firmware_version": "2.0.0",
   "architectures": [

@@ -5,6 +5,7 @@
 #include <Adafruit_TinyUSB.h>
 #include <MIDI.h>
 #include "rebeldeck_identity.h"
+#include "rebeldeck_telemetry.h"
 #include <SPI.h>
 #include <Wire.h>
 
@@ -84,7 +85,15 @@ void onMidiNoteOff(byte channel, byte note, byte velocity)
 
 void onMidiControlChange(byte channel, byte control, byte value)
 {
-	if constexpr (!::kFeatureMidiInput) return;
+	// The telemetry lease is diagnostic, like the identity handshake: a build with
+	// MIDI input switched off must still be observable, or the flag silences the
+	// channel that exists to diagnose it. Everything else stays gated.
+	const bool telemetryControl =
+		RebelDeckTelemetry::isTelemetryChannel(uint8_t(channel)) &&
+		uint8_t(control) == RebelDeckTelemetry::kStartCc;
+	if constexpr (!::kFeatureMidiInput) {
+		if (!telemetryControl) return;
+	}
 	if (g_master) g_master->handleControl(channel, control, value);
 }
 
@@ -128,6 +137,7 @@ void MasterApp::loop()
 	pollSlave();
 	readMidi();
 	maybeAnnounceIdentity();
+	maybeEmitTelemetry();
 	syncMidi();
 	syncWhiteLeds();
 	syncSlaveCommand();
@@ -374,6 +384,10 @@ void MasterApp::updateEncoder()
 	}
 	encoderAccum_ = int8_t(accumulator);
 	if (detents == 0) return;
+	// Telemetry reports what the knob did, including while a menu is open: the menu
+	// is UI, the knob is hardware, and the live view is about the hardware.
+	const int turns = int(telemetryTurns_) + detents;
+	telemetryTurns_ = int16_t(turns > 127 ? 127 : (turns < -127 ? -127 : turns));
 	lastActivityAt_ = millis();
 
 	if (menuOpen_) {
@@ -615,6 +629,83 @@ void MasterApp::sendCompactIdentity(const uint8_t *reply)
 	}
 }
 
+bool MasterApp::handleTelemetryControl(uint8_t channel, uint8_t control, uint8_t value)
+{
+	if (!RebelDeckTelemetry::isTelemetryChannel(channel)) return false;
+	if (control != RebelDeckTelemetry::kStartCc) return false;
+	// Same convention as every boolean on this wire: half scale or more is "on".
+	if (value >= 64) {
+		telemetryOn_ = true;
+		telemetryRequestedAt_ = millis();
+	} else {
+		telemetryOn_ = false;
+	}
+	return true;
+}
+
+void MasterApp::maybeEmitTelemetry()
+{
+	if (!telemetryOn_) return;
+	// The lease is the entire safety story: a host that crashed or was closed
+	// without saying goodbye must not leave the board talking.
+	if (millis() - telemetryRequestedAt_ >= RebelDeckTelemetry::kLeaseMs) {
+		telemetryOn_ = false;
+		return;
+	}
+	if (!TinyUSBDevice.mounted()) return;
+	if (millis() - lastTelemetryAt_ < RebelDeckTelemetry::kIntervalMs) return;
+	lastTelemetryAt_ = millis();
+	sendTelemetrySnapshot();
+}
+
+void MasterApp::sendTelemetrySnapshot()
+{
+	// What the deck sees, not what it sent: the whole point is that a press which
+	// never became a note still shows up here. Written as raw packets, on channel
+	// 16, for the same reason the compact identity report is — the SysEx path is
+	// not delivered intact on this hardware.
+	using namespace RebelDeckTelemetry;
+	uint8_t bytes[kSnapshotBytes] {};
+
+	bytes[kSeq] = telemetrySeq_;
+	telemetrySeq_ = uint8_t((telemetrySeq_ + 1) % 128);
+
+	uint8_t flags = 0;
+	if (slaveOnline_) flags |= kFlagSlaveOnline;
+	if (selfTestMode_) flags |= kFlagSelfTest;
+	if (menuOpen_) flags |= kFlagMenuOpen;
+	if (obsLinkActive_) flags |= kFlagObsLink;
+	if constexpr (Config::kEncoderPresent) flags |= kFlagEncoder;
+	if (screenBlanked_) flags |= kFlagScreenBlanked;
+	bytes[kFlags] = flags;
+
+	for (uint8_t i = 0; i < 6; ++i) {
+		if (buttonPressed_[i]) bytes[kButtons] |= uint8_t(1u << i);
+		if (faderValid_[i]) bytes[kFadersValid] |= uint8_t(1u << i);
+		bytes[kFader0 + i] = uint8_t(state_.faders[i] & 0x7f);
+	}
+	uint16_t keys = 0;
+	for (uint8_t i = 0; i < 16; ++i) {
+		if (keypadPressed_[i]) keys |= uint16_t(1u << i);
+	}
+	bytes[kKeypad0] = uint8_t(keys & 0x7f);
+	bytes[kKeypad1] = uint8_t((keys >> 7) & 0x7f);
+	bytes[kKeypad2] = uint8_t((keys >> 14) & 0x03);
+
+	bytes[kEncoder] = encodeEncoderDelta(telemetryTurns_);
+	telemetryTurns_ = 0;
+	bytes[kWhiteLeds] = whiteLedMask_;
+
+	auto send = [](uint8_t cc, uint8_t value) {
+		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
+		return g_usbMidi.writePacket(packet);
+	};
+	// A marker first, so a host that joined mid-report never assembles half a
+	// snapshot out of the tail of the previous one.
+	send(kMarkerCc, kMarkerValue);
+	for (uint8_t i = 0; i < kSnapshotBytes; ++i) send(kDataCc, bytes[i]);
+}
+
 void MasterApp::syncMidi()
 {
 	if (selfTestMode_) return;
@@ -706,13 +797,21 @@ void MasterApp::syncWhiteLeds()
 		// Pins are still driven low so a board without the feature fitted does
 		// not float its LED gates high.
 		for (uint8_t i = 0; i < 6; ++i) digitalWrite(Config::kWhiteLedPins[i], LOW);
+		whiteLedMask_ = 0;
 		return;
 	}
-	for (uint8_t i = 0; i < 6; ++i)
-		digitalWrite(Config::kWhiteLedPins[i],
-			     selfTestMode_ ? (buttonPressed_[i] ? HIGH : LOW)
-					   : (muteFeedbackKnown_[Config::kWhiteLedToFaderIndex[i]] &&
-					      state_.mute[Config::kWhiteLedToFaderIndex[i]] ? HIGH : LOW));
+	uint8_t mask = 0;
+	for (uint8_t i = 0; i < 6; ++i) {
+		const bool on =
+			selfTestMode_ ? buttonPressed_[i]
+				      : (muteFeedbackKnown_[Config::kWhiteLedToFaderIndex[i]] &&
+					 state_.mute[Config::kWhiteLedToFaderIndex[i]]);
+		digitalWrite(Config::kWhiteLedPins[i], on ? HIGH : LOW);
+		if (on) mask |= uint8_t(1u << i);
+	}
+	// What the deck is driving, which is the only LED state it knows: telemetry
+	// reports this rather than the mute state the host sent.
+	whiteLedMask_ = mask;
 }
 
 void MasterApp::syncSlaveCommand()
@@ -1162,6 +1261,10 @@ void MasterApp::handleNote(bool on, byte channel, byte note, byte velocity)
 
 void MasterApp::handleControl(byte channel, byte control, byte value)
 {
+	// The host's telemetry lease lives on its own channel and is not part of any
+	// preset's mapping, so it is answered before the mapping lookup that would
+	// otherwise discard it.
+	if (handleTelemetryControl(uint8_t(channel), uint8_t(control), uint8_t(value))) return;
 	const auto &map = presetStore_.currentPreset().midiMap;
 	if (channel != map.channel || control > 127 || value > 127) return;
 	for (uint8_t i = 0; i < 6; ++i) {

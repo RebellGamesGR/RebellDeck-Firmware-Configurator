@@ -5,13 +5,16 @@
   "synced_at": "2026-12-03",
   "note": "Base snapshot copied by scripts/sync-firmware.mjs. firmware/ is the build source for this repo; the patches below are local to it.",
   "patches": {
-    "reason": "The nine behavioural feature flags, the per-key MIDI note table, the key -> WS2812 pixel map and the SysEx identity handshake are generated or added here rather than upstream, so the firmware repository stays untouched. The host suites prove each one and capabilities.json claims the flags.",
+    "reason": "The nine behavioural feature flags, the per-key MIDI note table, the key -> WS2812 pixel map, the SysEx identity handshake and the live telemetry channel are generated or added here rather than upstream, so the firmware repository stays untouched. The host suites prove each one and capabilities.json claims the flags.",
     "files": [
       "capabilities.json",
       "docs/DEVICE_REPORT.md",
       "docs/FEATURE_FLAGS.md",
+      "docs/TELEMETRY.md",
       "include/rebeldeck_config.h",
+      "include/rebeldeck_contract.h",
       "include/rebeldeck_identity.h",
+      "include/rebeldeck_telemetry.h",
       "scripts/test_capabilities.py",
       "scripts/test_features.py",
       "scripts/test_master.py",

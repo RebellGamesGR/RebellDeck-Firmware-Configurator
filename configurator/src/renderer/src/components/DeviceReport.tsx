@@ -14,7 +14,7 @@ export type DeviceReportState =
  * on screen. The comparison is the point: a board compiled from a different config
  * behaves differently, and until now the only way to find out was to notice.
  */
-export function DeviceReport({ state, onRead }: { state: DeviceReportState; onRead: () => void }) {
+export function DeviceReport({ state, onRead, appContract }: { state: DeviceReportState; onRead: () => void; appContract?: number }) {
   const busy = state.status === 'reading'
 
   return (
@@ -77,6 +77,16 @@ export function DeviceReport({ state, onRead }: { state: DeviceReportState; onRe
             </p>
           ) : (
             <p className="text-[11px] leading-snug text-muted-foreground">All nine behavioural features are compiled in.</p>
+          )}
+
+          {/* A deck older than the app is not broken, but it cannot do the new
+              things — and the live view is the first of them. Say it here, where
+              the version was just read, rather than leaving the panel silent. */}
+          {appContract && state.report.contract < appContract && (
+            <p className="text-[11px] leading-snug text-amber-500">
+              This deck speaks contract {state.report.contract}; the app speaks {appContract}. Rebuild and flash it
+              from this app to get the live view.
+            </p>
           )}
         </div>
       )}

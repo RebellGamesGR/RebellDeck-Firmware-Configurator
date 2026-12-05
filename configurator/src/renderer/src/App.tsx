@@ -15,7 +15,7 @@ import {
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
   LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
-  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT } from '../../shared/ui-zoom'
@@ -28,6 +28,7 @@ import { FlashPreview } from './components/FlashPreview'
 import { TemplateGallery } from './components/TemplateGallery'
 import { DeviceReport } from './components/DeviceReport'
 import type { DeviceReportState } from './components/DeviceReport'
+import { LiveView } from './components/LiveView'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
@@ -55,7 +56,7 @@ export type { Config, ArchitectureId }
 // the firmware folder; the app reads it to stop offering options that build
 // does not honour. Bump together with CONTRACT_VERSION in generator/cli.py and
 // kExpectedContractVersion in the firmware's include/rebeldeck_contract.h.
-const APP_CONTRACT_VERSION = 1
+const APP_CONTRACT_VERSION = 2
 const CONFIG_STORAGE_KEY = 'rebelldeck.config'
 
 interface FirmwareCapabilities {
@@ -739,7 +740,8 @@ export default function App() {
 
     s.push(
       { id: 'advanced', label: 'Advanced', icon: Wrench, desc: 'I²C, MIDI, features & OBS' },
-      { id: 'build', label: 'Build & Flash', icon: HardDrive, desc: 'Generate headers & flash boards' }
+      { id: 'build', label: 'Build & Flash', icon: HardDrive, desc: 'Generate headers & flash boards' },
+      { id: 'live', label: 'Live View', icon: Activity, desc: 'Watch what the deck actually sees' }
     )
 
     return s
@@ -754,7 +756,7 @@ export default function App() {
   const stepGroup = (id: string) =>
     id === 'arch' ? 'Setup'
       : id === 'master_components' || id === 'slave_components' ? 'Components'
-        : id === 'advanced' || id === 'build' ? 'Finish'
+        : id === 'advanced' || id === 'build' || id === 'live' ? 'Finish'
           : id.startsWith('master_') ? 'Master settings'
             : 'Slave settings'
 
@@ -1998,7 +2000,7 @@ export default function App() {
                         <FlashPreview changes={flashChanges} />
                       </div>
                       <div className="mt-3 border-t border-border/40 pt-3">
-                        <DeviceReport state={deviceState} onRead={readConnectedDeck} />
+                        <DeviceReport state={deviceState} onRead={readConnectedDeck} appContract={APP_CONTRACT_VERSION} />
                       </div>
                     </div>
                   ) : (
@@ -2029,7 +2031,7 @@ export default function App() {
                         <FlashPreview changes={flashChanges} />
                       </div>
                       <div className="mt-3 border-t border-border/40 pt-3">
-                        <DeviceReport state={deviceState} onRead={readConnectedDeck} />
+                        <DeviceReport state={deviceState} onRead={readConnectedDeck} appContract={APP_CONTRACT_VERSION} />
                       </div>
                     </>
                   )}
@@ -2073,6 +2075,19 @@ export default function App() {
                 </Card>
               )}
             </div>
+          </StepContent>
+        )
+      }
+
+      // Live view: the board's own account of its inputs, not the app's guess.
+      case 'live': {
+        return (
+          <StepContent
+            title="Live View"
+            icon={Activity}
+            description="Watch what the deck sees — switches, keypad, faders, encoder and LEDs — while you press things."
+          >
+            <LiveView />
           </StepContent>
         )
       }

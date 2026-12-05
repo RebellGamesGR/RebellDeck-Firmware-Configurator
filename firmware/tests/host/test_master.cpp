@@ -4,6 +4,7 @@
 #define private public
 #include "rebeldeck_master.h"
 #include "rebeldeck_identity.h"
+#include "rebeldeck_telemetry.h"
 #undef private
 #include "rebeldeck_preset.cpp"
 #include "rebeldeck_master.cpp"
@@ -42,6 +43,11 @@ void feature_midi_input(){
  static const uint8_t request[]={0x7D,'R','D',0x01};
  g_usbMidi.tx.clear();
  require(a.handleSysEx(request,sizeof(request)),"the deck must answer the handshake with MIDI input off");
+ // And the live view must still be possible: like the handshake, the lease is
+ // diagnostic, so the flag cannot silence the channel used to diagnose the flag.
+ g_usbMidi.tx.clear();g_usbMidi.rx={0xBF,RebelDeckTelemetry::kStartCc,RebelDeckTelemetry::kStartValue};fakeNow+=2;a.readMidi();
+ a.maybeEmitTelemetry();
+ require(!g_usbMidi.tx.empty(),"telemetry must survive kFeatureMidiInput off");
 }
 void feature_obs(){MasterApp a;init(a);a.handleControl(1,70,127);require(a.state_.live==bool(::kFeatureObsIntegration),"OBS feedback must follow kFeatureObsIntegration");}
 void feature_leds(){MasterApp a;init(a);a.state_.mute[0]=true;a.muteFeedbackKnown_[0]=true;fakeDigital.fill(LOW);a.syncWhiteLeds();require((fakeDigital[Config::kWhiteLedPins[0]]==HIGH)==bool(::kFeatureLedFeedback),"white LED feedback must follow kFeatureLedFeedback");}
@@ -82,7 +88,7 @@ void identity_request_is_answered(){
  require(g_usbMidi.tx[frame+3]==0xBF&&g_usbMidi.tx[frame+4]==0x40,"compact report must carry nibbles");
  require(g_usbMidi.tx[4]==RebelDeckIdentity::kCommandReply,"reply command changed");
  require(g_usbMidi.tx[5]==2&&g_usbMidi.tx[6]==0&&g_usbMidi.tx[7]==0,"firmware version bytes changed");
- require(g_usbMidi.tx[8]==1,"contract version byte changed");
+ require(g_usbMidi.tx[8]==::kContractVersion,"contract version byte must match the generated contract");
  const uint32_t revision=uint32_t(g_usbMidi.tx[9])|(uint32_t(g_usbMidi.tx[10])<<8)|(uint32_t(g_usbMidi.tx[11])<<16)|(uint32_t(g_usbMidi.tx[12])<<24);
  require(revision==::kConfigRevision,"reply carries a different config revision");
 require(g_usbMidi.tx[13]==0xFF,"the default build must report the eight low flags");
@@ -106,8 +112,72 @@ void identity_request_arrives_over_midi_input(){
  const size_t frame=RebelDeckIdentity::kReplyPayload+2;
  require(g_usbMidi.tx.size()>=frame&&g_usbMidi.tx.front()==0xF0,"the answer is not a full reply");
 }
+// --- Live telemetry -----------------------------------------------------------
+// The deck reports what it sees, not what it sent: a key whose note never left is
+// still in the button mask. Everything here is about the lease and the bytes,
+// because the panel in the app is only as honest as those.
+std::vector<uint8_t> snapshot(const std::vector<uint8_t>& v){
+ // tx is flattened to (status,data1,data2) triples. A marker restarts the buffer,
+ // so interleaved identity reports cannot corrupt a snapshot.
+ std::vector<uint8_t> out;
+ for(size_t i=0;i+2<v.size();i+=3){
+  if(v[i]==0xBF&&v[i+1]==RebelDeckTelemetry::kMarkerCc){out.assign(1,v[i+2]);}
+  else if(v[i]==0xBF&&v[i+1]==RebelDeckTelemetry::kDataCc&&!out.empty())out.push_back(v[i+2]);
+ }
+ return out;
+}
+void ask(MasterApp&a,uint8_t value){g_usbMidi.rx={0xBF,RebelDeckTelemetry::kStartCc,value};fakeNow+=2;a.readMidi();}
+using namespace RebelDeckTelemetry;
+
+void telemetry_off_until_asked(){MasterApp a;init(a);a.maybeEmitTelemetry();require(g_usbMidi.tx.empty(),"telemetry must stay silent until the host asks");require(!a.telemetryOn_,"the lease must start closed");}
+void telemetry_start_and_rate(){MasterApp a;init(a);ask(a,kStartValue);require(a.telemetryOn_,"a start on channel 16 must open the lease");a.maybeEmitTelemetry();require(g_usbMidi.tx.size()==(1+kSnapshotBytes)*3,"one snapshot is a marker plus fifteen values");g_usbMidi.tx.clear();a.maybeEmitTelemetry();require(g_usbMidi.tx.empty(),"the deck must not exceed its interval");fakeNow+=kIntervalMs;a.maybeEmitTelemetry();require(!g_usbMidi.tx.empty(),"a snapshot per interval");}
+void telemetry_lease_expires(){MasterApp a;init(a);ask(a,kStartValue);a.maybeEmitTelemetry();g_usbMidi.tx.clear();fakeNow+=kLeaseMs;a.maybeEmitTelemetry();require(g_usbMidi.tx.empty(),"an unrefreshed lease must stop the stream");require(!a.telemetryOn_,"an expired lease must close");fakeNow+=kIntervalMs;a.maybeEmitTelemetry();ask(a,kStartValue);a.maybeEmitTelemetry();require(!g_usbMidi.tx.empty(),"a new start must reopen it");}
+void telemetry_refresh_keeps_it_alive(){MasterApp a;init(a);ask(a,kStartValue);a.maybeEmitTelemetry();for(int i=0;i<6;++i){fakeNow+=kLeaseMs-200;ask(a,kStartValue);g_usbMidi.tx.clear();a.maybeEmitTelemetry();require(!g_usbMidi.tx.empty(),"a refreshed lease must keep reporting past the original expiry");}}
+void telemetry_stop(){MasterApp a;init(a);ask(a,kStartValue);a.maybeEmitTelemetry();g_usbMidi.tx.clear();ask(a,kStopValue);require(!a.telemetryOn_,"a zero must close the lease");fakeNow+=kIntervalMs;a.maybeEmitTelemetry();require(g_usbMidi.tx.empty(),"a stopped deck must be silent");}
+void telemetry_unmounted(){MasterApp a;init(a);ask(a,kStartValue);TinyUSBDevice.online=false;g_usbMidi.tx.clear();a.maybeEmitTelemetry();require(g_usbMidi.tx.empty(),"an unmounted deck must not report");require(a.telemetryOn_,"being unplugged must not cancel the lease");}
+void telemetry_in_self_test(){MasterApp a;init(a);a.selfTestMode_=true;ask(a,kStartValue);a.maybeEmitTelemetry();auto s=snapshot(g_usbMidi.tx);require(s.size()==1+kSnapshotBytes,"a deck in self-test must still report");require(s[1+kFlags]&kFlagSelfTest,"the snapshot must say it is in self-test");}
+void telemetry_payload(){
+ MasterApp a;init(a);a.slaveOnline_=true;a.screenBlanked_=true;a.menuOpen_=true;
+ a.buttonPressed_[0]=true;a.buttonPressed_[5]=true;
+ a.keypadPressed_[0]=true;a.keypadPressed_[8]=true;a.keypadPressed_[15]=true;
+ for(int i=0;i<6;++i){a.faderValid_[i]=i<4;a.state_.faders[i]=uint8_t(10*i);}
+ a.whiteLedMask_=0x21;a.telemetryTurns_=3;
+ ask(a,kStartValue);g_usbMidi.tx.clear();a.maybeEmitTelemetry();
+ auto s=snapshot(g_usbMidi.tx);require(s.size()==1+kSnapshotBytes,"snapshot length changed");
+ auto b=[&](size_t i){return s[i+1];};
+ require(s[0]==kMarkerValue,"the snapshot must start with its marker");
+ require(b(kSeq)==0,"the first snapshot must be sequence zero");
+ require((b(kFlags)&kFlagSlaveOnline)&&(b(kFlags)&kFlagMenuOpen)&&(b(kFlags)&kFlagScreenBlanked),"flags must report the deck's own state");
+ require(b(kButtons)==0x21,"button bits are wrong");
+ uint16_t keys=uint16_t(b(kKeypad0))|(uint16_t(b(kKeypad1))<<7)|(uint16_t(b(kKeypad2))<<14);
+ require(keys==uint16_t((1u<<0)|(1u<<8)|(1u<<15)),"keypad bits must survive the three-byte split");
+ require(b(kFader0+2)==20,"a fader must report the deck's own reading");
+ require(b(kEncoder)==64+3,"encoder detents must be reported, biased");
+ require(b(kWhiteLeds)==0x21,"LED state must be what the deck is driving");
+ require(b(kFadersValid)==0x0F,"fader validity must be reported");
+ g_usbMidi.tx.clear();fakeNow+=kIntervalMs;a.maybeEmitTelemetry();auto s2=snapshot(g_usbMidi.tx);
+ require(s2[1+kSeq]==1,"the sequence must increment");
+ require(s2[1+kEncoder]==64,"the encoder delta is per snapshot, not cumulative");
+}
+void telemetry_encoder_counts_detents(){
+ MasterApp a;a.setupInputs();ask(a,kStartValue);
+ static const int forward[4]={2,0,1,3};
+ auto turn=[&](int detents){for(int d=0;d<detents;++d)for(int i=0;i<4;++i){int code=forward[i];fakeDigital[Config::kEncoderPinA]=((code>>1)&1)?HIGH:LOW;fakeDigital[Config::kEncoderPinB]=(code&1)?HIGH:LOW;a.updateEncoder();}};
+ turn(2);g_usbMidi.tx.clear();a.maybeEmitTelemetry();
+ auto s=snapshot(g_usbMidi.tx);require(s.size()==1+kSnapshotBytes,"the knob must not stop a snapshot");
+ require(int(s[1+kEncoder])-64==2,"two detents must be reported as two");
+}
+void telemetry_channel_is_ours(){
+ {MasterApp a;init(a);require(!a.handleTelemetryControl(1,kStartCc,kStartValue),"a CC on the preset channel is not a telemetry request");
+  a.handleControl(1,kStartCc,kStartValue);require(!a.telemetryOn_,"a stray CC must not open the lease");}
+ {MasterApp a;init(a);a.handleControl(16,kStartCc,kStartValue);require(a.telemetryOn_,"the start on our channel must open the lease");
+  // 0x3C is a button CC in some mappings; on channel 16 it must mean only this.
+  require(!a.obsStateKnown_,"the lease must not be mistaken for plugin feedback");
+  require(!a.state_.mute[0],"the lease must not paint a mute LED");}
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

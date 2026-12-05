@@ -18,6 +18,12 @@ public:
 	void sendCompactIdentity(const uint8_t *reply);
 	/** Announce on a schedule, whatever state the UI is in. */
 	void maybeAnnounceIdentity();
+	/** Emit a telemetry snapshot while the host's lease is alive. */
+	void maybeEmitTelemetry();
+	/** Send one snapshot of what the deck sees, on channel 16. */
+	void sendTelemetrySnapshot();
+	/** Take a start/stop from the host; false when the message is not ours. */
+	bool handleTelemetryControl(uint8_t channel, uint8_t control, uint8_t value);
 	void appendSysExByte(uint8_t byte);
 
 private:
@@ -128,6 +134,14 @@ private:
 	// Raw range seen per local fader, for spotting a dirty or dead track.
 	uint16_t faderMin_[3] = {65535, 65535, 65535};
 	uint16_t faderMax_[3] = {0, 0, 0};
+	// Live telemetry: the host's lease, when it last refreshed it, when we last
+	// spoke, and the two counters that make a snapshot meaningful.
+	bool telemetryOn_ = false;
+	uint32_t telemetryRequestedAt_ = 0;
+	uint32_t lastTelemetryAt_ = 0;
+	uint8_t telemetrySeq_ = 0;
+	int16_t telemetryTurns_ = 0;
+	uint8_t whiteLedMask_ = 0;
 	bool needsFullRedraw_ = true;
 	// Idle screensaver: last time anything was touched, and whether the panel
 	// is currently blanked so the blank is drawn once instead of every loop.

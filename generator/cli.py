@@ -24,7 +24,7 @@ SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "rebelldeck.schem
 
 # Bump together with the firmware's include/rebeldeck_contract.h and
 # capabilities.json. A mismatch fails the firmware build on purpose.
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 
 NEOPIXEL_ORDER_MACROS = {
     "GRB": "NEO_GRB",
