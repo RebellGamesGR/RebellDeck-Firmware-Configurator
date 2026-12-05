@@ -954,6 +954,77 @@ export default function App() {
     }
   }
 
+  // Install a generated header set into a firmware project and upload it with the
+  // bundled toolchain. Both "build the configuration on screen" and "restore a
+  // known-good build" finish this way; which config produced the headers, and
+  // which status the user is looking at, belong to the caller.
+  const installAndFlash = async (
+    projectDir: string,
+    headersDir: string,
+    architecture: string,
+    say: (text: string) => void,
+    setProgress: (percent: number) => void
+  ) => {
+    const paths = await window.electron.app.getPaths()
+
+    // The firmware project must be a real PlatformIO project
+    const pioIni = await window.electron.fs.readFile(`${projectDir}\\platformio.ini`)
+    if (!(pioIni as any).success) {
+      throw new Error(`No platformio.ini in ${projectDir} — pick the RebellDeck firmware folder`)
+    }
+
+    const log: string[] = []
+    const write = (line: string) => {
+      log.push(line)
+      say(log.join('\n'))
+    }
+
+    // Copy generated headers into <project>/include
+    const HEADER_NAMES = [
+      'rebeldeck_common_config.h',
+      'rebeldeck_board0_config.h',
+      'rebeldeck_board1_config.h',
+      'rebeldeck_controls_config.h',
+      'rebeldeck_obs_config.h',
+    ]
+    write('Copying generated headers into the firmware project...')
+    for (const name of HEADER_NAMES) {
+      const src = await window.electron.fs.readFile(`${headersDir}\\${name}`)
+      if (!(src as any).success) throw new Error(`Missing generated header: ${name}`)
+      const dst = await window.electron.fs.writeFile(`${projectDir}\\include\\${name}`, (src as any).content)
+      if (!(dst as any).success) throw new Error(`Could not write ${name}: ${(dst as any).error}`)
+    }
+    setProgress(15)
+    write('\u2713 Headers installed')
+    write('Starting PlatformIO...')
+
+    const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
+    const pythonCheck = await window.electron.fs.readFile(pythonExe)
+    const useBundled = (pythonCheck as any).success
+    const pioCmd = useBundled ? pythonExe : 'pio'
+    const pioArgs = useBundled ? ['-m', 'platformio'] : []
+
+    const envs = architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
+    let progress = 20
+    for (const env of envs) {
+      write(`Building ${env}...`)
+      const build = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env], { cwd: projectDir })
+      if (build.code !== 0) throw new Error(`${env} build failed:\n${build.stderr || build.stdout}`)
+      progress += 20
+      setProgress(progress)
+
+      write(`\u2713 ${env} built`)
+      write(`Flashing ${env}...`)
+      const upload = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env, '-t', 'upload'], { cwd: projectDir })
+      if (upload.code !== 0) {
+        throw new Error(`${env} upload failed (is the board in BOOTSEL mode?):\n${upload.stderr || upload.stdout}`)
+      }
+      progress += 20
+      setProgress(progress)
+    }
+    write(`\u2713 Flash complete (${envs.join(' + ')})`)
+  }
+
   const handleFlash = async () => {
     if (!firmwarePath) return
     if (!firmwareProject) {
@@ -965,61 +1036,63 @@ export default function App() {
     setBuildOutput('Copying generated headers into the firmware project...')
     setBuildProgress(5)
     try {
-      const paths = await window.electron.app.getPaths()
-
-      // The firmware project must be a real PlatformIO project
-      const pioIni = await window.electron.fs.readFile(`${firmwareProject}\\platformio.ini`)
-      if (!(pioIni as any).success) {
-        throw new Error(`No platformio.ini in ${firmwareProject} — pick the RebellDeck firmware folder`)
-      }
-
-      // Copy generated headers into <project>/include
-      const HEADER_NAMES = [
-        'rebeldeck_common_config.h',
-        'rebeldeck_board0_config.h',
-        'rebeldeck_board1_config.h',
-        'rebeldeck_controls_config.h',
-        'rebeldeck_obs_config.h',
-      ]
-      for (const name of HEADER_NAMES) {
-        const src = await window.electron.fs.readFile(`${firmwarePath}\\${name}`)
-        if (!(src as any).success) throw new Error(`Missing generated header: ${name}`)
-        const dst = await window.electron.fs.writeFile(`${firmwareProject}\\include\\${name}`, (src as any).content)
-        if (!(dst as any).success) throw new Error(`Could not write ${name}: ${(dst as any).error}`)
-      }
-      setBuildProgress(15)
-      setBuildOutput('\u2713 Headers installed\nStarting PlatformIO...')
-
-      const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
-      const pythonCheck = await window.electron.fs.readFile(pythonExe)
-      const useBundled = (pythonCheck as any).success
-      const pioCmd = useBundled ? pythonExe : 'pio'
-      const pioArgs = useBundled ? ['-m', 'platformio'] : []
-
-      const envs = config.architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
-      let progress = 20
-      for (const env of envs) {
-        setBuildOutput(`Building ${env}...`)
-        const build = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env], { cwd: firmwareProject })
-        if (build.code !== 0) throw new Error(`${env} build failed:\n${build.stderr || build.stdout}`)
-        progress += 20
-        setBuildProgress(progress)
-
-        setBuildOutput(`\u2713 ${env} built\nFlashing ${env}...`)
-        const upload = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env, '-t', 'upload'], { cwd: firmwareProject })
-        if (upload.code !== 0) {
-          throw new Error(`${env} upload failed (is the board in BOOTSEL mode?):\n${upload.stderr || upload.stdout}`)
-        }
-        progress += 20
-        setBuildProgress(progress)
-      }
-
+      await installAndFlash(firmwareProject, firmwarePath, config.architecture, setBuildOutput, setBuildProgress)
       setBuildProgress(100)
-      setBuildOutput(`\u2713 Flash complete (${envs.join(' + ')})`)
       setBuildStatus('success')
     } catch (e: any) {
       setBuildStatus('error')
       setBuildOutput(`Error: ${e.message}`)
+    }
+  }
+
+  // Recovery: rebuild and flash the configuration this app ships, ignoring the
+  // one on screen. Deliberately not blocked by pin conflicts or a failing
+  // validation — the whole point is that it works when the current
+  // configuration is what broke the board. If the board comes back, the fault
+  // was in the configuration; if it does not, it is hardware.
+  const [recoveryStatus, setRecoveryStatus] = useState<'idle' | 'running' | 'success' | 'error'>('idle')
+  const [recoveryOutput, setRecoveryOutput] = useState('')
+
+  const handleRecovery = async () => {
+    setRecoveryStatus('running')
+    setRecoveryOutput('Reading the configuration this build ships...')
+    try {
+      const paths = await window.electron.app.getPaths()
+      const arch = config.architecture
+      const shipped = await window.electron.fs.readFile(`${paths.resources}\\contract\\default-configs\\${arch}.json`)
+      if (!(shipped as any).success || !(shipped as any).content) {
+        throw new Error(`No shipped configuration for ${arch} at contract\\default-configs\\${arch}.json`)
+      }
+
+      // The bundled copy when the user has never picked a firmware folder: a
+      // recovery has to work on a fresh install, with nothing else installed.
+      let projectDir = firmwareProject
+      if (!projectDir) {
+        setRecoveryOutput('Preparing the bundled firmware sources...')
+        const prepared: any = await window.electron.firmware.prepareBundled()
+        if (!prepared?.success || !prepared?.path) {
+          throw new Error(prepared?.error || 'The bundled firmware copy failed.')
+        }
+        projectDir = prepared.path
+      }
+
+      setRecoveryOutput('Generating headers from the shipped configuration...')
+      const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
+      const pythonCheck = await window.electron.fs.readFile(pythonExe)
+      const pythonCmd = (pythonCheck as any).success ? pythonExe : 'python'
+      const outDir = `${paths.userData}\\generated_headers_recovery_${Date.now()}`
+      const result = await window.electron.process.spawn(
+        pythonCmd,
+        [`${paths.resources}\\generator\\cli.py`, '--config', '-', '--out', outDir],
+        { input: (shipped as any).content }
+      )
+      if (result.code !== 0) throw new Error(result.stderr || result.stdout || 'Generator failed')
+
+      await installAndFlash(projectDir, outDir, arch, setRecoveryOutput, () => {})
+      setRecoveryStatus('success')
+    } catch (e: any) {
+      setRecoveryStatus('error')
+      setRecoveryOutput(`Error: ${e?.message || String(e)}`)
     }
   }
 
@@ -2074,6 +2147,51 @@ export default function App() {
                   </CardContent>
                 </Card>
               )}
+
+              {/* The recovery path outlives the prebuilt card it replaces: it
+                  needs no shipped binary, so it cannot go stale, and it ignores
+                  the configuration on this page — which is the whole point when
+                  that configuration is what broke the board. */}
+              <Card className="bg-card border-border shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <Wrench className="h-4 w-4 text-amber-500" /> Recovery: restore a known-good build
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Rebuilds the configuration this app ships and flashes it, ignoring the wizard. Reach for it when a
+                    build leaves a board silent: if the board comes back, the fault was in your configuration, not the
+                    hardware. Your own pin map has to be built again afterwards.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button
+                    variant="outline"
+                    onClick={handleRecovery}
+                    disabled={recoveryStatus === 'running' || buildStatus === 'building' || uf2Status === 'running'}
+                    className="w-full py-2.5 border-amber-500/60 text-amber-500 hover:border-amber-500 hover:bg-amber-500/10 hover:text-amber-400 font-medium"
+                  >
+                    {recoveryStatus === 'running'
+                      ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      : <Wrench className="h-4 w-4 mr-2" />}
+                    {recoveryStatus === 'running' ? 'Rebuilding and flashing…' : 'Restore known-good build'}
+                  </Button>
+                  {recoveryOutput && (
+                    <pre
+                      className={cn(
+                        'text-[11px] leading-snug whitespace-pre-wrap font-mono max-h-48 overflow-auto',
+                        recoveryStatus === 'error' ? 'text-red-400' : recoveryStatus === 'success' ? 'text-green-500' : 'text-muted-foreground'
+                      )}
+                    >
+                      {recoveryOutput}
+                    </pre>
+                  )}
+                  <p className="text-[11px] leading-snug text-muted-foreground">
+                    Put the board in BOOTSEL mode first. The first run compiles the Pico SDK and takes several minutes.
+                    Deliberately not blocked by pin conflicts or a failing validation: it has to work when this
+                    configuration is the problem.
+                  </p>
+                </CardContent>
+              </Card>
             </div>
           </StepContent>
         )

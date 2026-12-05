@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.2
+# RebellDeck Firmware Configurator v2.0.0-beta.3
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.3
+
+The first half of the third v2.0 feature: **a recovery path**, which the prebuilt
+UF2 option will be removed in favour of once it has been proved on the carrier.
+
+- **"Restore known-good build" on the Build & Flash step.** One click generates
+  headers from the configuration this app ships and compiles and flashes them with
+  the bundled toolchain. No shipped binary, so it cannot go stale, and no Python or
+  PlatformIO to install. On a machine that has never picked a firmware folder it
+  prepares the bundled firmware copy by itself, so it works on a fresh install.
+- **Deliberately not gated by the wizard.** A pin conflict or a failing validation
+  does not disable it, because the whole point is that it works when the
+  configuration on screen is what left the board silent. If the board comes back,
+  the fault was in the configuration; if it does not, it is hardware. Your own pin
+  map is built again afterwards.
+- **The prebuilt UF2 card is still here for one more beta.** It is removed, along
+  with the match guard and `build-resources/uf2`, only after this recovery has been
+  proved on the carrier — the sequencing the roadmap agreed.
+- Verified: the button clicked against a stubbed bridge generates from
+  `contract/default-configs/dual_pico.json`, writes all five headers, prepares the
+  bundled firmware and runs build and upload for master and slave in that order;
+  every shipped default configuration validates, which is what makes "known-good"
+  true; the card measures clean at 1024, 1280 and 1440 at both 100% and 130% text,
+  and the button holds 9.4:1 contrast.
 
 ## What's New in v2.0.0-beta.2
 
@@ -382,7 +407,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.2.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.3.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -606,8 +631,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.2.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.2.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.3.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.3.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
