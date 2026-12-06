@@ -24,9 +24,17 @@ public:
 	void sendTelemetrySnapshot();
 	/** Take a start/stop from the host; false when the message is not ours. */
 	bool handleTelemetryControl(uint8_t channel, uint8_t control, uint8_t value);
+	/** Re-point the outputs this phase owns from the stored pin table. */
+	void applyPins();
 	void appendSysExByte(uint8_t byte);
 
 private:
+	/** Accept or refuse a pin table from the host, and say which. */
+	void handlePinWrite(const uint8_t *payload, size_t size);
+	void sendPinWriteAck(uint8_t status);
+	/** The pin for white LED `index`, from the stored table (255 = unassigned). */
+	uint8_t ledPin(uint8_t index) const;
+	void driveLed(uint8_t index, bool on);
 	void setupUsb();
 	void setupDisplay();
 	void setupI2c();

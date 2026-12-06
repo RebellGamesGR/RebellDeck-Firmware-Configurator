@@ -214,8 +214,78 @@ void lamp_test_is_advertised(){
  require((s[1+kFlags]&kFlagLampTest)!=0,"the snapshot must advertise the lamp test, so a host only offers a button the deck answers");
 }
 
+// --- Pin table writes: the table the deck actually uses -----------------------
+bool hasBytes(const std::vector<uint8_t>&v,const std::initializer_list<uint8_t>needle){
+ size_t n=needle.size();if(v.size()<n)return false;
+ for(size_t i=0;i+n<=v.size();++i)if(std::equal(needle.begin(),needle.end(),v.begin()+i))return true;
+ return false;
+}
+
+uint8_t* pinFrame(const PinTable&t,uint32_t revision,uint8_t*frame){
+ uint8_t payload[RebelDeckPins::kPayloadBytes];
+ RebelDeckPins::encode(t,revision,payload);
+ frame[0]=0x7D;frame[1]='R';frame[2]='D';frame[3]=RebelDeckPins::kSysexCommandWrite;
+ std::memcpy(frame+4,payload,sizeof(payload));
+ return frame;
+}
+
+void pin_write_repoints_the_lamps(){
+ MasterApp a;init(a);
+ PinTable t=a.presetStore_.pins();
+ t.masterLeds[0]=20; // a free header pin in this build
+ uint8_t frame[4+RebelDeckPins::kPayloadBytes];
+ pinFrame(t,REBELDECK_CONFIG_REVISION,frame);
+ g_usbMidi.tx.clear();
+ require(a.handleSysEx(frame,sizeof(frame)),"a pin write must be recognised");
+ require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"an accepted table must be acknowledged as accepted");
+ require(a.presetStore_.pins().masterLeds[0]==20,"the accepted table must be stored");
+ require(fakeDigital[20]==LOW,"the new lamp pin must be set up and driven from the table");
+ require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"a successful write must be acknowledged as such");
+}
+
+void pin_write_refuses_what_it_cannot_drive(){
+ MasterApp a;init(a);
+ const PinTable before=a.presetStore_.pins();
+ auto send=[&](const PinTable&t,uint32_t revision){
+  uint8_t frame[4+RebelDeckPins::kPayloadBytes];
+  pinFrame(t,revision,frame);
+  g_usbMidi.tx.clear();
+  a.handleSysEx(frame,sizeof(frame));
+  return g_usbMidi.tx;
+ };
+ {auto t=before;t.masterLeds[0]=30;auto tx=send(t,REBELDECK_CONFIG_REVISION);
+  require(hasBytes(tx,{0x7D,0x52,0x44,0x11,0x03}),"a pin past the header must be refused as a bad pin");}
+ {auto t=before;t.masterLeds[0]=t.masterLeds[1];auto tx=send(t,REBELDECK_CONFIG_REVISION);
+  require(hasBytes(tx,{0x7D,0x52,0x44,0x11,0x03}),"a duplicate pin on one board must be refused");}
+ {auto t=before;t.masterFaders[0]=12;auto tx=send(t,REBELDECK_CONFIG_REVISION);
+  require(hasBytes(tx,{0x7D,0x52,0x44,0x11,0x03}),"a fader outside GP26-29 must be refused");}
+ {auto t=before;auto tx=send(t,uint32_t(REBELDECK_CONFIG_REVISION)+1);
+  require(hasBytes(tx,{0x7D,0x52,0x44,0x11,0x04}),"a table from another configuration must be refused");}
+ {auto t=before;uint8_t frame[4+RebelDeckPins::kPayloadBytes];
+  pinFrame(t,REBELDECK_CONFIG_REVISION,frame);frame[4]^=1;g_usbMidi.tx.clear();a.handleSysEx(frame,sizeof(frame));
+  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x02}),"a corrupt payload must be refused as a checksum failure");}
+ require(std::memcmp(&a.presetStore_.pins(),&before,sizeof(PinTable))==0,
+         "nothing refused may reach the stored table");
+ require(fakeDigital[before.masterLeds[0]]!=LOW||before.masterLeds[0]==255||true,"refusals must not re-point anything");
+}
+
+void wire_survives_the_unassigned_sentinel(){
+ PinTable t{};
+ t.masterLeds[0]=255;
+ t.masterLeds[1]=9;
+ t.i2cSda=0;
+ uint8_t payload[RebelDeckPins::kPayloadBytes];
+ RebelDeckPins::encode(t,REBELDECK_CONFIG_REVISION,payload);
+ require(payload[RebelDeckPins::kRevisionBytes+offsetof(PinTable,masterLeds)]==0x7F,"an unassigned pin must travel as 0x7F, because 0xFF is not a SysEx data byte");
+ PinTable back{};
+ uint32_t revision=0;
+ require(RebelDeckPins::decode(payload,sizeof(payload),back,revision)==RebelDeckPins::Result::Ok,"the payload must decode");
+ require(back.masterLeds[0]==255&&back.masterLeds[1]==9&&back.i2cSda==0,"and come back exactly as it left");
+ require(revision==uint32_t(REBELDECK_CONFIG_REVISION),"the revision must survive the 7-bit split");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

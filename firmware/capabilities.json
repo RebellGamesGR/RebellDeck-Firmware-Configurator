@@ -188,5 +188,14 @@
       "wifi_config",
       "fader_motorization"
     ]
+  },
+  "runtime_pins": {
+    "supported": true,
+    "phase": "white LEDs (board 0)",
+    "repointable": [
+      "master_leds"
+    ],
+    "note": "The deck accepts a pin table over SysEx (F0 7D 52 44 10 ...) and re-points the white LEDs immediately. Buttons, keypad, the strip, faders, the encoder, I2C and the display are still compile-time only; the slave side needs the Wire frame to change first. A table from a different config revision, a pin outside GP0-29, a fader outside GP26-29 or a duplicate on one board is refused, never repaired.",
+    "config_revision": "A regenerated config re-seeds the table on boot, so a reflash always wins over a stored table."
   }
 }

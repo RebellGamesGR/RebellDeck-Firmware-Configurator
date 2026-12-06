@@ -5,6 +5,7 @@
 #include <Adafruit_TinyUSB.h>
 #include <MIDI.h>
 #include "rebeldeck_identity.h"
+#include "rebeldeck_pins.h"
 #include "rebeldeck_telemetry.h"
 #include <SPI.h>
 #include <Wire.h>
@@ -104,6 +105,32 @@ void onSysEx(byte *array, unsigned size)
 
 } // namespace
 
+namespace {
+/**
+ * Write a SysEx frame as explicit USB MIDI packets.
+ *
+ * The library's SysEx path has to infer a code index per byte and, on this
+ * hardware, what the host receives is a malformed short message instead of a
+ * SysEx. Packets state the code index outright: 4 for three bytes that start or
+ * continue one, 5/6/7 for a frame that ends with one, two or three.
+ */
+void sendSysexPackets(const uint8_t *frame, size_t size)
+{
+	for (uint8_t i = 0; i < size; i += 3) {
+		const uint8_t remaining = uint8_t(size - i);
+		const uint8_t count = remaining > 3 ? 3 : remaining;
+		uint8_t codeIndex;
+		if (i == 0) codeIndex = 4; // starts with F0, three bytes
+		else if (count == 3) codeIndex = 4;
+		else codeIndex = count == 2 ? 6 : 5;
+		if (i > 0 && i + count == size) codeIndex = count == 3 ? 7 : (count == 2 ? 6 : 5);
+		uint8_t packet[4] = {codeIndex, 0, 0, 0};
+		for (uint8_t k = 0; k < count; ++k) packet[1 + k] = frame[i + k];
+		if (!g_usbMidi.writePacket(packet)) break; // endpoint full: try next time
+	}
+}
+} // namespace
+
 void MasterApp::setup()
 {
 	g_master = this;
@@ -117,6 +144,7 @@ void MasterApp::setup()
 	if constexpr (Config::kEncoderPresent)
 		selfTestMode_ = digitalRead(Config::kEncoderButtonPin) == LOW;
 	presetStore_.begin();
+	applyPins(); // white LEDs come from the stored table, not the headers
 	setupState();
 	setupDisplay();
 	setupI2c();
@@ -270,11 +298,6 @@ void MasterApp::setupInputs()
 		physicalFaders_[i] = midi;
 			faderValid_[i] = true;
 		}
-
-	for (uint8_t i = 0; i < 6; ++i) {
-		pinMode(Config::kWhiteLedPins[i], OUTPUT);
-		digitalWrite(Config::kWhiteLedPins[i], LOW);
-	}
 
 	if constexpr (Config::kEncoderPresent) {
 		pinMode(Config::kEncoderPinA, INPUT_PULLUP);
@@ -550,9 +573,44 @@ void MasterApp::appendSysExByte(uint8_t byte)
 
 bool MasterApp::handleSysEx(const uint8_t *data, size_t size)
 {
-	if (!RebelDeckIdentity::isIdentityRequest(data, size)) return false;
-	sendIdentityReply();
-	return true;
+	if (RebelDeckIdentity::isIdentityRequest(data, size)) {
+		sendIdentityReply();
+		return true;
+	}
+	const size_t payloadAt = RebelDeckPins::writePayloadOffset(data, size);
+	if (payloadAt != size_t(-1)) {
+		handlePinWrite(data + payloadAt, size - payloadAt);
+		return true;
+	}
+	return false;
+}
+
+void MasterApp::handlePinWrite(const uint8_t *payload, size_t size)
+{
+	using namespace RebelDeckPins;
+	PinTable candidate {};
+	uint32_t revision = 0;
+	Result result = decode(payload, size, candidate, revision);
+	if (result == Result::Ok) result = validate(candidate, revision);
+	if (result == Result::Ok) {
+		// Nothing is written until the whole table has been accepted: a half-applied
+		// pin map is a board that half-works, which is harder to diagnose than one
+		// that stayed as it was.
+		presetStore_.pins() = candidate;
+		if (!presetStore_.save()) result = Result::SaveFailed;
+	}
+	if (result == Result::Ok) applyPins();
+	sendPinWriteAck(uint8_t(result));
+}
+
+void MasterApp::sendPinWriteAck(uint8_t status)
+{
+	// A short acknowledgement, on the same manufacturer id, so the host knows whether
+	// to believe its own copy of the table.
+	const uint8_t frame[RebelDeckPins::kAckBytes + 2] = {
+		0xf0, RebelDeckIdentity::kManufacturer, RebelDeckIdentity::kVendorA,
+		RebelDeckIdentity::kVendorB, RebelDeckPins::kSysexCommandAck, status, 0xf7};
+	sendSysexPackets(frame, sizeof(frame));
 }
 
 void MasterApp::maybeAnnounceIdentity()
@@ -566,6 +624,7 @@ void MasterApp::maybeAnnounceIdentity()
 	lastIdentityAnnounceAt_ = millis();
 	sendIdentityReply();
 }
+
 
 void MasterApp::sendIdentityReply()
 {
@@ -594,18 +653,7 @@ void MasterApp::sendIdentityReply()
 		0xf0, reply[0], reply[1], reply[2], reply[3], reply[4], reply[5], reply[6],
 		reply[7], reply[8], reply[9], reply[10], reply[11], reply[12], reply[13],
 		0xf7};
-	for (uint8_t i = 0; i < sizeof(frame); i += 3) {
-		const uint8_t remaining = uint8_t(sizeof(frame) - i);
-		const uint8_t count = remaining > 3 ? 3 : remaining;
-		uint8_t codeIndex;
-		if (i == 0) codeIndex = 4; // starts with F0, three bytes
-		else if (count == 3) codeIndex = 4;
-		else codeIndex = count == 2 ? 6 : 5;
-		if (i > 0 && i + count == sizeof(frame)) codeIndex = count == 3 ? 7 : (count == 2 ? 6 : 5);
-		uint8_t packet[4] = {codeIndex, 0, 0, 0};
-		for (uint8_t k = 0; k < count; ++k) packet[1 + k] = frame[i + k];
-		if (!g_usbMidi.writePacket(packet)) break; // endpoint full: try next time
-	}
+	sendSysexPackets(frame, sizeof(frame));
 	sendCompactIdentity(reply);
 }
 
@@ -805,6 +853,37 @@ void MasterApp::syncNote(bool pressed, uint8_t note, uint8_t channel, bool &acti
 	}
 }
 
+uint8_t MasterApp::ledPin(uint8_t index) const
+{
+	const PinTable &table = presetStore_.pins();
+	return index < 6 ? table.masterLeds[index] : uint8_t(255);
+}
+
+void MasterApp::driveLed(uint8_t index, bool on)
+{
+	const uint8_t pin = ledPin(index);
+	// An unassigned LED is a real answer: 255 would be written to a pin that does not
+	// exist, and on this hardware that reads back as a held switch.
+	if (!RebelDeckPins::assigned(pin)) return;
+	digitalWrite(pin, on ? HIGH : LOW);
+}
+
+void MasterApp::applyPins()
+{
+	// This phase re-points the white LEDs only. The WS2812 strip and the buttons live
+	// on the slave and travel with the board-1 phase, over a Wire frame that has to
+	// change shape first.
+	for (uint8_t i = 0; i < 6; ++i) {
+		const uint8_t pin = ledPin(i);
+		if (!RebelDeckPins::assigned(pin)) continue;
+		pinMode(pin, OUTPUT);
+		digitalWrite(pin, LOW);
+	}
+	// Then put the lamps back where they belong, rather than leaving them all dark
+	// until something else happens to redraw them.
+	syncWhiteLeds();
+}
+
 void MasterApp::syncWhiteLeds()
 {
 	// A lamp test outranks everything, including the feature gate: it exists to
@@ -814,9 +893,7 @@ void MasterApp::syncWhiteLeds()
 		lampTestActive_ = false;
 	}
 	if (lampTestActive_) {
-		for (uint8_t i = 0; i < 6; ++i) {
-			digitalWrite(Config::kWhiteLedPins[i], (lampTestMask_ >> i) & 1 ? HIGH : LOW);
-		}
+		for (uint8_t i = 0; i < 6; ++i) driveLed(i, (lampTestMask_ >> i) & 1);
 		whiteLedMask_ = uint8_t(lampTestMask_ & RebelDeckTelemetry::kLampTestMask);
 		return;
 	}
@@ -824,7 +901,7 @@ void MasterApp::syncWhiteLeds()
 	if constexpr (!::kFeatureLedFeedback) {
 		// Pins are still driven low so a board without the feature fitted does
 		// not float its LED gates high.
-		for (uint8_t i = 0; i < 6; ++i) digitalWrite(Config::kWhiteLedPins[i], LOW);
+		for (uint8_t i = 0; i < 6; ++i) driveLed(i, false);
 		whiteLedMask_ = 0;
 		return;
 	}
@@ -834,7 +911,7 @@ void MasterApp::syncWhiteLeds()
 			selfTestMode_ ? buttonPressed_[i]
 				      : (muteFeedbackKnown_[Config::kWhiteLedToFaderIndex[i]] &&
 					 state_.mute[Config::kWhiteLedToFaderIndex[i]]);
-		digitalWrite(Config::kWhiteLedPins[i], on ? HIGH : LOW);
+		driveLed(i, on);
 		if (on) mask |= uint8_t(1u << i);
 	}
 	// What the deck is driving, which is the only LED state it knows: telemetry
