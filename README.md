@@ -1,6 +1,35 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.13
+# RebellDeck Firmware Configurator v2.0.0-beta.14
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.14
+
+The pin editor: the wizard can now change what the deck is driving, without a reflash.
+
+- **A pin assignment panel in Live View.** Every pin the firmware stores, in the order it
+  stores them, grouped by component and edited in place — 46 fields across both boards.
+  The values start from your configuration, so the panel opens showing what the deck
+  should be doing.
+- **The same rules as the firmware, checked before anything is sent.** Pins 0-29, faders
+  only on GP26-29 (the four ADC pins), nothing twice on one board — and a stale
+  configuration revision is refused with an explanation rather than a mystery. Every
+  complaint is shown at once, and the send button stays disabled until the table is one
+  the deck would accept.
+- **The deck answers; the app does not assume.** The write goes out as the SysEx frame
+  the firmware expects, and the status comes back as the control-change repeat the
+  firmware sends because Windows mangles device-to-host SysEx. Accept, bad pin, bad
+  checksum, wrong revision — each is reported in words.
+- **Honest about what takes effect now.** Six white LEDs, the slave's faders, buttons and
+  keypad matrix are re-pointed the moment the table is accepted. The display, encoder,
+  strip and I2C link are accepted and stored but only take effect after a reflash, and
+  each group says which of the two it is. The slave's discrete LED pins are marked as
+  not driven at all, because the firmware drives the strip instead.
+- **"Into config" writes it back**, so the next flash keeps it, and the revision changes
+  with the pins.
+- Verified: a new host test pins the frame byte for byte for all four shipped
+  configurations — prefix, five 7-bit revision bytes, 0x7F for an unassigned pin, XOR
+  checksum, the whole table round-tripping — plus one refusal per rule, both shapes of
+  the acknowledgement, the write-back, and the existing suite.
 
 ## What's New in v2.0.0-beta.13
 
@@ -611,7 +640,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.13.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.14.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -835,8 +864,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.13.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.13.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.14.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.14.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

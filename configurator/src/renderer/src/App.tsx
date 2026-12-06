@@ -27,6 +27,7 @@ import { TemplateGallery } from './components/TemplateGallery'
 import { DeviceReport } from './components/DeviceReport'
 import type { DeviceReportState } from './components/DeviceReport'
 import { LiveView } from './components/LiveView'
+import { applyPinPatch } from './lib/pin-table'
 import { UpdateDialog } from './components/UpdateDialog'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
@@ -2016,7 +2017,10 @@ export default function App() {
             icon={Activity}
             description="Watch what the deck sees — switches, keypad, faders, encoder and LEDs — while you press things."
           >
-            <LiveView />
+            <LiveView
+              config={config}
+              onApplyPins={(patch) => commitConfig((prev) => applyPinPatch(prev, patch) as Config)}
+            />
           </StepContent>
         )
       }

@@ -5,6 +5,8 @@ import { Badge } from './ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { cn } from '../lib/utils'
 import { startLiveView, LAMP_TEST_MASK, type DeckSnapshot, type LiveViewSession } from '../lib/live-view'
+import { PinEditor } from './PinEditor'
+import type { Config } from '../lib/default-config'
 
 /**
  * What the deck sees, not what it sent.
@@ -66,7 +68,14 @@ function Fader({ index, value, valid }: { index: number; value: number; valid: b
   )
 }
 
-export function LiveView() {
+export function LiveView({
+  config,
+  onApplyPins,
+}: {
+  /** Passed in so the pin editor can start from what the configuration says. */
+  config?: Config
+  onApplyPins?: (patch: Record<string, number>) => void
+} = {}) {
   const [status, setStatus] = useState<Status>('idle')
   const [failure, setFailure] = useState<{ reason: string; detail?: string } | null>(null)
   const [device, setDevice] = useState<string | null>(null)
@@ -247,6 +256,10 @@ export function LiveView() {
           )}
         </CardContent>
       </Card>
+
+      {config && (
+        <PinEditor config={config} onApplyToConfig={onApplyPins} />
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="border-border bg-card shadow-sm">
