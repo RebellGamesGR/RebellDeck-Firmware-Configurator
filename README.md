@@ -1,6 +1,34 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.3
+# RebellDeck Firmware Configurator v2.0.0-beta.4
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.4
+
+Two things the bare carrier asked for, both of which only became visible because the
+live view shows what the deck sees.
+
+- **Lamp test in the Live View.** The six white LEDs mirror fader-mute state, one per
+  fader, so a carrier with no faders can never demonstrate them. The LED card now has
+  a Lamp test row — press 1 to 6 to light one lamp and prove its position, All for the
+  row, Off to hand them back. The deck drives the outputs directly and holds the
+  pattern only inside its telemetry lease, so closing the panel, or losing the app,
+  puts the normal mapping back within 1.5 seconds. The snapshot advertises the command
+  in a flag, so the panel offers the row only on a deck that answers it, and says so
+  plainly when the firmware predates it.
+- **An absent keypad no longer reports sixteen keys held.** The slave scanned the
+  keypad pins on every loop whether or not one was fitted; with the keypad out of the
+  configuration those pins are the 255 sentinel, and digitalRead(255) answers LOW, so
+  every key read as pressed — a phantom keypad on a carrier with none, and a live view
+  that teaches people to ignore it. The scan is now gated on the keypad being part of
+  the build and skips unassigned rows and columns. Switch the keypad off in the wizard
+  and the panel shows sixteen quiet keys.
+- Verified: 40 master host cases, four of them new — the lamps follow the mask bit for
+  bit, the test is leased, a wider mask clamps to six, and the snapshot advertises the
+  command — plus 13 slave cases, and a keypad-less build of the same suite (10 cases
+  including the gate) compiled by flipping the feature flag. The panel's row was driven
+  against a simulated deck: pressing 3 lit lamp three, All lit six, Off cleared them.
+  Measured clean at 1024, 1280 and 1440 and at 130% text.
+- **Reflash required** to get either change onto the board.
 
 ## What's New in v2.0.0-beta.3
 
@@ -407,7 +435,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.3.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.4.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -631,8 +659,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.3.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.3.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.4.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.4.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

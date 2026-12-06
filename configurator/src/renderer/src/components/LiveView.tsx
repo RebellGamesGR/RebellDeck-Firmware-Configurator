@@ -4,7 +4,7 @@ import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { cn } from '../lib/utils'
-import { startLiveView, type DeckSnapshot, type LiveViewSession } from '../lib/live-view'
+import { startLiveView, LAMP_TEST_MASK, type DeckSnapshot, type LiveViewSession } from '../lib/live-view'
 
 /**
  * What the deck sees, not what it sent.
@@ -145,6 +145,26 @@ export function LiveView() {
     setStatus('idle')
     setSnapshot(null)
     lastSeq.current = null
+    setLampMask(null)
+  }
+
+  // Lamp test: a mask while one is being held, null when the deck is in charge.
+  const [lampMask, setLampMask] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (lampMask === null) return
+    // The deck holds the pattern only inside its lease, so the panel re-sends it
+    // the way it re-sends the stream itself. Closing the panel puts the lamps
+    // back under the normal mapping.
+    const send = () => session.current?.lampTest(lampMask)
+    send()
+    const timer = setInterval(send, 500)
+    return () => clearInterval(timer)
+  }, [lampMask])
+
+  const chooseLamp = (mask: number | null) => {
+    if (mask === null) session.current?.lampTest(0)
+    setLampMask(mask)
   }
 
   const age = lastAt.current ? Date.now() - lastAt.current : null
@@ -258,6 +278,58 @@ export function LiveView() {
               ))}
             </div>
             <p className="text-[10px] leading-snug text-muted-foreground">LEDs as the deck is driving them, not as the host asked.</p>
+            {/* The six white LEDs mirror fader-mute state, so a carrier with no
+                faders can never demonstrate them. This asks the deck to drive the
+                outputs directly; it holds the pattern only inside its lease. */}
+            {flags?.lampTest ? (
+              <div className="flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
+                <span className="mr-1 text-[10px] uppercase tracking-wider text-muted-foreground">Lamp test</span>
+                {[0, 1, 2, 3, 4, 5].map((index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-pressed={lampMask === 1 << index}
+                    aria-label={`Light LED ${index + 1}`}
+                    onClick={() => chooseLamp(lampMask === 1 << index ? null : 1 << index)}
+                    className={cn(
+                      'h-6 min-w-[26px] rounded border px-1 text-[11px] tabular-nums transition-colors',
+                      lampMask === 1 << index
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border/70 text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                    )}
+                  >
+                    {index + 1}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-pressed={lampMask === LAMP_TEST_MASK}
+                  onClick={() => chooseLamp(lampMask === LAMP_TEST_MASK ? null : LAMP_TEST_MASK)}
+                  className={cn(
+                    'h-6 rounded border px-1.5 text-[11px] transition-colors',
+                    lampMask === LAMP_TEST_MASK
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border/70 text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                  )}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => chooseLamp(null)}
+                  disabled={lampMask === null}
+                  className="h-6 rounded border border-border/70 px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground disabled:opacity-40"
+                >
+                  Off
+                </button>
+              </div>
+            ) : (
+              snapshot && (
+                <p className="border-t border-border/60 pt-2 text-[10px] leading-snug text-amber-500">
+                  This deck predates the lamp test, so the LEDs can only be proved by pressing things.
+                </p>
+              )
+            )}
           </CardContent>
         </Card>
 

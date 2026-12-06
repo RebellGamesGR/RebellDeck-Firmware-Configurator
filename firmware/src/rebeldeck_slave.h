@@ -22,6 +22,9 @@ private:
 	void readFaders();
 	void readButtons();
 	void readKeypad();
+	/** The matrix scan itself, separate so a build without a keypad compiles no
+	 *  dead body after the gate (MSVC treats the unreachable rest as an error). */
+	void scanKeypad();
 	void renderRgb();
 	void updateRipple();
 

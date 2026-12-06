@@ -149,20 +149,37 @@ void SlaveApp::readButtons()
 
 void SlaveApp::readKeypad()
 {
+	if constexpr (!::kFeatureSlaveKeypad) {
+		// Not part of this configuration. Its pins are the 255 sentinel, and
+		// digitalRead(255) answers LOW, so scanning anyway reported all sixteen
+		// keys permanently pressed — a phantom keypad on a carrier that has none,
+		// and a live view that teaches people to ignore it.
+		for (uint8_t i = 0; i < 16; ++i) keypad_[i] = false;
+		return;
+	} else {
+		scanKeypad();
+	}
+}
+
+void SlaveApp::scanKeypad()
+{
 	uint16_t newMask = 0;
 
 	for (uint8_t rowIndex = 0; rowIndex < 4; ++rowIndex) {
 		const uint8_t row = Config::kKeypadRowPins[rowIndex];
+		if (row == 255) continue; // an unassigned row is not a row
 		// Set the output latch before enabling the driver; other rows stay INPUT.
 		digitalWrite(row, LOW);
 		pinMode(row, OUTPUT);
 		delayMicroseconds(50);
 
 		for (uint8_t colIndex = 0; colIndex < 4; ++colIndex) {
-			const bool pressed = digitalRead(Config::kKeypadColPins[colIndex]) == LOW;
+			const uint8_t col = Config::kKeypadColPins[colIndex];
+			if (col == 255) continue;
+			const bool pressed = digitalRead(col) == LOW;
 			const uint8_t index = rowIndex * 4 + colIndex;
 			updateDebouncedState(pressed, keypadRaw_[index], keypad_[index], keypadChangedAt_[index],
-					     Config::kKeypadDebounceMs);
+				     Config::kKeypadDebounceMs);
 			if (keypad_[index]) newMask |= uint16_t(1U << index);
 		}
 		pinMode(row, INPUT);

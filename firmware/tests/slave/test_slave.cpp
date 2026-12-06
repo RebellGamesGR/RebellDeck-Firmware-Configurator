@@ -467,14 +467,41 @@ void keypad_map_comes_from_generated_header() {
     }
 }
 
+// Two cases, one per world, registered at run time because the generated constants
+// are `constexpr bool` and the preprocessor cannot see them. Together they prove the
+// gate: a build with a keypad reads a held matrix, a build without one reads nothing.
+void keypad_scan_reads_a_held_matrix() {
+    SlaveApp app;
+    app.setupInputs();
+    for (unsigned i = 0; i < 16; ++i) Host::keys[i] = true;
+    app.readKeypad();
+    Host::now += Config::kKeypadDebounceMs + 1;
+    app.readKeypad();
+    Host::require(app.lastKeypadMask_ == 0xFFFF, "a build with a keypad must see a fully held matrix");
+}
+
+void keypad_silent_when_not_fitted() {
+    SlaveApp app;
+    app.setupInputs();
+    for (unsigned i = 0; i < 16; ++i) Host::keys[i] = true;
+    app.readKeypad();
+    Host::now += Config::kKeypadDebounceMs + 1;
+    app.readKeypad();
+    Host::require(app.lastKeypadMask_ == 0, "a build without a keypad must report no keys, however the pins read");
+    for (unsigned i = 0; i < 16; ++i)
+        Host::require(!app.keypad_[i], "no key may be reported held");
+    app.onDataRequested();
+    SlaveStatePacket packet {};
+    std::memcpy(&packet, Wire.written.data(), sizeof(packet));
+    Host::require(packet.keypadMask == 0, "and the wire packet must say the keypad is quiet");
+}
+
 int main(int argc, char **argv) {
     static_assert(sizeof(SlaveCommandPacket) == 10, "command packet ABI must remain ten bytes");
     static_assert(sizeof(SlaveStatePacket) == 10, "state packet ABI must remain ten bytes");
-    const std::vector<std::pair<std::string, std::function<void()>>> tests {
+    std::vector<std::pair<std::string, std::function<void()>>> tests {
         {"adc_before_initial_sample", adc_before_initial_sample},
         {"keypad_map_comes_from_generated_header", keypad_map_comes_from_generated_header},
-        {"keypad_setup_high_impedance", keypad_setup_high_impedance},
-        {"keypad_same_column_safe_and_debounced", keypad_same_column_safe_and_debounced},
         {"command_staged_until_complete", command_staged_until_complete},
         {"command_rejects_incomplete_and_extra_bytes", command_rejects_incomplete_and_extra_bytes},
         {"command_field_validation_and_legal_boundaries", command_field_validation_and_legal_boundaries},
@@ -482,8 +509,17 @@ int main(int argc, char **argv) {
         {"command_snapshot_preserves_irq_state", command_snapshot_preserves_irq_state},
         {"request_snapshot_preserves_irq_state", request_snapshot_preserves_irq_state},
         {"command_read_faults_do_not_publish", command_read_faults_do_not_publish},
-        {"callback_wiring_and_ripple_visuals_preserved", callback_wiring_and_ripple_visuals_preserved},
     };
+    // A build without a keypad has no matrix to read, so the cases that drive one
+    // only exist where it does. The one case that runs instead proves the gate.
+    if constexpr (kFeatureSlaveKeypad) {
+        tests.emplace_back("keypad_scan_reads_a_held_matrix", keypad_scan_reads_a_held_matrix);
+        tests.emplace_back("keypad_setup_high_impedance", keypad_setup_high_impedance);
+        tests.emplace_back("keypad_same_column_safe_and_debounced", keypad_same_column_safe_and_debounced);
+        tests.emplace_back("callback_wiring_and_ripple_visuals_preserved", callback_wiring_and_ripple_visuals_preserved);
+    } else {
+        tests.emplace_back("keypad_silent_when_not_fitted", keypad_silent_when_not_fitted);
+    }
     unsigned passed = 0, failed = 0;
     for (const auto &test : tests) {
         bool selected = argc == 1;

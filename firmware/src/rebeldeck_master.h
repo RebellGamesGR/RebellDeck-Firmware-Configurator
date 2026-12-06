@@ -142,6 +142,12 @@ private:
 	uint8_t telemetrySeq_ = 0;
 	int16_t telemetryTurns_ = 0;
 	uint8_t whiteLedMask_ = 0;
+	// Lamp test: a leased override of the LED outputs, for proving six lamps on a
+	// carrier that has no faders to mirror. Zero mask with `active` unset is the
+	// normal path.
+	bool lampTestActive_ = false;
+	uint32_t lampTestAt_ = 0;
+	uint8_t lampTestMask_ = 0;
 	bool needsFullRedraw_ = true;
 	// Idle screensaver: last time anything was touched, and whether the panel
 	// is currently blanked so the blank is drawn once instead of every loop.

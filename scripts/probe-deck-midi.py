@@ -32,6 +32,36 @@ COMPACT_START = 0x3F
 COMPACT_NIBBLE = 0x40
 COMPACT_BYTES = 10
 
+# Live telemetry (contract 2), same channel-message transport, different controls:
+#   host -> deck  BF 3C 7F start/refresh      deck -> host  BF 3D 7F marker
+#                                                        BF 41 <v> x15
+TELEMETRY_START = 0x3C
+TELEMETRY_MARKER = 0x3D
+TELEMETRY_DATA = 0x41
+TELEMETRY_BYTES = 15
+TELEMETRY_REFRESH_S = 0.5
+
+FLAG_NAMES = (
+    (0x01, "slave-online"), (0x02, "self-test"), (0x04, "menu"),
+    (0x08, "obs"), (0x10, "encoder"), (0x20, "screen-blanked"),
+    (0x40, "lamp-test"),
+)
+
+
+def bits(value, count):
+    return "".join("1" if value >> i & 1 else "0" for i in range(count - 1, -1, -1))
+
+
+def decode_snapshot(values):
+    seq, flags, buttons, k0, k1, k2, *rest = values
+    faders = rest[0:6]
+    encoder, leds, valid = rest[6], rest[7], rest[8]
+    keypad = k0 | (k1 << 7) | (k2 << 14)
+    active = ",".join(name for bit, name in FLAG_NAMES if flags & bit) or "none"
+    return ("seq=%-3d buttons=%s keypad=%s faders=%s encoder=%+d leds=%s valid=%s flags=%s"
+            % (seq, bits(buttons, 6), bits(keypad, 16), "/".join(str(v) for v in faders),
+               encoder - 64, bits(leds, 6), bits(valid, 6), active))
+
 
 class MIDIHDR(C.Structure):
     _fields_ = [
@@ -83,6 +113,8 @@ class Probe:
         self.counts = {"short": 0, "long": 0, "error": 0}
         self.reports = []
         self.nibbles = []
+        self.snapshots = []
+        self.telemetry = None
         self.headers = []
         self.buffers = []
         self.started = time.time()
@@ -109,6 +141,17 @@ class Probe:
                         self.reports.append(pairs)
                         self.log("COMPACT " + text)
                         self.nibbles = []
+                elif control == TELEMETRY_MARKER and value == 0x7F:
+                    # A marker always starts a fresh buffer: one lost message costs
+                    # one snapshot, never a shift into the wrong fields.
+                    self.telemetry = []
+                elif control == TELEMETRY_DATA and self.telemetry is not None:
+                    self.telemetry.append(value & 0x7F)
+                    if len(self.telemetry) == TELEMETRY_BYTES:
+                        self.snapshots.append(self.telemetry)
+                        if len(self.snapshots) == 1:
+                            self.log("SNAPSHOT " + decode_snapshot(self.telemetry))
+                        self.telemetry = None
             else:
                 self.log("short   %02X %02X %02X" % (status, control, value))
         elif msg in (MIM_LONGDATA, MIM_LONGERROR):
@@ -138,6 +181,8 @@ def main():
     parser.add_argument("--seconds", type=float, default=10.0, help="how long to listen")
     parser.add_argument("--no-request", action="store_true", help="listen only, send nothing")
     parser.add_argument("--quiet", action="store_true", help="counts only")
+    parser.add_argument("--telemetry", action="store_true",
+                        help="also ask for the live telemetry stream (contract 2) and decode it")
     args = parser.parse_args()
 
     inputs = port_names(winmm.midiInGetNumDevs, winmm.midiInGetDevCapsW, MIDIINCAPS)
@@ -170,14 +215,31 @@ def main():
         winmm.midiOutLongMsg(hmo, C.byref(header), C.sizeof(header))
         probe.log("sent F0 7D 52 44 01 F7")
 
-    time.sleep(args.seconds)
+    if args.telemetry and deck_out is not None and hmo.value:
+        # The stream is leased: refresh while we listen, and stop on the way out so
+        # the deck is silent the moment this probe lets go of the port.
+        deadline = time.time() + args.seconds
+        while time.time() < deadline:
+            winmm.midiOutShortMsg(hmo, 0x7F3CBF)  # BF 3C 7F
+            time.sleep(min(TELEMETRY_REFRESH_S, max(0.0, deadline - time.time())))
+        winmm.midiOutShortMsg(hmo, 0x003CBF)      # BF 3C 00
+    else:
+        time.sleep(args.seconds)
     winmm.midiInStop(hmi)
     winmm.midiInClose(hmi)
     if hmo.value:
         winmm.midiOutClose(hmo)
 
     print("counts:", probe.counts, "| compact reports:", len(probe.reports))
-    if probe.counts["long"]:
+    if args.telemetry:
+        rate = (len(probe.snapshots) / args.seconds) if args.seconds else 0.0
+        print("telemetry: %d snapshots in %.1fs (%.1f/s)" % (len(probe.snapshots), args.seconds, rate))
+        if probe.snapshots:
+            print("first snapshot:", decode_snapshot(probe.snapshots[0]))
+            print("last  snapshot:", decode_snapshot(probe.snapshots[-1]))
+    if probe.snapshots:
+        print("RESULT the deck answered with telemetry — contract 2 firmware is running")
+    elif probe.counts["long"]:
         print("RESULT long messages arrived — decode them against include/rebeldeck_identity.h")
     elif probe.reports:
         print("RESULT the deck answers as channel messages; its SysEx is not surviving this host")

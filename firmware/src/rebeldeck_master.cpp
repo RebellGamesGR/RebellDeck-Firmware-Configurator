@@ -631,8 +631,20 @@ void MasterApp::sendCompactIdentity(const uint8_t *reply)
 
 bool MasterApp::handleTelemetryControl(uint8_t channel, uint8_t control, uint8_t value)
 {
-	if (!RebelDeckTelemetry::isTelemetryChannel(channel)) return false;
-	if (control != RebelDeckTelemetry::kStartCc) return false;
+	using namespace RebelDeckTelemetry;
+	if (!isTelemetryChannel(channel)) return false;
+
+	if (control == kLampTestCc) {
+		lampTestMask_ = uint8_t(value & kLampTestMask);
+		lampTestAt_ = millis();
+		lampTestActive_ = true;
+		// The test owns the outputs on the next sync, not on the next frame, so
+		// the panel shows the change at the speed of the press.
+		syncWhiteLeds();
+		return true;
+	}
+
+	if (control != kStartCc) return false;
 	// Same convention as every boolean on this wire: half scale or more is "on".
 	if (value >= 64) {
 		telemetryOn_ = true;
@@ -677,6 +689,8 @@ void MasterApp::sendTelemetrySnapshot()
 	if (obsLinkActive_) flags |= kFlagObsLink;
 	if constexpr (Config::kEncoderPresent) flags |= kFlagEncoder;
 	if (screenBlanked_) flags |= kFlagScreenBlanked;
+	// This build answers the lamp test, whatever else the config says.
+	flags |= kFlagLampTest;
 	bytes[kFlags] = flags;
 
 	for (uint8_t i = 0; i < 6; ++i) {
@@ -793,6 +807,20 @@ void MasterApp::syncNote(bool pressed, uint8_t note, uint8_t channel, bool &acti
 
 void MasterApp::syncWhiteLeds()
 {
+	// A lamp test outranks everything, including the feature gate: it exists to
+	// prove six outputs on a carrier that may have neither faders to mirror nor
+	// the feedback feature on. Leased, so a closed panel cannot leave them lit.
+	if (lampTestActive_ && millis() - lampTestAt_ >= RebelDeckTelemetry::kLeaseMs) {
+		lampTestActive_ = false;
+	}
+	if (lampTestActive_) {
+		for (uint8_t i = 0; i < 6; ++i) {
+			digitalWrite(Config::kWhiteLedPins[i], (lampTestMask_ >> i) & 1 ? HIGH : LOW);
+		}
+		whiteLedMask_ = uint8_t(lampTestMask_ & RebelDeckTelemetry::kLampTestMask);
+		return;
+	}
+
 	if constexpr (!::kFeatureLedFeedback) {
 		// Pins are still driven low so a board without the feature fitted does
 		// not float its LED gates high.

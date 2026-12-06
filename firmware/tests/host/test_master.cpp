@@ -176,8 +176,46 @@ void telemetry_channel_is_ours(){
   require(!a.state_.mute[0],"the lease must not paint a mute LED");}
 }
 
+// --- Lamp test: proving six outputs on a carrier with no faders to mirror ------
+void lamp_test_lights_the_leds(){
+ {MasterApp a;init(a);
+  require(!a.handleTelemetryControl(1,kLampTestCc,0x05),"a lamp test on another channel is not ours");
+  require(a.handleTelemetryControl(16,kLampTestCc,0x05),"the lamp test must be accepted on our channel");
+  require(a.whiteLedMask_==0x05,"the pattern must reach the mask a snapshot reports");
+  for(uint8_t i=0;i<6;++i)
+   require(fakeDigital[Config::kWhiteLedPins[i]]==(((0x05>>i)&1)?HIGH:LOW),"LED output must follow its own bit");}
+ {MasterApp a;init(a);
+  require(!a.handleTelemetryControl(1,kLampTestCc,0x3F),"a stray lamp test must not touch the outputs");
+  require(a.whiteLedMask_==0,"and nothing may light from it");}
+}
+
+void lamp_test_is_leased(){
+ MasterApp a;init(a);
+ a.handleTelemetryControl(16,kLampTestCc,kLampTestMask);
+ require(a.whiteLedMask_==0x3F,"all six must light");
+ fakeNow+=kLeaseMs-1;a.syncWhiteLeds();
+ require(a.lampTestActive_,"the test must survive inside its lease");
+ require(a.whiteLedMask_==0x3F,"and keep the lamps on");
+ fakeNow+=1;a.syncWhiteLeds();
+ require(!a.lampTestActive_,"an unrefreshed lamp test must expire");
+ require(a.whiteLedMask_==0,"so a closed panel cannot leave the lamps lit");
+}
+
+void lamp_test_clamps_to_six_bits(){
+ MasterApp a;init(a);
+ a.handleTelemetryControl(16,kLampTestCc,0x7F);
+ require(a.lampTestMask_==kLampTestMask,"only six outputs exist");
+}
+
+void lamp_test_is_advertised(){
+ MasterApp a;init(a);ask(a,kStartValue);g_usbMidi.tx.clear();a.maybeEmitTelemetry();
+ auto s=snapshot(g_usbMidi.tx);
+ require(s.size()==1+kSnapshotBytes,"a snapshot must arrive");
+ require((s[1+kFlags]&kFlagLampTest)!=0,"the snapshot must advertise the lamp test, so a host only offers a button the deck answers");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

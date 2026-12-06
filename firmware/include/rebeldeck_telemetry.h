@@ -15,6 +15,7 @@
 // they interleave.
 //
 //   host -> deck : BF 3C 7F   start, and refresh the lease;  BF 3C 00  stop
+//   host -> deck : BF 3E <m>  lamp test: bits 0..5 drive the six white LEDs
 //   deck -> host : BF 3D 7F   a snapshot starts here
 //                  BF 41 <v>  one 7-bit value, fifteen of them, in this order:
 //
@@ -62,6 +63,13 @@ inline constexpr uint8_t kMarkerCc = 0x3D;
 inline constexpr uint8_t kMarkerValue = 0x7F;
 inline constexpr uint8_t kDataCc = 0x41;
 
+// Lamp test. The six white LEDs normally mirror fader-mute state, so a carrier
+// with no faders can never demonstrate them; this drives the outputs directly.
+// It is leased like the stream: re-send within kLeaseMs or the normal mapping
+// resumes, so a host that dies mid-test cannot leave the lights on.
+inline constexpr uint8_t kLampTestCc = 0x3E;
+inline constexpr uint8_t kLampTestMask = 0x3F;
+
 inline constexpr size_t kSnapshotBytes = 15;
 
 // Snapshot index of each field, so neither side hard-codes numbers twice.
@@ -83,6 +91,10 @@ inline constexpr uint8_t kFlagMenuOpen = uint8_t(1u) << 2;
 inline constexpr uint8_t kFlagObsLink = uint8_t(1u) << 3;
 inline constexpr uint8_t kFlagEncoder = uint8_t(1u) << 4;
 inline constexpr uint8_t kFlagScreenBlanked = uint8_t(1u) << 5;
+// This build understands the lamp test. The host can only light the LEDs on a
+// deck that says so, instead of offering a button that silently does nothing on
+// a firmware that predates the command.
+inline constexpr uint8_t kFlagLampTest = uint8_t(1u) << 6;
 
 /** True when `channel` (1-based, as the MIDI library reports it) is ours. */
 inline bool isTelemetryChannel(uint8_t channel) { return channel == kChannel; }

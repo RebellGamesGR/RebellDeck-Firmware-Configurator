@@ -24,6 +24,9 @@ export const TELEMETRY_MARKER_CC = 0x3d
 export const TELEMETRY_DATA_CC = 0x41
 export const TELEMETRY_START = 0x7f
 export const TELEMETRY_STOP = 0x00
+/** Lamp test: bits 0..5 drive the six white LEDs directly. */
+export const TELEMETRY_LAMP_CC = 0x3e
+export const LAMP_TEST_MASK = 0x3f
 
 export const SNAPSHOT_BYTES = 15
 /** Half the deck's 1500 ms lease, so a single dropped message is harmless. */
@@ -38,6 +41,8 @@ export type DeckFlags = {
   obsLink: boolean
   encoder: boolean
   screenBlanked: boolean
+  /** This deck answers the lamp test, so the panel may offer it. */
+  lampTest: boolean
 }
 
 export type DeckSnapshot = {
@@ -69,6 +74,7 @@ export function decodeSnapshot(values: ArrayLike<number>): DeckSnapshot | null {
       obsLink: (b[1] & 0x08) !== 0,
       encoder: (b[1] & 0x10) !== 0,
       screenBlanked: (b[1] & 0x20) !== 0,
+      lampTest: (b[1] & 0x40) !== 0,
     },
     buttons: bits(b[2], 6),
     keypad: bits(keypad, 16),
@@ -117,6 +123,8 @@ export type LiveViewSession = {
   /** Refresh the lease by hand; the session also does this on its own interval. */
   refresh: () => void
   stop: () => void
+  /** Drive the six white LEDs: bit 0..5 = lamp, 0 = back to the normal mapping. */
+  lampTest: (mask: number) => void
 }
 
 export type LiveViewResult =
@@ -221,6 +229,9 @@ export async function startLiveView(options: LiveViewOptions): Promise<LiveViewR
     for (const port of outputs) {
       try {
         port.send(stop)
+        // The lease would expire on its own; saying so now means the lamps go
+        // back to the normal mapping the moment the panel closes.
+        port.send([TELEMETRY_STATUS, TELEMETRY_LAMP_CC, 0])
       } catch {
         /* the lease ends on its own either way */
       }
@@ -231,5 +242,22 @@ export async function startLiveView(options: LiveViewOptions): Promise<LiveViewR
   // lease is refreshed into the void until the user stops or the port returns.
   const device = inputs[0]?.name || 'RebellDeck'
   options.onOpen?.({ device })
-  return { ok: true, session: { device, refresh, stop: teardown } }
+  /**
+   * Light the six white LEDs directly, for proving them on a carrier with no
+   * faders to mirror. Bits 0..5 are the lamps; anything else is ignored. The
+   * deck holds the pattern only inside its lease, so `stop()` — or a closed app —
+   * puts the normal mapping back.
+   */
+  const lampTest = (mask: number) => {
+    const message = [TELEMETRY_STATUS, TELEMETRY_LAMP_CC, mask & LAMP_TEST_MASK]
+    for (const port of outputs) {
+      try {
+        port.send(message)
+      } catch {
+        /* one failing port must not stop the others */
+      }
+    }
+  }
+
+  return { ok: true, session: { device, refresh, stop: teardown, lampTest } }
 }
