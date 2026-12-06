@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -43,6 +44,8 @@ bool rowLowLatchSet[64] {};
 bool overlappingRowOutputs = false;
 bool conflictingRowDrivers = false;
 unsigned columnSamples = 0;
+std::vector<unsigned> digitalReads;
+std::map<unsigned, int> genericLevels;
 void reset() {
     now = 0;
     adcBits = 10;
@@ -58,6 +61,8 @@ void reset() {
     rowOutputBeforeLowLatch = overlappingRowOutputs = conflictingRowDrivers = false;
     std::fill(std::begin(rowLowLatchSet), std::end(rowLowLatchSet), false);
     columnSamples = 0;
+    digitalReads.clear();
+    genericLevels.clear();
     Wire = TwoWire {};
     g_command = SlaveCommandPacket {};
     g_slave = nullptr;
@@ -109,6 +114,7 @@ void digitalWrite(unsigned pin, unsigned level) {
     checkRowDrive(pin);
 }
 int digitalRead(unsigned pin) {
+    Host::digitalReads.push_back(pin);
     for (unsigned col = 0; col < 4; ++col) if (pin == Config::kKeypadColPins[col]) {
         ++Host::columnSamples;
         for (unsigned row = 0; row < 4; ++row) {
@@ -118,6 +124,9 @@ int digitalRead(unsigned pin) {
         return HIGH;
     }
     for (unsigned i = 0; i < 6; ++i) if (pin == Config::kButtonPins[i]) return Host::buttons[i] ? LOW : HIGH;
+    // Pins the table has moved to, which no compiled-in list knows about.
+    const auto it = Host::genericLevels.find(pin);
+    if (it != Host::genericLevels.end()) return it->second;
     return HIGH;
 }
 void noInterrupts() { Host::irqEnabled = false; }
@@ -496,11 +505,99 @@ void keypad_silent_when_not_fitted() {
     Host::require(packet.keypadMask == 0, "and the wire packet must say the keypad is quiet");
 }
 
+
+// --- Board 1 pins come from the master ---------------------------------------
+SlavePinsPacket pinsPacket(uint16_t revision) {
+    SlavePinsPacket packet {};
+    packet.tag = kSlavePinsTag;
+    packet.revision = revision;
+    for (unsigned i = 0; i < 3; ++i) packet.pins[i] = Config::kSlaveFaderPins[i];
+    for (unsigned i = 0; i < 6; ++i) packet.pins[3 + i] = Config::kButtonPins[i];
+    for (unsigned i = 0; i < 4; ++i) packet.pins[9 + i] = Config::kKeypadRowPins[i];
+    for (unsigned i = 0; i < 4; ++i) packet.pins[13 + i] = Config::kKeypadColPins[i];
+    return packet;
+}
+
+void sendPins(SlaveApp &app, SlavePinsPacket packet) {
+    const auto bytes = reinterpret_cast<const uint8_t *>(&packet);
+    Wire.received.assign(bytes, bytes + sizeof(packet));
+    app.onCommandReceived(sizeof(packet));
+}
+
+void pins_from_the_master_repoint_the_buttons() {
+    SlaveApp app;
+    app.setup();
+    Host::require(Host::modes[Config::kButtonPins[0]] == INPUT_PULLUP,
+                  "the compiled pins must be configured when nothing has arrived");
+    auto packet = pinsPacket(0x1234);
+    for (unsigned i = 0; i < 6; ++i) packet.pins[3 + i] = uint8_t(20 + i);
+    const auto oldCommand = g_command;
+    sendPins(app, packet);
+    Host::require(app.pinsRevision_ == 0x1234, "the packet's revision must be adopted");
+    Host::require(Host::modes[20] == INPUT_PULLUP, "the new button pin must be configured as a pull-up input");
+    Host::require(sameCommand(g_command, oldCommand), "a pin packet must never be applied as a command");
+    Host::digitalReads.clear();
+    Host::genericLevels[20] = LOW;
+    app.readButtons();
+    bool sawNewPin = false;
+    for (unsigned pin : Host::digitalReads) {
+        if (pin == 20) sawNewPin = true;
+        Host::require(pin != Config::kButtonPins[0], "the compiled button pin must no longer be polled");
+    }
+    Host::require(sawNewPin, "the buttons must be read from the new pins");
+}
+
+void pins_packet_is_refused_when_it_cannot_be_driven() {
+    SlaveApp app;
+    app.setup();
+    sendPins(app, pinsPacket(0x0abc));
+    const uint16_t adopted = app.pinsRevision_;
+
+    auto badPin = pinsPacket(0x1111);
+    badPin.pins[3] = 40;                       // past the end of the header
+    sendPins(app, badPin);
+    Host::require(app.pinsRevision_ == adopted, "a pin past the header must be refused");
+
+    auto badFader = pinsPacket(0x2222);
+    badFader.pins[0] = 12;                     // not an ADC pin
+    sendPins(app, badFader);
+    Host::require(app.pinsRevision_ == adopted, "a fader off the ADC pins must be refused");
+
+    auto duplicate = pinsPacket(0x3333);
+    duplicate.pins[4] = duplicate.pins[3];     // two buttons on one pin
+    sendPins(app, duplicate);
+    Host::require(app.pinsRevision_ == adopted, "two components on one pin must be refused");
+
+    auto wrongTag = pinsPacket(0x4444);
+    wrongTag.tag = 0x7a;
+    sendPins(app, wrongTag);
+    Host::require(app.pinsRevision_ == adopted, "a packet that is not a pin table must be ignored");
+}
+
+void state_reports_the_pin_signature_in_use() {
+    SlaveApp app;
+    app.setup();
+    sendPins(app, pinsPacket(0x5678));
+    app.onDataRequested();
+    SlaveStatePacket response {};
+    Host::require(Wire.written.size() == sizeof(response), "the state packet keeps its size");
+    std::memcpy(&response, Wire.written.data(), sizeof(response));
+    Host::require(response.pinsRevision == 0x5678,
+                  "the slave must echo the table signature so the master stops re-sending it");
+}
+
 int main(int argc, char **argv) {
     static_assert(sizeof(SlaveCommandPacket) == 10, "command packet ABI must remain ten bytes");
-    static_assert(sizeof(SlaveStatePacket) == 10, "state packet ABI must remain ten bytes");
+    // Twelve since the pin signature joined it: the master has to know which table the
+    // slave is driving, and a length the slave can tell apart from a command keeps the
+    // dispatch honest.
+    static_assert(sizeof(SlaveStatePacket) == 12, "state packet ABI is twelve bytes");
+    static_assert(sizeof(SlavePinsPacket) == 20, "the pin packet is twenty bytes: tag, revision, 17 pins");
     std::vector<std::pair<std::string, std::function<void()>>> tests {
         {"adc_before_initial_sample", adc_before_initial_sample},
+        {"pins_from_the_master_repoint_the_buttons", pins_from_the_master_repoint_the_buttons},
+        {"pins_packet_is_refused_when_it_cannot_be_driven", pins_packet_is_refused_when_it_cannot_be_driven},
+        {"state_reports_the_pin_signature_in_use", state_reports_the_pin_signature_in_use},
         {"keypad_map_comes_from_generated_header", keypad_map_comes_from_generated_header},
         {"command_staged_until_complete", command_staged_until_complete},
         {"command_rejects_incomplete_and_extra_bytes", command_rejects_incomplete_and_extra_bytes},

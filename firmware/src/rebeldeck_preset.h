@@ -14,6 +14,9 @@ public:
 	/** The pin table in use. Seeded from the generated headers, persisted with the
 	 *  presets, and (from the next phase) re-pointable over USB. */
 	PinTable &pins() { return data_.pins; }
+	/** Low 16 bits of the pin-table checksum, echoed by the slave so the master knows
+	 *  whether its table has arrived. */
+	uint16_t pinsSignature() const { return uint16_t(data_.pinsRevision & 0xFFFFu); }
 	const PinTable &pins() const { return data_.pins; }
 	/** Throw the stored table away and take the compile-time pins again. */
 	void resetPinsToConfig();

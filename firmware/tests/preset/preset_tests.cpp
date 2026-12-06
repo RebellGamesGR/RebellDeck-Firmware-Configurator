@@ -20,7 +20,10 @@ struct LegacyData {
 };
 static_assert(sizeof(PresetImage) == 48, "version1 preset layout must remain stable");
 static_assert(sizeof(LegacyData) == 200, "version1 image must remain 200 bytes");
-static_assert(sizeof(SlaveStatePacket) == 10, "state wire protocol must stay 10 bytes");
+// Twelve since the slave began echoing the pin-table signature: the master needs to
+// know which table board 1 is driving before it stops re-sending one.
+static_assert(sizeof(SlaveStatePacket) == 12, "state wire protocol is 12 bytes");
+static_assert(sizeof(SlavePinsPacket) == 20, "pin wire protocol is 20 bytes");
 static_assert(sizeof(SlaveCommandPacket) == 10, "command wire protocol must stay 10 bytes");
 
 void require(bool condition, const char *message) {

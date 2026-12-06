@@ -94,12 +94,21 @@ struct PersistentData {
 	uint32_t checksum;
 };
 
+// These three are wire formats, not host structures: their layout is the protocol.
+// Pragmas rather than the GNU packed attribute, because the host suites compile them
+// with MSVC, which ignores the attribute and would silently agree with a different
+// layout than the firmware sends.
+#pragma pack(push, 1)
+
 struct SlaveStatePacket {
 	uint16_t faders[3];
 	uint8_t buttonsMask;
 	uint16_t keypadMask;
+	/** Low 16 bits of the master's pin-table checksum, as the slave is using it. The
+	 *  master re-sends the table until this matches its own. */
+	uint16_t pinsRevision;
 	uint8_t heartbeat;
-} __attribute__((packed));
+};
 
 struct SlaveCommandPacket {
 	uint8_t brightness;
@@ -108,7 +117,23 @@ struct SlaveCommandPacket {
 	uint8_t effectSpeed;
 	uint16_t activeMask;
 	uint32_t staticColor;
-} __attribute__((packed));
+};
+
+/**
+ * Board 1's pins, sent by the master when its stored table and the slave's copy
+ * disagree. Only pins the slave actually drives: the WS2812 output is not included,
+ * because re-pointing it means rebuilding the strip around a new pin.
+ */
+inline constexpr uint8_t kSlavePinsTag = 0x02;
+inline constexpr uint8_t kSlavePinsCount = 17; // 3 faders, 6 buttons, 4 rows, 4 cols
+
+struct SlavePinsPacket {
+	uint8_t tag;
+	uint16_t revision;
+	uint8_t pins[kSlavePinsCount];
+};
+
+#pragma pack(pop)
 
 struct ControllerState {
 	uint8_t faders[6];

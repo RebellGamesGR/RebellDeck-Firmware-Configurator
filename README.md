@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.11
+# RebellDeck Firmware Configurator v2.0.0-beta.12
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.12
+
+The pin table reaches board one.
+
+- **Board 1 obeys the table now.** Faders, buttons and the keypad matrix are pinned
+  from the stored table, not the generated headers. The master packs board one's
+  seventeen pins into a twenty-byte Wire packet and sends it whenever the slave's
+  echoed signature disagrees with its own; the slave validates it with the same rules
+  the master applies, re-pins the inputs and pull-ups, and only then reports the new
+  signature — so a refused table is never half-installed, and the master keeps
+  re-sending until one is accepted.
+- **Dispatch by length.** Ten bytes is still a command, twenty is a pin table, twelve
+  comes back. Static asserts in all three host suites now pin those lengths down.
+- **A wire-format bug surfaced on the way.** The host suites compile with MSVC, which
+  ignores GNU's packed attribute: the packet structs were packed in the firmware and
+  unpacked in the tests, and only the ABI asserts noticed. They are packed with pragmas
+  on both sides now, and the preset suite refuses a stray attribute rather than silently
+  agreeing with a different layout.
+- **Still compile-time:** the WS2812 output (a strip cannot be moved to another pin
+  without rebuilding it) and the display's SPI pins.
+- Verified: 44 master cases, 16 slave cases — three of them new: a table re-points the
+  buttons and the old pins are no longer polled, five kinds of bad packet are refused
+  and never applied, and the state packet echoes the signature so the transfer can stop
+  — plus 17 preset, the capability contract and the whole configurator suite.
 
 ## What's New in v2.0.0-beta.11
 
@@ -562,7 +587,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.11.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.12.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -786,8 +811,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.11.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.11.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.12.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.12.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

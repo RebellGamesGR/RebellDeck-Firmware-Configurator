@@ -169,6 +169,34 @@ inline Result decode(const uint8_t *payload, size_t size, PinTable &out, uint32_
 	return Result::Ok;
 }
 
+/**
+ * The seventeen pins board 1 drives, packed in the order the slave expects. The
+ * strip is deliberately absent: a WS2812 output cannot be re-pointed without
+ * rebuilding the strip object around the new pin.
+ */
+inline void packSlavePins(const PinTable &table, uint8_t *out)
+{
+	size_t at = 0;
+	for (size_t i = 0; i < 3; ++i) out[at++] = table.slaveFaders[i];
+	for (size_t i = 0; i < 6; ++i) out[at++] = table.slaveButtons[i];
+	for (size_t i = 0; i < 4; ++i) out[at++] = table.keypadRows[i];
+	for (size_t i = 0; i < 4; ++i) out[at++] = table.keypadCols[i];
+}
+
+/** The same validation the master applies, for the slave's own copy. */
+inline Result validateSlavePins(const uint8_t *pins)
+{
+	for (size_t i = 0; i < 17; ++i) {
+		const uint8_t pin = pins[i];
+		if (assigned(pin) && pin > kPinMax) return Result::BadPin;
+	}
+	for (size_t i = 0; i < 3; ++i) {
+		const uint8_t pin = pins[i];
+		if (assigned(pin) && (pin < kAdcPinMin || pin > kAdcPinMax)) return Result::BadPin;
+	}
+	return collides(pins, 17) ? Result::BadPin : Result::Ok;
+}
+
 /** Encode a table for the wire, in the shape decode() expects. */
 inline void encode(const PinTable &table, uint32_t configRevision, uint8_t *payload)
 {

@@ -5,7 +5,7 @@
   "synced_at": "2026-12-03",
   "note": "Base snapshot copied by scripts/sync-firmware.mjs. firmware/ is the build source for this repo; the patches below are local to it.",
   "patches": {
-    "reason": "The nine behavioural feature flags, the per-key MIDI note table, the key -> WS2812 pixel map, the SysEx identity handshake, the live telemetry channel (with its lamp test), the version 4 preset layout (pin table + its own checksum, migrating from 3 by an append) and the SysEx pin-table write are generated or added here rather than upstream, so the firmware repository stays untouched. The keypad scan is gated on the keypad being fitted, because an absent keypad's 255 pins read LOW and reported all sixteen keys held for ever. The host suites prove each one and capabilities.json claims the flags.",
+    "reason": "The nine behavioural feature flags, the per-key MIDI note table, the key -> WS2812 pixel map, the SysEx identity handshake, the live telemetry channel (with its lamp test), the version 4 preset layout (pin table + its own checksum, migrating from 3 by an append), the SysEx pin-table write and its delivery to board 1 over Wire are generated or added here rather than upstream, so the firmware repository stays untouched. The keypad scan is gated on the keypad being fitted, because an absent keypad's 255 pins read LOW and reported all sixteen keys held for ever. The host suites prove each one and capabilities.json claims the flags.",
     "files": [
       "capabilities.json",
       "docs/DEVICE_REPORT.md",
@@ -19,6 +19,7 @@
       "scripts/test_capabilities.py",
       "scripts/test_features.py",
       "scripts/test_master.py",
+      "scripts/test_preset.py",
       "scripts/test_slave.py",
       "src/rebeldeck_master.cpp",
       "src/rebeldeck_master.h",

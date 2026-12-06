@@ -465,9 +465,23 @@ void MasterApp::pollSlave()
 	lastSlavePollAt_ = millis();
 	const bool wasSlaveOnline = slaveOnline_;
 
-	Wire.beginTransmission(Config::kI2cAddress);
-	Wire.write(reinterpret_cast<const uint8_t *>(&slaveCommand_), sizeof(slaveCommand_));
-	const uint8_t txStatus = Wire.endTransmission();
+	// The slave echoes the pin-table signature it is using. While it disagrees with
+	// ours it gets the table instead of a command: one poll of frozen brightness is
+	// cheaper than a board driving pins nobody asked for.
+	uint8_t txStatus = 0;
+	if (slaveState_.pinsRevision != presetStore_.pinsSignature()) {
+		SlavePinsPacket pins {};
+		pins.tag = kSlavePinsTag;
+		pins.revision = presetStore_.pinsSignature();
+		RebelDeckPins::packSlavePins(presetStore_.pins(), pins.pins);
+		Wire.beginTransmission(Config::kI2cAddress);
+		Wire.write(reinterpret_cast<const uint8_t *>(&pins), sizeof(pins));
+		txStatus = Wire.endTransmission();
+	} else {
+		Wire.beginTransmission(Config::kI2cAddress);
+		Wire.write(reinterpret_cast<const uint8_t *>(&slaveCommand_), sizeof(slaveCommand_));
+		txStatus = Wire.endTransmission();
+	}
 	if (txStatus != 0) {
 		++slavePollErrors_;
 		if (millis() - lastSlaveSeenAt_ > Config::kSlaveTimeoutMs) setSlaveOnline(false);

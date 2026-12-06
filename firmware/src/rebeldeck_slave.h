@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <stdint.h>
 
+#include "rebeldeck_types.h"
+
 namespace RebelDeck {
 
 class SlaveApp {
@@ -14,6 +16,9 @@ public:
 
 private:
 	void setupInputs();
+	/** Drive board 1's pins from `pins_`, whatever they are now. */
+	void applyPins();
+	void onPinsReceived(int length);
 	void setupI2c();
 	void setupRgb();
 	void setupLinkLed();
@@ -39,6 +44,10 @@ private:
 	uint16_t lastKeypadMask_ = 0;
 	uint16_t rippleMask_ = 0;
 	uint8_t rippleFrames_ = 0;
+	/** Board 1's pins, seeded from the compiled configuration and replaced by the
+	 *  master's table as soon as one arrives. */
+	uint8_t pins_[kSlavePinsCount] = {0};
+	uint16_t pinsRevision_ = 0;
 	uint8_t heartbeat_ = 0;
 	bool masterLinked_ = false;
 	uint32_t lastMasterSeenAt_ = 0;

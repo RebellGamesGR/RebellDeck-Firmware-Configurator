@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "rebeldeck_config.h"
+#include "rebeldeck_pins.h"
 #include "rebeldeck_types.h"
 #include "rebeldeck_validation.h"
 
@@ -71,20 +72,37 @@ void SlaveApp::loop()
 void SlaveApp::setupInputs()
 {
 	analogReadResolution(12);
-	for (uint8_t i = 0; i < 3; ++i) {
-		pinMode(Config::kSlaveFaderPins[i], INPUT);
-		faderFiltered_[i] = analogRead(Config::kSlaveFaderPins[i]);
-	}
+
+	// Seed from the compiled configuration. The master replaces this with its own
+	// table on the first poll, so this is a fallback that only survives a master that
+	// never speaks.
+	PinTable seed {};
+	for (uint8_t i = 0; i < 3; ++i) seed.slaveFaders[i] = Config::kSlaveFaderPins[i];
+	for (uint8_t i = 0; i < 6; ++i) seed.slaveButtons[i] = Config::kButtonPins[i];
+	for (uint8_t i = 0; i < 4; ++i) seed.keypadRows[i] = Config::kKeypadRowPins[i];
+	for (uint8_t i = 0; i < 4; ++i) seed.keypadCols[i] = Config::kKeypadColPins[i];
+	RebelDeckPins::packSlavePins(seed, pins_);
+
+	applyPins();
+	for (uint8_t i = 0; i < 3; ++i) faderFiltered_[i] = analogRead(pins_[i]);
+}
+
+void SlaveApp::applyPins()
+{
+	// An unassigned pin is skipped, never written: a component that is not fitted has
+	// 255 here, and driving 255 reads back as a held input on this hardware.
+	for (uint8_t i = 0; i < 3; ++i)
+		if (RebelDeckPins::assigned(pins_[i])) pinMode(pins_[i], INPUT);
 
 	for (uint8_t i = 0; i < 6; ++i)
-		pinMode(Config::kButtonPins[i], INPUT_PULLUP);
+		if (RebelDeckPins::assigned(pins_[3 + i])) pinMode(pins_[3 + i], INPUT_PULLUP);
 
 	// Unselected rows float: driving them HIGH can short through two held keys.
-	for (uint8_t row : Config::kKeypadRowPins)
-		pinMode(row, INPUT);
+	for (uint8_t i = 0; i < 4; ++i)
+		if (RebelDeckPins::assigned(pins_[9 + i])) pinMode(pins_[9 + i], INPUT);
 
-	for (uint8_t col : Config::kKeypadColPins)
-		pinMode(col, INPUT_PULLUP);
+	for (uint8_t i = 0; i < 4; ++i)
+		if (RebelDeckPins::assigned(pins_[13 + i])) pinMode(pins_[13 + i], INPUT_PULLUP);
 }
 
 void SlaveApp::updateDebouncedState(bool reading, bool &rawState, bool &stableState, uint32_t &changedAt, uint16_t debounceMs)
@@ -133,7 +151,7 @@ void SlaveApp::setupLinkLed()
 void SlaveApp::readFaders()
 {
 	for (uint8_t i = 0; i < 3; ++i) {
-		const uint16_t raw = analogRead(Config::kSlaveFaderPins[i]);
+		const uint16_t raw = analogRead(pins_[i]);
 		faderFiltered_[i] = (faderFiltered_[i] * ((1U << Config::kFaderFilterShift) - 1U) + raw) >>
 				    Config::kFaderFilterShift;
 	}
@@ -142,7 +160,7 @@ void SlaveApp::readFaders()
 void SlaveApp::readButtons()
 {
 	for (uint8_t i = 0; i < 6; ++i) {
-		const bool reading = digitalRead(Config::kButtonPins[i]) == LOW;
+		const bool reading = digitalRead(pins_[3 + i]) == LOW;
 		updateDebouncedState(reading, buttonRaw_[i], buttons_[i], buttonChangedAt_[i], Config::kButtonDebounceMs);
 	}
 }
@@ -156,6 +174,10 @@ void SlaveApp::readKeypad()
 		// and a live view that teaches people to ignore it.
 		for (uint8_t i = 0; i < 16; ++i) keypad_[i] = false;
 		return;
+	} else if (!RebelDeckPins::assigned(pins_[9]) || !RebelDeckPins::assigned(pins_[13])) {
+		// Compiled in, but the table has unassigned it: same fault, same answer. A key
+		// matrix needs at least one row and one column to mean anything.
+		for (uint8_t i = 0; i < 16; ++i) keypad_[i] = false;
 	} else {
 		scanKeypad();
 	}
@@ -166,7 +188,7 @@ void SlaveApp::scanKeypad()
 	uint16_t newMask = 0;
 
 	for (uint8_t rowIndex = 0; rowIndex < 4; ++rowIndex) {
-		const uint8_t row = Config::kKeypadRowPins[rowIndex];
+		const uint8_t row = pins_[9 + rowIndex];
 		if (row == 255) continue; // an unassigned row is not a row
 		// Set the output latch before enabling the driver; other rows stay INPUT.
 		digitalWrite(row, LOW);
@@ -174,7 +196,7 @@ void SlaveApp::scanKeypad()
 		delayMicroseconds(50);
 
 		for (uint8_t colIndex = 0; colIndex < 4; ++colIndex) {
-			const uint8_t col = Config::kKeypadColPins[colIndex];
+			const uint8_t col = pins_[13 + colIndex];
 			if (col == 255) continue;
 			const bool pressed = digitalRead(col) == LOW;
 			const uint8_t index = rowIndex * 4 + colIndex;
@@ -254,8 +276,43 @@ void SlaveApp::updateLinkLed()
 #endif
 }
 
+void SlaveApp::onPinsReceived(int length)
+{
+	SlavePinsPacket candidate {};
+	uint8_t *dest = reinterpret_cast<uint8_t *>(&candidate);
+	const size_t wanted = sizeof(candidate);
+	for (size_t i = 0; i < wanted; ++i) {
+		const int value = Wire.read();
+		if (value < 0) {
+			while (Wire.available()) Wire.read();
+			return;
+		}
+		dest[i] = static_cast<uint8_t>(value);
+	}
+	while (Wire.available()) Wire.read();
+
+	if (candidate.tag != kSlavePinsTag) return;
+	// Refused, never repaired: a table the master would not accept either is not one
+	// to build a board around.
+	if (RebelDeckPins::validateSlavePins(candidate.pins) != RebelDeckPins::Result::Ok) return;
+
+	const uint32_t irqState = save_and_disable_interrupts();
+	for (size_t i = 0; i < kSlavePinsCount; ++i) pins_[i] = candidate.pins[i];
+	pinsRevision_ = candidate.revision;
+	restore_interrupts(irqState);
+
+	applyPins();
+	lastMasterSeenAt_ = millis();
+	masterLinked_ = true;
+	(void)length;
+}
+
 void SlaveApp::onCommandReceived(int length)
 {
+	if (length == int(sizeof(SlavePinsPacket)) && Wire.available() == length) {
+		onPinsReceived(length);
+		return;
+	}
 	if (length != sizeof(g_command) || Wire.available() != sizeof(g_command)) {
 		while (Wire.available()) Wire.read();
 		return;
@@ -302,6 +359,7 @@ void SlaveApp::onDataRequested()
 		if (keypad_[i]) packet.keypadMask |= uint16_t(1U << i);
 	}
 
+	packet.pinsRevision = pinsRevision_;
 	packet.heartbeat = heartbeat_++;
 	restore_interrupts(irqState);
 	Wire.write(reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));

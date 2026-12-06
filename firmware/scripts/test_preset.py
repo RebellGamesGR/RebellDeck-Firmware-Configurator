@@ -72,12 +72,14 @@ def stage_msvc(build):
         if original.exists():
             text = original.read_text(encoding="utf-8")
             if name == "rebeldeck_types.h":
-                text, count = re.subn(
-                    r"struct (Slave(?:State|Command)Packet) \{(.*?)\} __attribute__\(\(packed\)\);",
-                    r"#pragma pack(push, 1)\nstruct \1 {\2};\n#pragma pack(pop)",
-                    text, flags=re.S)
-                if count != 2:
-                    raise RuntimeError(f"Expected exactly two packed packets, found {count}")
+                # The wire structs carry #pragma pack in the source itself, because
+                # MSVC ignores the GNU attribute. Nothing to translate now - but a
+                # stray attribute would give the host a different layout from the
+                # firmware without anyone noticing, so refuse one.
+                if "__attribute__((packed))" in text:
+                    raise RuntimeError("wire structs must use #pragma pack, not __attribute__((packed))")
+                if "#pragma pack(push, 1)" not in text:
+                    raise RuntimeError("wire structs must be packed with #pragma pack")
             (staged / name).write_text(text, encoding="utf-8")
     return staged
 
