@@ -1,6 +1,25 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.5
+# RebellDeck Firmware Configurator v2.0.0-beta.6
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.6
+
+The third v2.0 feature is finished: the prebuilt UF2 option is gone, replaced by the
+recovery path you have now used on the carrier.
+
+- **No shipped firmware images.** The prebuilt card, its match guard, the per-example
+  image set and the script that built them are deleted. Build & Flash compiles the
+  configuration on screen; Restore known-good build compiles the one the app ships.
+  Both use the bundled toolchain, so neither can be stale, and there is no longer a
+  second way for the app to flash something other than what you are looking at.
+- **The deck report keeps its own card** on the Build step. Reading what a deck is
+  running has nothing to do with flashing it, and it is the first thing to reach for
+  when one misbehaves.
+- Verified: the built renderer shows no prebuilt control and no call to a UF2 handler
+  on either side of the bridge, the installer carries no `resources/uf2`, and the
+  release test refuses a reappearance of any of it — the card, the bridge method, the
+  image folder or the build script. Every suite green, the Build step measured with no
+  clipping at 1024.
 
 ## What's New in v2.0.0-beta.5
 
@@ -447,7 +466,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.5.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.6.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -671,8 +690,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.5.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.5.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.6.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.6.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

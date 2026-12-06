@@ -41,7 +41,6 @@ contextBridge.exposeInMainWorld('electron', {
   // nested under `app` made every firmware call a TypeError at runtime.
   firmware: {
     prepareBundled: () => ipcRenderer.invoke('firmware:prepareBundled'),
-    flashUf2: (arch: string, envs: string[]) => ipcRenderer.invoke('firmware:flashUf2', arch, envs),
   },
   fs: {
     readFile: (filePath: string) => ipcRenderer.invoke('fs:readFile', filePath),
@@ -84,7 +83,6 @@ declare global {
       }
       firmware: {
         prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }>
-        flashUf2: (arch: string, envs: string[]) => Promise<{ success: boolean; copied?: string[]; error?: string }>
       }
       fs: {
         readFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>

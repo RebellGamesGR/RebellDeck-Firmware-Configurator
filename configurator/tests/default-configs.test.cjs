@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// Guards the prebuilt-firmware path.
+// Guards the configuration the recovery flashes.
 //
-// contract/default-configs/<arch>.json is (a) what scripts/build_uf2.py builds the
-// shipped images from and (b) what the app compares the live config against to
-// decide whether "Flash Prebuilt UF2" is safe. Both fail silently if the file is
-// stale, so this test pins:
+// contract/default-configs/<arch>.json is what "Restore known-good build" compiles
+// and uploads, so it has to be the same configuration the wizard opens with — a
+// stale file would recover a board into pins the user never chose. This test pins:
 //   1. the files match what the renderer's createDefaultConfig() produces now
 //   2. the comparison ignores metadata and preset names but catches a pin change
 //   3. every shipped file is buildable (generator --validate-only)
 //
-// It shipped once with images built from examples/dual_pico.json while the app
-// opened with different pins, which is how "no PlatformIO needed" flashed
-// firmware that did not match the wizard.
+// It once shipped images built from examples/dual_pico.json while the app opened
+// with different pins, which is how "no PlatformIO needed" flashed firmware that
+// did not match the wizard.
 
 const { transformSync } = require('esbuild')
 const { spawnSync } = require('child_process')
@@ -113,7 +112,7 @@ async function main() {
     for (const e of errors) console.error(`  - ${e}`)
     process.exit(1)
   }
-  console.log(`default configs checked: ${ARCH_IDS.length} (current, buildable, comparison semantics)`)
+  console.log(`default configs checked: ${ARCH_IDS.length} (matches the wizard, buildable, comparison semantics)`)
   console.log('DEFAULT-CONFIGS TEST: PASS')
 }
 

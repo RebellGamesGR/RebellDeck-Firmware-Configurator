@@ -23,8 +23,6 @@ import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
 import { buildObsProfile } from './lib/obs-profile'
 import { configRevisionHex } from './lib/config-revision'
-import { diffConfigs } from './lib/config-diff'
-import { FlashPreview } from './components/FlashPreview'
 import { TemplateGallery } from './components/TemplateGallery'
 import { DeviceReport } from './components/DeviceReport'
 import type { DeviceReportState } from './components/DeviceReport'
@@ -43,12 +41,7 @@ const ARCHITECTURES = [
 
 // The config shape and its defaults live in ./lib/default-config so the export
 // script that produces contract/default-configs can share one definition.
-import {
-  ARCH_IDS,
-  createDefaultConfig,
-  canonicalJson,
-  comparableConfig,
-} from './lib/default-config'
+import { ARCH_IDS, createDefaultConfig } from './lib/default-config'
 import type { ArchitectureId, BaseConfig, BoardComponents, Config, MasterConfig, SlaveConfig } from './lib/default-config'
 export type { Config, ArchitectureId }
 
@@ -304,38 +297,6 @@ function cleanValidatorMessage(raw: string): string {
   return first.replace(/^Validation error in .*?:\s*/i, '')
 }
 
-function PrebuiltStatus({ prebuilt }: { prebuilt: { status: 'unknown' | 'match' | 'mismatch' | 'missing'; detail?: string } }) {
-  if (prebuilt.status === 'match') {
-    return (
-      <p className="flex items-start gap-1.5 text-[11px] leading-snug text-green-500">
-        <CheckCircleIcon className="mt-px h-3.5 w-3.5 shrink-0" />
-        <span>The prebuilt image was built from exactly this configuration. Put the board in BOOTSEL mode and press the button.</span>
-      </p>
-    )
-  }
-  if (prebuilt.status === 'mismatch') {
-    return (
-      <div className="rounded-lg border border-amber-500/60 bg-amber-500/5 p-3">
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
-          <XCircle className="h-3.5 w-3.5" />
-          This configuration no longer matches the prebuilt image
-        </p>
-        <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-          The image on disk was built from the default pins and components for
-          {' '}<span className="font-mono text-foreground">{prebuilt.detail}</span>. Flashing it would write those, not yours —
-          which is only obvious after the board boots wrong. Use <span className="font-medium text-foreground">Build &amp; Flash</span> below
-          so the firmware is compiled from this configuration.
-        </p>
-      </div>
-    )
-  }
-  return (
-    <p className="text-[11px] leading-snug text-muted-foreground">
-      Prebuilt image not verified{prebuilt.detail ? ` — ${prebuilt.detail}` : ''}. Build &amp; Flash compiles from this configuration and always matches.
-    </p>
-  )
-}
-
 function ValidationBanner({ validation }: { validation: ValidationState }) {
   if (validation.status === 'error') {
     return (
@@ -557,12 +518,6 @@ export default function App() {
   const [buildOutput, setBuildOutput] = useState('')
   const [buildProgress, setBuildProgress] = useState(0)
   const [firmwarePath, setFirmwarePath] = useState<string | null>(null)
-  // The UF2 flash is its own action: sharing buildStatus made the PlatformIO
-  // button claim it was compiling, and a thrown IPC call left both buttons
-  // disabled for good.
-  const [uf2Status, setUf2Status] = useState<'idle' | 'running' | 'success' | 'error'>('idle')
-  const [uf2Target, setUf2Target] = useState<'master' | 'slave' | null>(null)
-  const [uf2Output, setUf2Output] = useState('')
   const [selectedPreviewBoard, setSelectedPreviewBoard] = useState<0 | 1 | null>(null)
   // Preview drawer for windows narrower than xl, where the sidebar column is hidden.
   const [showPreview, setShowPreview] = useState(false)
@@ -695,9 +650,6 @@ export default function App() {
     setBuildOutput('')
     setBuildProgress(0)
     setFirmwarePath(null)
-    setUf2Status('idle')
-    setUf2Target(null)
-    setUf2Output('')
     setSelectedPreviewBoard(null)
   }, [])
 
@@ -809,7 +761,7 @@ export default function App() {
 
   const pinConflicts = useMemo(() => findPinConflicts(collectPinUses(config)), [config])
   const hasPinConflicts = pinConflicts.length > 0
-  const busy = buildStatus === 'building' || uf2Status === 'running'
+  const busy = buildStatus === 'building'
 
   // Live validation: the app runs the generator's own jsonschema pass on every
   // settled edit, so a bad config is caught while editing rather than after a
@@ -879,45 +831,6 @@ export default function App() {
     }
     setDeviceState({ status: 'ready', report: result.report, device: result.device, expected, expectedError })
   }, [config])
-
-  // Does the shipped prebuilt image still describe the config on screen? The
-  // images are built from contract/default-configs/<arch>.json; the moment a pin
-  // or component changes, flashing one would write the defaults instead of what
-  // the user built. Same comparison the build uses, so it cannot drift.
-  const [prebuilt, setPrebuilt] = useState<{ status: 'unknown' | 'match' | 'mismatch' | 'missing'; detail?: string }>({ status: 'unknown' })
-  // The parsed shipped config, kept so the build step can show what differs.
-  const [shippedConfig, setShippedConfig] = useState<Config | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const paths = await window.electron.app.getPaths()
-        const file = `${paths.resources}\\contract\\default-configs\\${config.architecture}.json`
-        const res: any = await window.electron.fs.readFile(file)
-        if (cancelled) return
-        if (!res?.success || !res.content) {
-          setPrebuilt({ status: 'missing', detail: `no default config at ${file}` })
-          return
-        }
-        const shipped = JSON.parse(res.content)
-        const same = canonicalJson(comparableConfig(config as any)) === canonicalJson(comparableConfig(shipped))
-        setShippedConfig(shipped)
-        setPrebuilt({ status: same ? 'match' : 'mismatch', detail: config.architecture })
-      } catch (e: any) {
-        if (!cancelled) setPrebuilt({ status: 'missing', detail: e?.message || String(e) })
-      }
-    })()
-    return () => { cancelled = true }
-  }, [config])
-
-  const prebuiltBlocked = prebuilt.status === 'mismatch'
-
-  // What this build would change against the image that ships with the app.
-  const flashChanges = useMemo(
-    () => (shippedConfig ? diffConfigs(shippedConfig, config) : null),
-    [shippedConfig, config]
-  )
 
   // Build & Flash
   const handleBuild = async () => {
@@ -1093,34 +1006,6 @@ export default function App() {
     } catch (e: any) {
       setRecoveryStatus('error')
       setRecoveryOutput(`Error: ${e?.message || String(e)}`)
-    }
-  }
-
-  // Copy the prebuilt image for this architecture onto the board(s). Its own
-  // status, so the PlatformIO button keeps telling the truth and an IPC failure
-  // can never leave both buttons greyed out.
-  const handleFlashUf2 = async (target: 'master' | 'slave' = 'master') => {
-    const envs = target === 'slave' ? ['slave'] : ['master']
-    setUf2Target(target)
-    setUf2Status('running')
-    setUf2Output(`Waiting for ${target} board in BOOTSEL mode (hold BOOTSEL while plugging in)…`)
-    try {
-      const result: any = await window.electron.firmware.flashUf2(config.architecture, envs)
-      if (result?.success) {
-        setUf2Status('success')
-        setUf2Output(`\u2713 Flashed ${target} from the prebuilt image.`)
-        setUf2Target(null)
-      } else {
-        setUf2Status('error')
-        setUf2Output(
-          `${result?.error || 'The flash failed.'}${result?.copied?.length ? ` (already written: ${result.copied.join(', ')})` : ''}`
-        )
-        setUf2Target(null)
-      }
-    } catch (e: any) {
-      setUf2Status('error')
-      setUf2Output(`The flash could not be started: ${e?.message || String(e)}`)
-      setUf2Target(null)
     }
   }
 
@@ -2019,95 +1904,19 @@ export default function App() {
                 </CardContent>
               </Card>
 
-              {/* The prebuilt flash lives in its own card: it needs no generated
-                  headers and no PlatformIO, so it must not be gated behind them. */}
+              {/* Reading the deck is independent of flashing it, and it is the
+                  first thing to do when one misbehaves, so it keeps its own card
+                  now that a prebuilt image is no longer shipped: the recovery and
+                  Build & Flash both compile from a configuration, and neither can
+                  be stale. */}
               <Card className="bg-card border-border shadow-sm">
-                <CardHeader>
-                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                    <Upload className="h-4 w-4 text-primary-soft" /> Step 3: Flash prebuilt firmware
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Connected deck
                   </CardTitle>
-                  <p className="text-xs text-muted-foreground">
-                    Copies the shipped image for this architecture. No Python, no PlatformIO — put the board in
-                    BOOTSEL mode and press the button.
-                  </p>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  {config.architecture.startsWith('dual') ? (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <Button
-                          variant="outline"
-                          onClick={() => handleFlashUf2('master')}
-                          disabled={busy || hasPinConflicts || prebuiltBlocked}
-                          className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
-                        >
-                          {uf2Status === 'running' && uf2Target === 'master'
-                            ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            : <Upload className="h-4 w-4 mr-2" />}
-                          {uf2Status === 'running' && uf2Target === 'master' ? 'Waiting for master…' : 'Flash Master'}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => handleFlashUf2('slave')}
-                          disabled={busy || hasPinConflicts || prebuiltBlocked}
-                          className="py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
-                        >
-                          {uf2Status === 'running' && uf2Target === 'slave'
-                            ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            : <Upload className="h-4 w-4 mr-2" />}
-                          {uf2Status === 'running' && uf2Target === 'slave' ? 'Waiting for slave…' : 'Flash Slave'}
-                        </Button>
-                      </div>
-                      {uf2Output && (
-                        <p
-                          className={cn(
-                            'text-[11px] leading-snug',
-                            uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
-                          )}
-                        >
-                          {uf2Output}
-                        </p>
-                      )}
-                      <PrebuiltStatus prebuilt={prebuilt} />
-                      <div className="mt-2">
-                        <FlashPreview changes={flashChanges} />
-                      </div>
-                      <div className="mt-3 border-t border-border/40 pt-3">
-                        <DeviceReport state={deviceState} onRead={readConnectedDeck} appContract={APP_CONTRACT_VERSION} />
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <Button
-                        variant="outline"
-                        onClick={() => handleFlashUf2('master')}
-                        disabled={busy || hasPinConflicts || prebuiltBlocked}
-                        className="w-full py-2.5 border-primary/60 text-primary-soft hover:border-primary hover:bg-primary/10 hover:text-primary-soft font-medium"
-                      >
-                        {uf2Status === 'running'
-                          ? <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          : <Upload className="h-4 w-4 mr-2" />}
-                        {uf2Status === 'running' ? 'Waiting for the board…' : 'Flash Prebuilt UF2'}
-                      </Button>
-                      {uf2Output && (
-                        <p
-                          className={cn(
-                            'text-[11px] leading-snug',
-                            uf2Status === 'error' ? 'text-red-400' : uf2Status === 'success' ? 'text-green-500' : 'text-muted-foreground'
-                          )}
-                        >
-                          {uf2Output}
-                        </p>
-                      )}
-                      <PrebuiltStatus prebuilt={prebuilt} />
-                      <div className="mt-2">
-                        <FlashPreview changes={flashChanges} />
-                      </div>
-                      <div className="mt-3 border-t border-border/40 pt-3">
-                        <DeviceReport state={deviceState} onRead={readConnectedDeck} appContract={APP_CONTRACT_VERSION} />
-                      </div>
-                    </>
-                  )}
+                <CardContent>
+                  <DeviceReport state={deviceState} onRead={readConnectedDeck} appContract={APP_CONTRACT_VERSION} />
                 </CardContent>
               </Card>
 
@@ -2115,7 +1924,7 @@ export default function App() {
                 <Card className="bg-card border-border shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                      <Play className="h-4 w-4 text-primary-soft" /> Step 4: Build &amp; flash this configuration
+                      <Play className="h-4 w-4 text-primary-soft" /> Step 3: Build &amp; flash this configuration
                     </CardTitle>
                     <p className="text-xs text-muted-foreground">
                       Compiles the generated headers with PlatformIO and uploads
@@ -2167,7 +1976,7 @@ export default function App() {
                   <Button
                     variant="outline"
                     onClick={handleRecovery}
-                    disabled={recoveryStatus === 'running' || buildStatus === 'building' || uf2Status === 'running'}
+                    disabled={recoveryStatus === 'running' || buildStatus === 'building'}
                     className="w-full py-2.5 border-amber-500/60 text-amber-500 hover:border-amber-500 hover:bg-amber-500/10 hover:text-amber-400 font-medium"
                   >
                     {recoveryStatus === 'running'

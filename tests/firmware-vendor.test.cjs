@@ -90,10 +90,12 @@ assert.deepStrictEqual(committed, [], `generated headers must not be committed: 
 
 // 3. The build must read the snapshot, not a sibling --------------------------
 
-const buildScript = fs.readFileSync(path.join(ROOT, 'scripts', 'build_uf2.py'), 'utf8')
-const candidates = /DEFAULT_FIRMWARE_CANDIDATES = \[([\s\S]*?)\]/.exec(buildScript)
-assert.ok(candidates, 'scripts/build_uf2.py has no DEFAULT_FIRMWARE_CANDIDATES')
-assert.ok(/"firmware"/.test(candidates[1].split(',')[0]), 'the vendored firmware/ snapshot must be the first build candidate')
+// The prebuilt images are gone (2.0.0-beta.6): Build & Flash and the recovery both
+// compile from firmware/, so that snapshot is the only build source and there is no
+// second script that could pick a different one.
+assert.ok(!fs.existsSync(path.join(ROOT, 'scripts', 'build_uf2.py')), 'nothing may build images from a second source again')
+const stager = fs.readFileSync(path.join(ROOT, 'configurator', 'scripts', 'stage-firmware.mjs'), 'utf8')
+assert.match(stager, /firmware/, 'the installer must still stage the vendored firmware/ snapshot')
 
 // 4. Drift against a real checkout, when this machine has one ----------------
 

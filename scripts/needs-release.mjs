@@ -19,7 +19,7 @@ const RELEASE_PATHS = [
   /^firmware\//,
   /^contract\//,
   /^templates\//,
-  /^scripts\/(build_uf2|check_contract|sync_firmware_contract|build-templates|sync-firmware)\b/,
+  /^scripts\/(check_contract|sync_firmware_contract|build-templates|sync-firmware)\b/,
   /^configurator\/package\.json$/,
 ]
 

@@ -43,7 +43,7 @@ for (const arch of architectures) {
 }
 
 // 2. The recovery generates from the shipped file, not from the config on screen -
-const recovery = sliceBetween(renderer, 'const handleRecovery = async () => {', '// Copy the prebuilt image')
+const recovery = sliceBetween(renderer, 'const handleRecovery = async () => {', '// Render Step Content')
 assert.match(
   recovery,
   /contract\\\\default-configs\\\\\$\{arch\}\.json/,
@@ -69,7 +69,7 @@ const button = sliceBetween(renderer, 'Restore known-good build', '</Button>')
 const disabledBack = renderer.slice(Math.max(0, renderer.indexOf('Restore known-good build') - 600), renderer.indexOf('Restore known-good build'))
 const disabledExpr = (disabledBack.match(/disabled=\{\{?([^}]*)\}?\}/) || [])[1] || ''
 assert.ok(disabledExpr.length > 0, 'the recovery button must say when it is disabled')
-for (const gate of ['hasPinConflicts', 'hasValidationErrors', 'prebuiltBlocked', '!firmwarePath']) {
+for (const gate of ['hasPinConflicts', 'hasValidationErrors', '!firmwarePath']) {
   assert.ok(!disabledExpr.includes(gate), `the recovery must not be gated by ${gate}: it has to work when that is what broke`)
 }
 assert.match(disabledExpr, /recoveryStatus === 'running'/, 'it must still refuse a second concurrent run')
@@ -77,5 +77,17 @@ assert.match(disabledExpr, /recoveryStatus === 'running'/, 'it must still refuse
 // 5. The step is reachable -----------------------------------------------------
 assert.ok(renderer.includes("case 'build'") || renderer.includes("case 'flash'"), 'the build step still exists')
 assert.ok(button.length > 0, 'the button renders')
+
+// 6. The prebuilt path is gone, not merely hidden -----------------------------
+const preload = read(path.join(APP, 'src/preload/index.ts'))
+const main = read(path.join(APP, 'src/main/index.ts'))
+const pkg = JSON.parse(read(path.join(APP, 'package.json')))
+assert.ok(!/flashUf2/.test(renderer), 'the renderer must not call a UF2 flash')
+assert.ok(!/flashUf2/.test(preload), 'and the bridge must not expose one')
+assert.ok(!/firmware:flashUf2/.test(main), 'nor the main process handle it')
+assert.ok(!/Flash Prebuilt|PrebuiltStatus/.test(renderer), 'the prebuilt card must be gone, not hidden behind a flag')
+assert.ok(!JSON.stringify(pkg.build.extraResources).includes('uf2'), 'nothing may ship an image set any more')
+assert.ok(!fs.existsSync(path.join(ROOT, 'scripts/build_uf2.py')), 'nor keep the script that built them')
+assert.ok(!fs.existsSync(path.join(ROOT, 'build-resources/uf2')), 'nor the images in the working tree')
 
 console.log('recovery-build: all assertions passed')
