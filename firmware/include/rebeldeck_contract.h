@@ -32,7 +32,10 @@ inline constexpr uint16_t kExpectedContractVersion = 2;
 
 // EEPROM preset layout. 2 was the pre-revision image; 3 appends the config
 // revision and migrates from 2 without disturbing stored brightness/RGB/view.
-inline constexpr uint16_t kPresetLayoutVersion = 3;
+// 4 appends the pin table and its own checksum, and migrates from 3 the same way:
+// an append, with the table seeded from the generated headers.
+inline constexpr uint16_t kPresetLayoutVersion = 4;
+inline constexpr uint16_t kPreviousPresetLayoutVersion = 3;
 inline constexpr uint16_t kLegacyPresetLayoutVersion = 2;
 } // namespace RebelDeck
 

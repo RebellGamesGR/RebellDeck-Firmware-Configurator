@@ -166,10 +166,104 @@ PersistentData version2Image(LegacyData legacy) {
     return image;
 }
 
+PersistentData version3Image(LegacyData legacy, uint32_t configRevision) {
+    PersistentData image {};
+    std::memcpy(&image, &legacy, sizeof(legacy));
+    image.version = 3;
+    image.configRevision = configRevision;
+    // Version 3 stored its checksum at offset 204 - inside what is now the pin
+    // table - so it is written there directly, exactly as the old layout did.
+    const uint32_t sum = crc32(reinterpret_cast<const uint8_t *>(&image), 204);
+    std::memcpy(reinterpret_cast<uint8_t *>(&image) + 204, &sum, sizeof(sum));
+    return image;
+}
+
+PinTable configPins() {
+    PinTable p {};
+    p.displayCs = kBoard0DisplayCs; p.displayDc = kBoard0DisplayDc; p.displayRst = kBoard0DisplayRst;
+    p.displaySck = kBoard0DisplaySck; p.displayMosi = kBoard0DisplayMosi; p.displayBl = kBoard0DisplayBlk;
+    p.displayRotation = kBoard0DisplayRotation;
+    p.encoderA = kBoard0EncoderPinA; p.encoderB = kBoard0EncoderPinB; p.encoderButton = kBoard0EncoderPinBtn;
+    for (unsigned i = 0; i < 3; ++i) { p.masterFaders[i] = kBoard0FaderPins[i]; p.slaveFaders[i] = kBoard1FaderPins[i]; }
+    for (unsigned i = 0; i < 6; ++i) {
+        p.masterLeds[i] = kBoard0LedPins[i]; p.slaveLeds[i] = kBoard1LedPins[i]; p.slaveButtons[i] = kBoard1ButtonPins[i];
+    }
+    for (unsigned i = 0; i < 4; ++i) { p.keypadRows[i] = kBoard1KeypadRowPins[i]; p.keypadCols[i] = kBoard1KeypadColPins[i]; }
+    p.masterWs2812 = kBoard0Ws2812Pin; p.slaveWs2812 = kBoard1Ws2812Pin;
+    p.i2cSda = kI2cSdaPin; p.i2cScl = kI2cSclPin;
+    return p;
+}
+
+void versionThreeMigratesWithTheTableSeeded() {
+    require(kPreviousPresetLayoutVersion == 3, "the previous layout must be version 3");
+    auto legacy = validLegacy();
+    legacy.presets[2].displayBrightness = 10;
+    legacy.presets[2].midiMap.faderCc[0] = 99; // a user customisation the migration must keep
+    EEPROM.reset();
+    EEPROM.seed(version3Image(legacy, REBELDECK_CONFIG_REVISION));
+    PresetStore migrated;
+    migrated.begin();
+    auto expected = legacy; // version 3 -> 4 keeps every other prefix byte
+    expected.version = kPresetLayoutVersion;
+    const PinTable expectedPins = configPins();
+    require(migrated.data().version == kPresetLayoutVersion, "a verified version 3 image must become version 4");
+    require(std::memcmp(&migrated.data(), &expected, sizeof(expected)) == 0,
+            "migration must preserve every preset byte, custom map included");
+    require(std::memcmp(&migrated.data().pins, &expectedPins, sizeof(PinTable)) == 0,
+            "migration must seed the pin table from the generated headers");
+    require(migrated.data().pinsRevision == crc32(reinterpret_cast<const uint8_t *>(&expectedPins), sizeof(PinTable)),
+            "the seeded table must carry its own checksum");
+    require(migrated.data().configRevision == REBELDECK_CONFIG_REVISION,
+            "a matching config revision must survive the append");
+    EEPROM.commitCalls = EEPROM.flashWrites = EEPROM.putCalls = 0;
+    PresetStore rebooted;
+    rebooted.begin();
+    require(EEPROM.commitCalls == 0 && EEPROM.putCalls == 0, "a migrated image must not be rewritten on the next boot");
+    require(std::memcmp(&rebooted.data().pins, &expectedPins, sizeof(PinTable)) == 0, "and must keep its table");
+}
+
+void aDamagedTableIsReseededNotTrusted() {
+    EEPROM.reset();
+    EEPROM.seed(version3Image(validLegacy(), REBELDECK_CONFIG_REVISION));
+    PresetStore store;
+    store.begin();
+    auto damaged = store.data();
+    damaged.pins.slaveButtons[3] = 12;              // a pin that disagrees with the headers
+    damaged.checksum = crc32(reinterpret_cast<const uint8_t *>(&damaged), offsetof(PersistentData, checksum));
+    EEPROM.seed(damaged);                            // the image verifies; only the table does not
+    PresetStore rebooted;
+    rebooted.begin();
+    const PinTable expected = configPins();
+    require(std::memcmp(&rebooted.data().pins, &expected, sizeof(PinTable)) == 0,
+            "a table that fails its own checksum must be re-seeded from the headers, not believed");
+    require(std::memcmp(rebooted.data().presets, damaged.presets, sizeof(damaged.presets)) == 0,
+            "re-seeding the table must not disturb the presets");
+    require(EEPROM.commitCalls >= 1, "the re-seeded table must be persisted");
+}
+
+void resetPinsToConfigUsesTheHeaders() {
+    EEPROM.reset();
+    EEPROM.seed(version3Image(validLegacy(), REBELDECK_CONFIG_REVISION));
+    PresetStore store;
+    store.begin();
+    store.pins().slaveButtons[0] = 21;   // what a runtime edit would do
+    require(store.save(), "a valid edit must persist");
+    PresetStore edited;
+    edited.begin();
+    require(edited.pins().slaveButtons[0] == 21, "a saved edit must survive a reboot");
+    edited.resetPinsToConfig();
+    const PinTable expected = configPins();
+    require(std::memcmp(&edited.pins(), &expected, sizeof(PinTable)) == 0,
+            "the reset must take the compile-time pins again, whatever was stored");
+    edited.begin();
+    require(edited.pins().slaveButtons[0] == kBoard1ButtonPins[0], "and it must still be that after a reboot");
+}
+
 void validLegacyMigratesExactlyOnce() {
-    require(kPresetLayoutVersion == 3, "current schema must be version 3");
-    require(sizeof(PersistentData) == sizeof(LegacyData) + 2 * sizeof(uint32_t),
-            "version 3 appends the config revision and the checksum without changing the preset layout");
+    require(kPresetLayoutVersion == 4, "current schema must be version 4");
+    require(offsetof(PersistentData, pins) == sizeof(LegacyData),
+            "the pin table starts exactly where the version 3 image stopped");
+    require(sizeof(PersistentData) == 260, "version 4 image must remain 260 bytes");
     require(crc32(reinterpret_cast<const uint8_t *>("123456789"), 9) == 0xcbf43926U,
             "test CRC must match the standard CRC-32 check vector");
     for (uint8_t slot = 0; slot < Config::kPresetCount; ++slot) {
@@ -208,7 +302,7 @@ void validLegacyMigratesExactlyOnce() {
 
 void requireDefaults(const PresetStore &store) {
     require(store.data().magic == Config::kPresetMagic && store.data().version == kPresetLayoutVersion &&
-            store.data().lastPreset == 0, "recovery must select a valid version 3 default image");
+            store.data().lastPreset == 0, "recovery must select a valid version 4 default image");
     require(store.data().configRevision == REBELDECK_CONFIG_REVISION,
             "recovered defaults must carry the current config revision");
     for (const auto &p : store.data().presets) {
@@ -277,7 +371,7 @@ void invalidSaveDoesNotWrite() {
     auto invalid = valid; invalid.magic ^= 1U; check(invalid);
     invalid = valid; invalid.version = 1; check(invalid);
     invalid = valid; invalid.version = 2; check(invalid);
-    invalid = valid; invalid.version = 4; check(invalid);
+    invalid = valid; invalid.version = 5; check(invalid);
     invalid = valid; invalid.lastPreset = 4; check(invalid);
     invalid = valid; invalid.lastPreset = 255; check(invalid);
     for (unsigned slot = 0; slot < 4; ++slot) {
@@ -355,7 +449,7 @@ void checksumValidMalformedPayloadRecovers() {
         require(EEPROM.flashWrites == 1, "CRC-valid malformed record must be replaced");
     };
     auto p = valid; p.magic ^= 1U; check(p);
-    for (uint16_t version : {uint16_t(0), uint16_t(1), uint16_t(4), uint16_t(0xffff)}) {
+    for (uint16_t version : {uint16_t(0), uint16_t(1), uint16_t(kPresetLayoutVersion + 1), uint16_t(0xffff)}) {
         p = valid; p.version = version; check(p);
     }
     for (uint8_t index : {uint8_t(4), uint8_t(255)}) {
@@ -537,6 +631,9 @@ int main() {
     test("an unverifiable version 1 image resets to defaults", version1IsNotTrusted);
     test("every single-bit version 2 corruption recovers safely", version2CorruptionRecovers);
     test("invalid save never writes EEPROM", invalidSaveDoesNotWrite);
+    test("version 3 migrates with the table seeded", versionThreeMigratesWithTheTableSeeded);
+    test("a damaged table is re-seeded, not trusted", aDamagedTableIsReseededNotTrusted);
+    test("reset pins takes the compile-time table", resetPinsToConfigUsesTheHeaders);
     test("save reports commit failure and permits retry", saveReportsFailureAndRetry);
     test("every MIDI identifier enforces all byte boundaries", allMidiIdentifierByteBoundaries);
     test("matching checksum does not bypass payload validation", checksumValidMalformedPayloadRecovers);

@@ -173,8 +173,9 @@
   "persistence": {
     "preset_slots": 4,
     "storage": "EEPROM",
-    "note": "Presets are seeded from the compile-time constants on first boot and persist afterwards, so regenerated MIDI mappings only take effect after a factory reset or preset migration.",
-    "config_revision": "A regenerated config reapplies the MIDI mappings on boot when its revision differs; brightness, RGB and view settings survive."
+    "note": "Presets are seeded from the compile-time constants on first boot and persist afterwards, so regenerated MIDI mappings only take effect after a factory reset or preset migration. Layout 4 appends the pin table (46 bytes) and its own checksum; a version 3 image migrates by an append, with the table seeded from the generated headers.",
+    "config_revision": "A regenerated config reapplies the MIDI mappings on boot when its revision differs; brightness, RGB and view settings survive.",
+    "layout_version": 4
   },
   "not_implemented": {
     "note": "Removed from the config schema on the maintainer's instruction: the firmware has no code for these, so shipping a toggle was misleading.",

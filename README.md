@@ -1,6 +1,30 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.8
+# RebellDeck Firmware Configurator v2.0.0-beta.9
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.9
+
+First phase of the last v2.0 feature: **the deck now stores its own pin table.**
+
+- **Preset layout 4.** The EEPROM image grows by a 46-byte pin table — both boards in
+  one table, because only the master carries the presets — plus its own checksum,
+  placed before the config revision so the version 3 prefix stays byte-identical. A
+  verified version 3 image migrates by an append: presets, custom MIDI maps and the
+  stored revision carry over untouched, and the table is seeded from the generated
+  headers, which remain the compile-time truth.
+- **Nothing is trusted blindly.** A table that fails its own checksum is re-seeded from
+  the headers rather than believed — a bit flip there looks exactly like a wrong pin.
+  Regenerating the configuration re-seeds it too, because reflashing is the user saying
+  "these are the pins now". The firmware can also reset the table to the built-in pins
+  on demand.
+- **No behaviour change yet.** This phase is storage and migration only; the firmware
+  still drives the compile-time pins. The re-initialisation path and the app-side
+  transfer come next, easiest hardware first — LEDs, strip, buttons and keypad, then
+  faders, then the encoder, then I²C, and the display last.
+- Verified: 17 preset host cases, three of them new — a version 3 image migrates with
+  its presets and custom maps intact, a damaged table is re-seeded while the presets
+  survive, and a reset takes the compile-time table and holds it across a reboot —
+  plus 40 master, 13 slave and the capability contract.
 
 ## What's New in v2.0.0-beta.8
 
@@ -497,7 +521,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.8.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.9.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -721,8 +745,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.8.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.8.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.9.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.9.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

@@ -5,7 +5,7 @@
   "synced_at": "2026-12-03",
   "note": "Base snapshot copied by scripts/sync-firmware.mjs. firmware/ is the build source for this repo; the patches below are local to it.",
   "patches": {
-    "reason": "The nine behavioural feature flags, the per-key MIDI note table, the key -> WS2812 pixel map, the SysEx identity handshake and the live telemetry channel (with its lamp test) are generated or added here rather than upstream, so the firmware repository stays untouched. The keypad scan is gated on the keypad being fitted, because an absent keypad's 255 pins read LOW and reported all sixteen keys held for ever. The host suites prove each one and capabilities.json claims the flags.",
+    "reason": "The nine behavioural feature flags, the per-key MIDI note table, the key -> WS2812 pixel map, the SysEx identity handshake, the live telemetry channel (with its lamp test) and the version 4 preset layout (pin table + its own checksum, migrating from 3 by an append) are generated or added here rather than upstream, so the firmware repository stays untouched. The keypad scan is gated on the keypad being fitted, because an absent keypad's 255 pins read LOW and reported all sixteen keys held for ever. The host suites prove each one and capabilities.json claims the flags.",
     "files": [
       "capabilities.json",
       "docs/DEVICE_REPORT.md",
@@ -22,10 +22,13 @@
       "src/rebeldeck_master.cpp",
       "src/rebeldeck_master.h",
       "src/rebeldeck_preset.cpp",
+      "src/rebeldeck_preset.h",
       "src/rebeldeck_slave.cpp",
       "src/rebeldeck_slave.h",
+      "src/rebeldeck_types.h",
       "tests/host/stubs/Adafruit_TinyUSB.h",
       "tests/host/test_master.cpp",
+      "tests/preset/preset_tests.cpp",
       "tests/slave/test_slave.cpp"
     ]
   }

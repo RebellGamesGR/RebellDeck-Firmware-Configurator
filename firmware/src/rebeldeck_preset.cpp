@@ -11,19 +11,24 @@
 namespace RebelDeck {
 namespace {
 
+static_assert(sizeof(PinTable) == 46, "the pin table must stay 46 bytes");
 static_assert(sizeof(PresetImage) == 48, "legacy preset layout must remain stable");
 static_assert(offsetof(PersistentData, presets) == 8, "legacy header layout must remain stable");
-static_assert(offsetof(PersistentData, configRevision) == 200, "config revision follows the preset images");
-static_assert(offsetof(PersistentData, checksum) == 204, "checksum must follow the revision");
-static_assert(sizeof(PersistentData) == 208, "version 3 image must remain 208 bytes");
+static_assert(offsetof(PersistentData, pins) == 200, "the pin table follows the preset images");
+static_assert(offsetof(PersistentData, pinsRevision) == 248, "the pin revision follows the table, 4-byte aligned");
+static_assert(offsetof(PersistentData, configRevision) == 252, "config revision follows the pin block");
+static_assert(offsetof(PersistentData, checksum) == 256, "checksum must follow the revision");
+static_assert(sizeof(PersistentData) == 260, "version 4 image must remain 260 bytes");
 static_assert(sizeof(PersistentData) <= Config::kEepromSize, "preset image must fit EEPROM");
 
-uint32_t imageChecksum(const PersistentData &data)
+// Where each earlier layout kept its checksum, expressed in the current struct.
+constexpr size_t kLegacyV2ChecksumOffset = offsetof(PersistentData, configRevision); // 200
+constexpr size_t kLegacyV3ChecksumOffset = 204;                                     // 200 + revision
+
+uint32_t crcOf(const uint8_t *bytes, size_t length)
 {
-	// CRC-32/ISO-HDLC over the exact stored header and payload (including padding).
-	const auto *bytes = reinterpret_cast<const uint8_t *>(&data);
 	uint32_t crc = 0xffffffffUL;
-	for (size_t i = 0; i < offsetof(PersistentData, checksum); ++i) {
+	for (size_t i = 0; i < length; ++i) {
 		crc ^= bytes[i];
 		for (uint8_t bit = 0; bit < 8; ++bit)
 			crc = (crc >> 1) ^ ((crc & 1U) ? 0xedb88320UL : 0U);
@@ -31,18 +36,37 @@ uint32_t imageChecksum(const PersistentData &data)
 	return ~crc;
 }
 
+uint32_t imageChecksum(const PersistentData &data)
+{
+	// CRC-32/ISO-HDLC over the exact stored header and payload (including padding).
+	return crcOf(reinterpret_cast<const uint8_t *>(&data), offsetof(PersistentData, checksum));
+}
+
+uint32_t pinTableChecksum(const PinTable &table)
+{
+	return crcOf(reinterpret_cast<const uint8_t *>(&table), sizeof(PinTable));
+}
+
+uint32_t storedUint32At(const PersistentData &data, size_t offset)
+{
+	uint32_t value = 0;
+	memcpy(&value, reinterpret_cast<const uint8_t *>(&data) + offset, sizeof(value));
+	return value;
+}
+
 uint32_t legacyImageChecksum(const PersistentData &data)
 {
 	// Version 2 covered the same 200-byte prefix; its checksum sat exactly where
 	// the config revision is stored now.
-	const auto *bytes = reinterpret_cast<const uint8_t *>(&data);
-	uint32_t crc = 0xffffffffUL;
-	for (size_t i = 0; i < offsetof(PersistentData, configRevision); ++i) {
-		crc ^= bytes[i];
-		for (uint8_t bit = 0; bit < 8; ++bit)
-			crc = (crc >> 1) ^ ((crc & 1U) ? 0xedb88320UL : 0U);
-	}
-	return ~crc;
+	return crcOf(reinterpret_cast<const uint8_t *>(&data), kLegacyV2ChecksumOffset);
+}
+
+uint32_t legacyV3ImageChecksum(const PersistentData &data)
+{
+	// Version 3 appended the config revision, so its checksum covered 204 bytes and
+	// sat inside what is now the pin table. In a version 4 struct those bytes mean
+	// nothing, which is why the stored value is read by offset rather than by field.
+	return crcOf(reinterpret_cast<const uint8_t *>(&data), kLegacyV3ChecksumOffset);
 }
 
 bool hasValidPayload(const PersistentData &data)
@@ -74,24 +98,50 @@ void PresetStore::begin()
 				save();
 				return;
 			}
-			// A regenerated config supersedes the MIDI mappings the presets were
-			// seeded from. Brightness, RGB and view choices are the user's and
-			// survive untouched.
+			bool dirty = false;
+			// A table that disagrees with its own checksum is not trusted: a bit
+			// flip there looks exactly like the wrong pin, and the compile-time
+			// headers are a better answer than a guess.
+			if (data_.pinsRevision != pinTableChecksum(data_.pins)) {
+				seedPins();
+				dirty = true;
+			}
+			// A regenerated config supersedes both the MIDI mappings the presets
+			// were seeded from and the pins it names. Brightness, RGB and view
+			// choices are the user's and survive untouched.
 			if (data_.configRevision != REBELDECK_CONFIG_REVISION) {
 				applyConfigMappings();
 				data_.configRevision = REBELDECK_CONFIG_REVISION;
-				save();
+				seedPins();
+				dirty = true;
 			}
+			if (dirty) save();
+			return;
+		}
+		// Version 3 is the same image without the pin table. It verified its own
+		// 204-byte prefix, so adoption is an append: presets, custom maps and the
+		// stored revision carry over, and the table is seeded from the headers.
+		if (data_.version == kPreviousPresetLayoutVersion) {
+			if (storedUint32At(data_, kLegacyV3ChecksumOffset) != legacyV3ImageChecksum(data_)) {
+				loadDefaults();
+				save();
+				return;
+			}
+			data_.version = kPresetLayoutVersion;
+			seedPins();
+			if (data_.configRevision != REBELDECK_CONFIG_REVISION) {
+				applyConfigMappings();
+				data_.configRevision = REBELDECK_CONFIG_REVISION;
+			}
+			save();
 			return;
 		}
 		// Versions 1 and 2 share the identical 200-byte prefix (header plus four
-		// preset images). Version 3 only appends the config revision before the
-		// checksum, so the stored presets carry over unchanged.
+		// preset images). Version 2 stored its checksum where the config revision
+		// sits now, so the old record must still verify before it is adopted.
+		// Without that, a bit flip in the version field would "migrate" corrupt data.
 		if (data_.version == kLegacyPresetLayoutVersion) {
-			// A version 2 image stored its checksum where the revision now sits, so
-			// the old record must still verify before it is adopted. Without this a
-			// bit flip in the version field would "migrate" corrupt data.
-			if (data_.configRevision != legacyImageChecksum(data_)) {
+			if (storedUint32At(data_, kLegacyV2ChecksumOffset) != legacyImageChecksum(data_)) {
 				loadDefaults();
 				save();
 				return;
@@ -100,12 +150,13 @@ void PresetStore::begin()
 			// be user customisations from before this config existed.
 			data_.version = kPresetLayoutVersion;
 			data_.configRevision = REBELDECK_CONFIG_REVISION;
+			seedPins();
 			save();
 			return;
 		}
 		// Version 1 predates the checksum, so a valid version 1 image is
-		// indistinguishable from a corrupted version 3 whose version byte flipped
-		// 3 -> 1. It is not trusted: the image resets to defaults instead.
+		// indistinguishable from a corrupted version 4 whose version byte flipped
+		// 4 -> 1. It is not trusted: the image resets to defaults instead.
 	}
 	loadDefaults();
 	save();
@@ -121,11 +172,20 @@ const PresetImage &PresetStore::currentPreset() const
 	return data_.presets[data_.lastPreset];
 }
 
+void PresetStore::resetPinsToConfig()
+{
+	seedPins();
+	save();
+}
+
 bool PresetStore::save()
 {
 	if constexpr (!::kFeatureEepromPersist) return false;
 	if (data_.magic != Config::kPresetMagic || data_.version != kPresetLayoutVersion ||
 	    !hasValidPayload(data_)) return false;
+	// The stored revision must always describe the stored table, so nothing that
+	// edits the pins can leave a table that fails its own check on the next boot.
+	data_.pinsRevision = pinTableChecksum(data_.pins);
 	data_.checksum = imageChecksum(data_);
 	EEPROM.put(0, data_);
 	return EEPROM.commit();
@@ -156,9 +216,48 @@ void PresetStore::loadDefaults()
 	data_.version = kPresetLayoutVersion;
 	data_.lastPreset = 0;
 	data_.configRevision = REBELDECK_CONFIG_REVISION;
+	seedPins();
 
 	for (uint8_t i = 0; i < Config::kPresetCount; ++i)
 		applyDefaultPreset(data_.presets[i]);
+}
+
+void PresetStore::seedPins()
+{
+	// The board-level constants live in the generated headers at global scope; the
+	// aggregator only aliases the legacy names. Reading them directly keeps this
+	// table honest about what the build actually compiled.
+	auto &p = data_.pins;
+	p.displayCs = uint8_t(kBoard0DisplayCs);
+	p.displayDc = uint8_t(kBoard0DisplayDc);
+	p.displayRst = uint8_t(kBoard0DisplayRst);
+	p.displaySck = uint8_t(kBoard0DisplaySck);
+	p.displayMosi = uint8_t(kBoard0DisplayMosi);
+	p.displayBl = uint8_t(kBoard0DisplayBlk);
+	p.displayRotation = uint8_t(kBoard0DisplayRotation);
+
+	p.encoderA = uint8_t(kBoard0EncoderPinA);
+	p.encoderB = uint8_t(kBoard0EncoderPinB);
+	p.encoderButton = uint8_t(kBoard0EncoderPinBtn);
+
+	for (uint8_t i = 0; i < 3; ++i) {
+		p.masterFaders[i] = uint8_t(kBoard0FaderPins[i]);
+		p.slaveFaders[i] = uint8_t(kBoard1FaderPins[i]);
+	}
+	for (uint8_t i = 0; i < 6; ++i) {
+		p.masterLeds[i] = uint8_t(kBoard0LedPins[i]);
+		p.slaveLeds[i] = uint8_t(kBoard1LedPins[i]);
+		p.slaveButtons[i] = uint8_t(kBoard1ButtonPins[i]);
+	}
+	for (uint8_t i = 0; i < 4; ++i) {
+		p.keypadRows[i] = uint8_t(kBoard1KeypadRowPins[i]);
+		p.keypadCols[i] = uint8_t(kBoard1KeypadColPins[i]);
+	}
+
+	p.masterWs2812 = uint8_t(kBoard0Ws2812Pin);
+	p.slaveWs2812 = uint8_t(kBoard1Ws2812Pin);
+	p.i2cSda = uint8_t(kI2cSdaPin);
+	p.i2cScl = uint8_t(kI2cSclPin);
 }
 
 void PresetStore::applyDefaultPreset(PresetImage &preset) const
