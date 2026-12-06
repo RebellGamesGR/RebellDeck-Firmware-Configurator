@@ -15,7 +15,7 @@ import {
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
   LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
-  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT } from '../../shared/ui-zoom'
@@ -28,6 +28,7 @@ import { DeviceReport } from './components/DeviceReport'
 import type { DeviceReportState } from './components/DeviceReport'
 import { LiveView } from './components/LiveView'
 import { applyPinPatch } from './lib/pin-table'
+import { PinEditorDialog } from './components/PinEditorDialog'
 import { UpdateDialog } from './components/UpdateDialog'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
@@ -523,6 +524,7 @@ export default function App() {
   const [selectedPreviewBoard, setSelectedPreviewBoard] = useState<0 | 1 | null>(null)
   // Preview drawer for windows narrower than xl, where the sidebar column is hidden.
   const [showPreview, setShowPreview] = useState(false)
+  const [pinEditorOpen, setPinEditorOpen] = useState(false)
 
   const historyRef = useRef<Config[]>([])
   const redoRef = useRef<Config[]>([])
@@ -2017,10 +2019,7 @@ export default function App() {
             icon={Activity}
             description="Watch what the deck sees — switches, keypad, faders, encoder and LEDs — while you press things."
           >
-            <LiveView
-              config={config}
-              onApplyPins={(patch) => commitConfig((prev) => applyPinPatch(prev, patch) as Config)}
-            />
+            <LiveView />
           </StepContent>
         )
       }
@@ -2115,6 +2114,13 @@ export default function App() {
       </div>
 
       {showAbout && <UpdateDialog version={appVersion} onClose={() => setShowAbout(false)} />}
+
+      <PinEditorDialog
+        open={pinEditorOpen}
+        onClose={() => setPinEditorOpen(false)}
+        config={config}
+        onApplyToConfig={(patch) => commitConfig((prev) => applyPinPatch(prev, patch) as Config)}
+      />
 
       <div className="flex h-full w-full pt-10 overflow-hidden">
         {/* Navigation Sidebar — grouped into phases: twelve flat items in a row
@@ -2265,6 +2271,10 @@ export default function App() {
                 </Button>
                 <Button variant="outline" size="sm" onClick={redo} title="Redo (Ctrl+Shift+Z)">
                   <RotateCw className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPinEditorOpen(true)} title="Change what the deck is driving">
+                  <CircuitBoard className="mr-1.5 h-3.5 w-3.5" />
+                  Pin Editor
                 </Button>
               </div>
 

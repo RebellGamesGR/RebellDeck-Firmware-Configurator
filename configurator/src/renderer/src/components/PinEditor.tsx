@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CircuitBoard, Loader2, RotateCcw, Send, Upload } from 'lucide-react'
+import { CircuitBoard, Loader2, RotateCcw, Send, Upload, X } from 'lucide-react'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -37,6 +37,8 @@ type Props = {
   config: Config
   /** Write the accepted table back into the configuration, keeping the two in step. */
   onApplyToConfig?: (patch: Partial<Record<string, number>>) => void
+  /** Shown in the header when the editor is in a dialog. */
+  onClose?: () => void
 }
 
 const GROUPS = [...new Set(PIN_FIELDS.map((field) => field.group))]
@@ -86,7 +88,7 @@ function pinOptions(field: PinField): number[] {
   return [PIN_UNASSIGNED, ...Array.from({ length: PIN_MAX + 1 }, (_, i) => i)]
 }
 
-export function PinEditor({ config, onApplyToConfig }: Props) {
+export function PinEditor({ config, onApplyToConfig, onClose }: Props) {
   const initial = useMemo(() => pinTable(config), [config])
   const revision = useMemo(() => configRevision(config), [config])
   const [table, setTable] = useState<number[]>(initial)
@@ -160,6 +162,11 @@ export function PinEditor({ config, onApplyToConfig }: Props) {
               {sending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
               {sending ? 'Sending…' : 'Send to deck'}
             </Button>
+            {onClose && (
+              <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close the pin editor">
+                <X className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
         <p className="text-[11px] leading-snug text-muted-foreground">
