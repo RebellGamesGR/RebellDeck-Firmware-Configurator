@@ -37,6 +37,17 @@ contextBridge.exposeInMainWorld('electron', {
       ipcRenderer.on('ui:zoomChanged', (_, percent) => callback(percent))
     },
   },
+  // Updates. The renderer asks for a check, and listens for the state the main
+  // process publishes as the check, the download and the install progress.
+  update: {
+    state: () => ipcRenderer.invoke('update:state'),
+    check: () => ipcRenderer.invoke('update:check'),
+    download: () => ipcRenderer.invoke('update:download'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onState: (callback: (state: unknown) => void) => {
+      ipcRenderer.on('update:state', (_, state) => callback(state))
+    },
+  },
   // Top-level, because the renderer calls window.electron.firmware.*. Keeping it
   // nested under `app` made every firmware call a TypeError at runtime.
   firmware: {
@@ -47,6 +58,15 @@ contextBridge.exposeInMainWorld('electron', {
     writeFile: (filePath: string, content: string) => ipcRenderer.invoke('fs:writeFile', filePath, content),
   },
 })
+
+export type UpdateState =
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'current'; version: string }
+  | { status: 'available'; version: string }
+  | { status: 'downloading'; percent: number }
+  | { status: 'ready'; version: string }
+  | { status: 'error'; message: string }
 
 declare global {
   interface Window {
@@ -80,6 +100,13 @@ declare global {
         getZoom: () => Promise<{ percent: number; presets: number[] }>
         setZoom: (percent: number) => Promise<{ percent: number }>
         onZoomChanged: (callback: (percent: number) => void) => void
+      }
+      update: {
+        state: () => Promise<UpdateState>
+        check: () => Promise<UpdateState>
+        download: () => Promise<UpdateState>
+        install: () => Promise<{ ok: boolean }>
+        onState: (callback: (state: UpdateState) => void) => void
       }
       firmware: {
         prepareBundled: () => Promise<{ success: boolean; path?: string; error?: string }>

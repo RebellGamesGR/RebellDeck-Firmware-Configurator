@@ -27,6 +27,7 @@ import { TemplateGallery } from './components/TemplateGallery'
 import { DeviceReport } from './components/DeviceReport'
 import type { DeviceReportState } from './components/DeviceReport'
 import { LiveView } from './components/LiveView'
+import { UpdateDialog } from './components/UpdateDialog'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
 import midiMappingSpec from './lib/midi-mapping-spec.json'
@@ -553,6 +554,7 @@ export default function App() {
   // bug in then identifies itself. Absent on an older preload, so the chip simply
   // does not render.
   const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [showAbout, setShowAbout] = useState(false)
   useEffect(() => {
     try {
       window.electron.app
@@ -2047,12 +2049,15 @@ export default function App() {
           </div>
           <span className="font-semibold text-sm tracking-tight">RebellDeck Configurator v2</span>
           {appVersion && (
-            <span
-              className="hidden sm:inline text-[11px] font-mono text-muted-foreground border border-border/60 rounded px-1 py-0.5 leading-none"
-              title={`Running ${appVersion}`}
+            <button
+              type="button"
+              onClick={() => setShowAbout(true)}
+              className="hidden sm:inline text-[11px] font-mono text-muted-foreground border border-border/60 rounded px-1 py-0.5 leading-none transition-colors hover:border-border hover:bg-accent/60 hover:text-foreground"
+              title={`Running ${appVersion} — click for About and updates`}
+              aria-label={`About RebellDeck Configurator, running ${appVersion}`}
             >
               {appVersion}
-            </span>
+            </button>
           )}
         </div>
         <div className="flex items-center gap-2 no-drag">
@@ -2104,6 +2109,8 @@ export default function App() {
           </Button>
         </div>
       </div>
+
+      {showAbout && <UpdateDialog version={appVersion} onClose={() => setShowAbout(false)} />}
 
       <div className="flex h-full w-full pt-10 overflow-hidden">
         {/* Navigation Sidebar — grouped into phases: twelve flat items in a row

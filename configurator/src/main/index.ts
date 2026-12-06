@@ -3,6 +3,7 @@ import { join, dirname, sep as pathSep } from 'path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, cpSync } from 'fs'
 import { spawn } from 'child_process'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT, normaliseZoomPercent, stepZoomPercent, zoomFactor } from '../shared/ui-zoom'
+import { autoUpdater } from 'electron-updater'
 
 const isDev = process.env.NODE_ENV === 'development'
 const isPackaged = app.isPackaged
@@ -168,6 +169,12 @@ app.whenReady().then(() => {
   zoomPercent = readZoomPercent()
   createWindow()
   installMenu()
+  setupUpdater()
+  // A beta that can update itself should say so within the first minute, but not
+  // while the window is still painting: eight seconds in, one check, no download.
+  if (app.isPackaged || process.env.REBELDECK_UPDATE_URL) {
+    setTimeout(() => { checkForUpdates() }, 8000)
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -260,6 +267,81 @@ ipcMain.handle('firmware:prepareBundled', async () => {
 // opened at, rather than assuming 100%.
 ipcMain.handle('ui:getZoom', () => ({ percent: zoomPercent, presets: [...ZOOM_PRESETS] }))
 ipcMain.handle('ui:setZoom', (_, percent) => ({ percent: applyZoom(percent) }))
+
+// ---- Updates -----------------------------------------------------------------
+//
+// Nothing here is code-signed, so the installer is what SmartScreen meets — once.
+// Updates after that are verified by the sha512 in latest.yml, not by a publisher
+// certificate, and the UI says so rather than implying a signature that does not
+// exist. Downloads are never started without being asked for: a 105 MB fetch on a
+// metered connection is the user's decision, not ours.
+
+type UpdateState =
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'current'; version: string }
+  | { status: 'available'; version: string }
+  | { status: 'downloading'; percent: number }
+  | { status: 'ready'; version: string }
+  | { status: 'error'; message: string }
+
+let updateState: UpdateState = { status: 'idle' }
+
+function publishUpdateState(next: UpdateState) {
+  updateState = next
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update:state', next)
+}
+
+function setupUpdater() {
+  // A packaged app reads build.publish from its own app-update.yml; a development
+  // run has neither that file nor a version anyone could update to. The env
+  // override exists so the check itself can be exercised against a local feed.
+  const feedOverride = process.env.REBELDECK_UPDATE_URL
+  if (!feedOverride && !app.isPackaged) return
+  if (feedOverride) autoUpdater.setFeedURL({ provider: 'generic', url: feedOverride } as any)
+
+  autoUpdater.autoDownload = false
+  autoUpdater.autoInstallOnAppQuit = false
+  autoUpdater.on('checking-for-update', () => publishUpdateState({ status: 'checking' }))
+  autoUpdater.on('update-available', (info: any) => publishUpdateState({ status: 'available', version: info.version }))
+  autoUpdater.on('update-not-available', (info: any) => publishUpdateState({ status: 'current', version: info.version }))
+  autoUpdater.on('download-progress', (progress: any) =>
+    publishUpdateState({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) })
+  )
+  autoUpdater.on('update-downloaded', (info: any) => publishUpdateState({ status: 'ready', version: info.version }))
+  autoUpdater.on('error', (error: any) => publishUpdateState({ status: 'error', message: String(error?.message || error) }))
+}
+
+async function checkForUpdates(): Promise<UpdateState> {
+  const feedOverride = process.env.REBELDECK_UPDATE_URL
+  if (!feedOverride && !app.isPackaged) {
+    publishUpdateState({ status: 'idle' })
+    return { status: 'error', message: 'This is a development run; updates are checked by the installed app.' }
+  }
+  try {
+    await autoUpdater.checkForUpdates()
+  } catch (error: any) {
+    // A missing network is an ordinary answer, not a crash: say why and stay idle.
+    publishUpdateState({ status: 'error', message: String(error?.message || error) })
+  }
+  return updateState
+}
+
+ipcMain.handle('update:check', () => checkForUpdates())
+ipcMain.handle('update:state', () => updateState)
+ipcMain.handle('update:download', async () => {
+  try {
+    await autoUpdater.downloadUpdate()
+  } catch (error: any) {
+    publishUpdateState({ status: 'error', message: String(error?.message || error) })
+  }
+  return updateState
+})
+ipcMain.handle('update:install', () => {
+  // Restarts into the new version. Deliberately the only place that quits.
+  autoUpdater.quitAndInstall()
+  return { ok: true }
+})
 
 ipcMain.handle('app:getPaths', () => {
   return {

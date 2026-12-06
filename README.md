@@ -1,6 +1,23 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.6
+# RebellDeck Firmware Configurator v2.0.0-beta.7
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.7
+
+The fourth v2.0 feature: **the app updates itself**.
+
+- **Click the version in the title bar.** It opens About, which shows the build you are
+  running, whether a newer one exists, and a button to download it. A check also runs
+  by itself eight seconds after launch. Nothing is downloaded until you ask — a 105 MB
+  fetch on a metered connection is your decision — and nothing restarts until you say
+  so; the update installs when you press Restart and install.
+- **Honest about signing.** There is no code-signing certificate, so the first install
+  meets SmartScreen. Updates are verified by the sha512 published in `latest.yml`, not
+  by a publisher, and the dialog says exactly that rather than implying a signature
+  that does not exist.
+- **The release now carries `latest.yml`** — without it an installed app has nothing to
+  compare itself against, so every release from here attaches it alongside the
+  installer.
 
 ## What's New in v2.0.0-beta.6
 
@@ -466,7 +483,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.6.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.7.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -690,8 +707,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.6.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.6.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.7.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.7.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
