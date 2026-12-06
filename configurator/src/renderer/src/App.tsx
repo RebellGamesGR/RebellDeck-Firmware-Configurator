@@ -2219,7 +2219,19 @@ export default function App() {
   return (
     <div className="flex h-screen bg-background font-sans antialiased select-none">
       {/* Custom Header / Drag Region */}
-      <div className="drag-region fixed top-0 left-0 right-0 h-10 flex items-center justify-between px-4 z-50 bg-background/90 backdrop-blur-md border-b border-border">
+      {/* Custom Header / Drag Region. The window buttons are drawn by Windows over
+          the top-right corner, so the header reserves their width: without it the
+          last controls in the row sit underneath minimise/maximise/close. The env
+          value is the draggable area Chromium reports, which already excludes them
+          and follows the zoom factor — and a build without it falls back to the old
+          full-width behaviour rather than to something arbitrary. */}
+      <div
+        className="drag-region fixed top-0 left-0 right-0 h-10 flex items-center justify-between z-50 bg-background/90 backdrop-blur-md border-b border-border"
+        style={{
+          paddingLeft: 16,
+          paddingRight: 'calc(100% - env(titlebar-area-width, 100%) + 8px)',
+        }}
+      >
         <div className="flex items-center gap-2.5 no-drag">
           <div className="p-1 rounded bg-primary/20 text-primary-soft">
             <Zap className="h-4 w-4" />

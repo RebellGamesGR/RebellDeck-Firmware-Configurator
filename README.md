@@ -1,6 +1,18 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.4
+# RebellDeck Firmware Configurator v2.0.0-beta.5
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.5
+
+One layout fix. The text-size buttons sat behind the window's minimise, maximise and
+close buttons: the app draws its own title bar, and it had no idea Windows reserves
+the top-right corner for those three. The header now asks Chromium how wide the
+draggable area is (`env(titlebar-area-width)`) and pads itself by exactly the
+difference plus eight pixels, so the row ends clear of them — and because that value
+follows the zoom factor, it still holds at 130% text. Verified on the real window at
+1280 and 1024 wide and at 130%: the controls end eight pixels before the strip in every
+case. `tests/titlebar-clearance.test.cjs` pins the wiring, including that the fallback
+is not a guessed pixel width.
 
 ## What's New in v2.0.0-beta.4
 
@@ -435,7 +447,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.4.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.5.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -659,8 +671,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.4.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.4.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.5.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.5.msi` (MSI, ~114 MB)
 
 ## Project Structure
 
