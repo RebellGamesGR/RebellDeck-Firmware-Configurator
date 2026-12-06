@@ -378,8 +378,33 @@ void pin_write_over_channel_messages(){
  require(std::memcmp(&b.presetStore_.pins(),&before,sizeof(PinTable))==0,"and nothing stored");
 }
 
+
+void pin_table_can_be_read_back(){
+ // An editor that cannot read the deck shows the configuration while the deck drives
+ // something else, and then "send" looks like it did nothing. So the deck can be asked.
+ MasterApp a;init(a);
+ PinTable t=a.presetStore_.pins();
+ t.masterLeds[0]=7;t.masterLeds[1]=6;          // a swap, as a user would make one
+ uint8_t frame[4+RebelDeckPins::kPayloadBytes];
+ pinFrame(t,REBELDECK_CONFIG_REVISION,frame);
+ require(a.handleSysEx(frame,sizeof(frame)),"the swap must be accepted first");
+ g_usbMidi.tx.clear();
+ a.handleControl(15,RebelDeckPins::kReadControl,0x7F);
+ require(g_usbMidi.tx.size()==(1+RebelDeckPins::kCcPayloadBytes)*3,"a start marker and 52 bytes, three per CC");
+ require(g_usbMidi.tx[0]==0xBF&&g_usbMidi.tx[1]==RebelDeckPins::kReadControl&&g_usbMidi.tx[2]==0x7F,"the answer starts with a marker");
+ uint8_t returned[RebelDeckPins::kCcPayloadBytes];
+ for (size_t i=0;i<RebelDeckPins::kCcPayloadBytes;++i){
+  require(g_usbMidi.tx[3+i*3]==0xBF,"every message is a control change");
+  require(g_usbMidi.tx[4+i*3]==RebelDeckPins::kTableByteControl,"on the table-byte control");
+  returned[i]=g_usbMidi.tx[5+i*3];
+ }
+ PinTable back{};uint32_t revision=0;
+ require(RebelDeckPins::decode(returned,sizeof(returned),back,revision)==RebelDeckPins::Result::Ok,"the answer must decode");
+ require(back.masterLeds[0]==7&&back.masterLeds[1]==6,"and carry the table the deck is really driving, not the compiled one");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

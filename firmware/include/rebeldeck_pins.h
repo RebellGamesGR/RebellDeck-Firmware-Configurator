@@ -49,11 +49,23 @@ inline constexpr uint8_t kAckControl = 0x42;
  */
 inline constexpr uint8_t kStartControl = 0x43;
 inline constexpr uint8_t kDataControl = 0x44;
+
+/**
+ * Reading the table back, because an editor that cannot read the deck is an editor
+ * that lies the moment anything else changes a pin: it would show the configuration
+ * while the deck drove something else, and "send" would then look like it did nothing.
+ *
+ *   BF 45 7F      the host asks
+ *   BF 45 7F      the deck starts its answer
+ *   BF 46 <b>     one CC per payload byte, kCcPayloadBytes of them
+ */
+inline constexpr uint8_t kReadControl = 0x45;
+inline constexpr uint8_t kTableByteControl = 0x46;
 inline constexpr size_t kCcPayloadBytes = 52; // 5 revision + 46 pins + 1 checksum
 
 inline bool isPinWriteControl(uint8_t control)
 {
-	return control == kStartControl || control == kDataControl;
+	return control == kStartControl || control == kDataControl || control == kReadControl;
 }
 
 inline constexpr uint8_t kSysexCommandWrite = 0x10;

@@ -623,6 +623,11 @@ void MasterApp::handlePinWrite(const uint8_t *payload, size_t size)
 void MasterApp::handlePinControl(uint8_t control, uint8_t value)
 {
 	using namespace RebelDeckPins;
+	if (control == kReadControl) {
+		if (value >= 64) sendPinTable();
+		return;
+	}
+
 	if (control == kStartControl) {
 		if (value >= 64) {
 			pinWriteActive_ = true;
@@ -649,6 +654,20 @@ void MasterApp::handlePinControl(uint8_t control, uint8_t value)
 		return;
 	}
 	pinWriteBuffer_[pinWriteLength_++] = value & 0x7F;
+}
+
+void MasterApp::sendPinTable()
+{
+	using namespace RebelDeckPins;
+	uint8_t payload[kCcPayloadBytes] = {};
+	encode(presetStore_.pins(), uint32_t(REBELDECK_CONFIG_REVISION), payload);
+
+	auto send = [](uint8_t cc, uint8_t value) {
+		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
+		g_usbMidi.writePacket(packet);
+	};
+	send(kReadControl, 0x7f); // start marker: the host throws away anything before it
+	for (uint8_t i = 0; i < kCcPayloadBytes; ++i) send(kTableByteControl, uint8_t(payload[i] & 0x7f));
 }
 
 void MasterApp::sendPinWriteAck(uint8_t status)

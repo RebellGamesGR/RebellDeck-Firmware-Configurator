@@ -34,6 +34,8 @@ private:
 	void handlePinWrite(const uint8_t *payload, size_t size);
 	/** The same table, arriving as channel messages: start, one CC per byte, end. */
 	void handlePinControl(uint8_t control, uint8_t value);
+	/** Send the table the deck is actually driving, so the app need not guess. */
+	void sendPinTable();
 	void sendPinWriteAck(uint8_t status);
 	/** The pin for white LED `index`, from the stored table (255 = unassigned). */
 	uint8_t ledPin(uint8_t index) const;

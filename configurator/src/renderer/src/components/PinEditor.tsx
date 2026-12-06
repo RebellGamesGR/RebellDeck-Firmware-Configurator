@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { CircuitBoard, Loader2, RotateCcw, Send, Upload, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { CircuitBoard, Loader2, RefreshCw, RotateCcw, Send, Upload, X } from 'lucide-react'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -14,6 +14,7 @@ import {
   PIN_MAX,
   PIN_UNASSIGNED,
   checkPinTable,
+  readPinTable,
   sendPinTable,
   type PinField,
 } from '../lib/pin-table'
@@ -94,6 +95,29 @@ export function PinEditor({ config, onApplyToConfig, onClose }: Props) {
   const [table, setTable] = useState<number[]>(initial)
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  // Where the values came from. The editor used to start from the configuration and
+  // call it "what the deck is driving", which is a lie the moment anything else moved a
+  // pin — and then sending looked like it did nothing.
+  const [source, setSource] = useState<'config' | 'deck' | 'reading'>('reading')
+
+  const refresh = async () => {
+    setSource('reading')
+    const outcome = await readPinTable()
+    if ('reason' in outcome) {
+      setSource('config')
+      setResult({ ok: false, text: `${outcome.reason} Showing your configuration instead.` })
+      return
+    }
+    setTable(outcome.table)
+    setSource('deck')
+    setResult(null)
+  }
+
+  useEffect(() => {
+    void refresh()
+    // Only on open: the dialog mounts this fresh each time it is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const dirty = table.some((value, index) => value !== initial[index])
   const problems = checkPinTable(table, revision, revision)
@@ -117,6 +141,7 @@ export function PinEditor({ config, onApplyToConfig, onClose }: Props) {
 
   const restart = () => {
     setTable(initial)
+    setSource('config')
     setResult(null)
   }
 
@@ -145,6 +170,21 @@ export function PinEditor({ config, onApplyToConfig, onClose }: Props) {
             <Badge variant="secondary" className="font-mono text-[10px]">
               {configRevisionHex(config)}
             </Badge>
+            <Badge
+              variant="secondary"
+              className={cn(
+                'text-[10px]',
+                source === 'deck' && 'text-green-500',
+                source === 'config' && 'text-amber-500',
+              )}
+              title={source === 'deck' ? 'Read from the deck itself' : 'The deck did not answer, so these are your configuration values'}
+            >
+              {source === 'reading' ? 'reading deck…' : source === 'deck' ? 'from deck' : 'from config'}
+            </Badge>
+            <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={source === 'reading' || sending} title="Ask the deck what it is driving">
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Read
+            </Button>
             {dirty && (
               <Badge variant="secondary" className="text-[10px] text-amber-500">
                 changed

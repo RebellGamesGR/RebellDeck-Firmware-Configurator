@@ -207,6 +207,116 @@ export function buildPinWriteFrame(table: number[], revision: number): Uint8Arra
 export const PIN_START_CONTROL = 0x43
 export const PIN_DATA_CONTROL = 0x44
 
+/** Reading the table back: the deck answers so the editor need not guess. */
+export const PIN_READ_CONTROL = 0x45
+export const PIN_TABLE_BYTE_CONTROL = 0x46
+
+/** The inverse of buildPinWritePayload, with the checksum and length checked. */
+export function decodePinPayload(bytes: number[]): { revision: number; table: number[] } | null {
+  if (!Array.isArray(bytes) || bytes.length !== 52) return null
+  const data = bytes.map((byte) => byte & 0x7f)
+  const checksum = data.slice(0, -1).reduce((acc, byte) => acc ^ byte, 0) & 0x7f
+  if (checksum !== data[data.length - 1]) return null
+  const revision =
+    (data[0] | (data[1] << 7) | (data[2] << 14) | (data[3] << 21) | ((data[4] & 0x0f) << 28)) >>> 0
+  const table = data.slice(5, 51).map((byte) => (byte === 0x7f ? PIN_UNASSIGNED : byte))
+  return { revision, table }
+}
+
+export type ReadPinTableResult =
+  | { ok: true; table: number[]; revision: number }
+  | { ok: false; reason: string }
+
+/**
+ * Ask the deck what it is driving.
+ *
+ * Without this the editor can only ever show the configuration, which is a lie the
+ * moment a pin was changed from anywhere else — and then "send" looks like it did
+ * nothing, because it sent the values the panel was already showing.
+ */
+export async function readPinTable(
+  options: { timeoutMs?: number; requestMidiAccess?: () => Promise<any> } = {},
+): Promise<ReadPinTableResult> {
+  const timeoutMs = options.timeoutMs ?? 3000
+  const request = options.requestMidiAccess ?? ((navigator as any)?.requestMIDIAccess?.bind(navigator) as any)
+  if (typeof request !== 'function') return { ok: false, reason: 'This build has no Web MIDI support.' }
+
+  let access: any
+  try {
+    access = await request({ sysex: true })
+  } catch (error: any) {
+    const name = error?.name === 'SecurityError' ? 'permission to use MIDI was refused' : String(error?.message || error)
+    return { ok: false, reason: `Web MIDI is unavailable: ${name}.` }
+  }
+
+  const outputs = [...(access.outputs?.values?.() || [])]
+  const inputs = [...(access.inputs?.values?.() || [])]
+  const deckOutput = outputs.find((port: any) => /rebell|deck/i.test(String(port?.name || ''))) ?? outputs[0]
+  const deckInput = inputs.find((port: any) => /rebell|deck/i.test(String(port?.name || ''))) ?? inputs[0]
+  if (!deckOutput || !deckInput) return { ok: false, reason: 'No deck on the MIDI ports.' }
+
+  try {
+    await deckOutput.open?.()
+    await deckInput.open?.()
+  } catch {
+    /* reported by the silence below */
+  }
+  if (deckInput) deckInput.onmidimessage = null
+
+  return await new Promise<ReadPinTableResult>((resolve) => {
+    let settled = false
+    let collecting = false
+    let bytes: number[] = []
+    const finish = (result: ReadPinTableResult) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (deckInput) {
+        try {
+          deckInput.onmidimessage = null
+        } catch {
+          /* port already gone */
+        }
+      }
+      resolve(result)
+    }
+
+    const timer = setTimeout(
+      () => finish({ ok: false, reason: `Asked "${deckOutput.name}" for its table and got no answer.` }),
+      timeoutMs,
+    )
+
+    deckInput.onmidimessage = (message: any) => {
+      const data = message?.data
+      if (!data || data.length < 3) return
+      if (data[0] !== 0xbf) return
+      if (data[1] === PIN_READ_CONTROL && data[2] === 0x7f) {
+        // The marker always restarts the buffer, so one lost message costs one table
+        // rather than shifting every pin after it.
+        collecting = true
+        bytes = []
+        return
+      }
+      if (!collecting || data[1] !== PIN_TABLE_BYTE_CONTROL) return
+      bytes.push(data[2] & 0x7f)
+      if (bytes.length === 52) {
+        const decoded = decodePinPayload(bytes)
+        if (!decoded) {
+          finish({ ok: false, reason: 'The deck sent a table that failed its own checksum.' })
+          return
+        }
+        finish({ ok: true, table: decoded.table, revision: decoded.revision })
+      }
+    }
+
+    try {
+      deckOutput.send([0xbf, PIN_READ_CONTROL, 0x7f])
+    } catch (error: any) {
+      finish({ ok: false, reason: `The MIDI port refused the request: ${String(error?.message || error)}` })
+    }
+  })
+}
+
 export function buildPinWriteControls(table: number[], revision: number, channel = 15): number[][] {
   const status = 0xb0 | (channel & 0x0f)
   const payload = buildPinWritePayload(table, revision)

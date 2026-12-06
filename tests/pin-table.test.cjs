@@ -69,6 +69,8 @@ async function main() {
     PIN_UNASSIGNED,
     buildPinWriteFrame,
     buildPinWriteControls,
+    buildPinWritePayload,
+    decodePinPayload,
     checkPinTable,
     parsePinAck,
     applyPinPatch,
@@ -101,6 +103,25 @@ async function main() {
     firmwareOrder,
     'PIN_FIELDS must list the pins in struct PinTable order, name for name',
   )
+
+  // 1b. The deck can be asked what it is driving, and the answer decodes. Without that
+  //     the editor can only show the configuration, and "send" then looks like a no-op.
+  assert.strictEqual(pins.PIN_READ_CONTROL, 0x45, 'the read request has its own control')
+  assert.strictEqual(pins.PIN_TABLE_BYTE_CONTROL, 0x46, 'and so does each byte of the answer')
+  for (const control of [pins.PIN_START_CONTROL, pins.PIN_DATA_CONTROL, pins.PIN_ACK_CONTROL]) {
+    assert.notStrictEqual(control, pins.PIN_READ_CONTROL, 'the read must not collide with the write')
+  }
+
+  const readBackTable = rev.pinTable(defaults('dual_pico'))
+  readBackTable[13] = 7
+  readBackTable[14] = 6 // a swap, as the user made one
+  const readBackRevision = rev.configRevision(defaults('dual_pico'))
+  const decodedRead = decodePinPayload(buildPinWritePayload(readBackTable, readBackRevision))
+  assert.deepStrictEqual(decodedRead, { revision: readBackRevision, table: readBackTable }, 'a read must come back exactly as stored')
+
+  const corrupt = buildPinWritePayload(readBackTable, readBackRevision)
+  corrupt[20] ^= 0x01
+  assert.strictEqual(decodePinPayload(corrupt), null, 'a corrupted answer is refused, not shown')
 
   // 2. Every shipped configuration produces a table the deck would accept, and a frame
   //    that is legal SysEx end to end.
