@@ -45,6 +45,11 @@ for (const channel of ['update:state', 'update:check', 'update:download', 'updat
 }
 assert.match(preload, /^ {2}update: \{/m, 'the update group is top-level in the preload')
 
+// 4b. A failure must be a sentence, not a stack trace ---------------------------
+assert.match(main, /function describeUpdateError/, 'updater errors must be made readable')
+assert.match(main, /private repository/, 'the private-feed 404 must be explained, not dumped')
+assert.ok(!/publishUpdateState\(\{ status: 'error', message: String\(/.test(main), 'no raw error text may reach the dialog')
+
 // 5. What the dialog promises -----------------------------------------------------
 assert.match(dialog, /Not code-signed/, 'the unsigned reality must be stated, not glossed')
 assert.match(dialog, /verified by the checksum in latest\.yml/, 'and what actually protects the download named')

@@ -292,6 +292,27 @@ function publishUpdateState(next: UpdateState) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update:state', next)
 }
 
+/**
+ * The updater's own errors are enormous: a GitHub 404 arrives with every response
+ * header, cookies included, wrapped in a message a user cannot act on. Say the one
+ * thing that is true and actionable instead. The raw text stays in the log.
+ */
+function describeUpdateError(error: any): string {
+  const raw = String(error?.message || error || '')
+  if (raw.includes('releases.atom') && raw.includes('404')) {
+    return 'The update feed could not be read: the releases are in a private repository, so the app cannot see them without credentials.'
+  }
+  if (/net::ERR_|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN/i.test(raw)) {
+    return 'No answer from the update server. Check the connection and try again.'
+  }
+  if (/sha512|checksum|digest/i.test(raw)) {
+    return 'The downloaded file did not match its published checksum, so it was discarded.'
+  }
+  // Only the first line: the rest is a header dump, which belongs in a log.
+  const firstLine = raw.slice(0, raw.indexOf(String.fromCharCode(10)) === -1 ? raw.length : raw.indexOf(String.fromCharCode(10)))
+  return (firstLine || 'The update check failed.').slice(0, 240)
+}
+
 function setupUpdater() {
   // A packaged app reads build.publish from its own app-update.yml; a development
   // run has neither that file nor a version anyone could update to. The env
@@ -309,7 +330,7 @@ function setupUpdater() {
     publishUpdateState({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent))) })
   )
   autoUpdater.on('update-downloaded', (info: any) => publishUpdateState({ status: 'ready', version: info.version }))
-  autoUpdater.on('error', (error: any) => publishUpdateState({ status: 'error', message: String(error?.message || error) }))
+  autoUpdater.on('error', (error: any) => publishUpdateState({ status: 'error', message: describeUpdateError(error) }))
 }
 
 async function checkForUpdates(): Promise<UpdateState> {
@@ -322,7 +343,7 @@ async function checkForUpdates(): Promise<UpdateState> {
     await autoUpdater.checkForUpdates()
   } catch (error: any) {
     // A missing network is an ordinary answer, not a crash: say why and stay idle.
-    publishUpdateState({ status: 'error', message: String(error?.message || error) })
+    publishUpdateState({ status: 'error', message: describeUpdateError(error) })
   }
   return updateState
 }
@@ -333,7 +354,7 @@ ipcMain.handle('update:download', async () => {
   try {
     await autoUpdater.downloadUpdate()
   } catch (error: any) {
-    publishUpdateState({ status: 'error', message: String(error?.message || error) })
+    publishUpdateState({ status: 'error', message: describeUpdateError(error) })
   }
   return updateState
 })
