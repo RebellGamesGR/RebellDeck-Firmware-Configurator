@@ -10,12 +10,11 @@ unreadable and unhelpful. The dialog now says what happened in one sentence — 
 instance that the releases sit in a private repository the app cannot read without
 credentials — and keeps the raw text out of the user's face.
 
-**That private repository is the open question for auto-updating.** `electron-updater`
-reads a GitHub release feed anonymously; a private repo answers 404 to that, so the
-check cannot succeed until the feed is publicly reachable — either by making this
-repository public, or by publishing `latest.yml` and the installer to a public host
-and pointing the feed there. Everything else about the updater is wired and proved
-against a local feed.
+**Updates are manual until this repository is public.** `electron-updater` reads a
+GitHub release feed anonymously, and a private repository answers 404 to that, so the
+check cannot succeed. That is a deliberate, temporary state: download the installer
+from the Releases page and run it over the old one. The moment the repository (or a
+public feed) is reachable, the same dialog starts working with no further change.
 
 ## What's New in v2.0.0-beta.7
 
