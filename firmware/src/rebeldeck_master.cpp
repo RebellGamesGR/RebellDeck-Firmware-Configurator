@@ -611,6 +611,13 @@ void MasterApp::sendPinWriteAck(uint8_t status)
 		0xf0, RebelDeckIdentity::kManufacturer, RebelDeckIdentity::kVendorA,
 		RebelDeckIdentity::kVendorB, RebelDeckPins::kSysexCommandAck, status, 0xf7};
 	sendSysexPackets(frame, sizeof(frame));
+	// Belt and braces: on Windows a device-to-host SysEx is routinely mangled before it
+	// reaches the port, so the same status is repeated as a control change. Whichever
+	// form the host understands is the one it uses.
+	for (uint8_t i = 0; i < 3; ++i) {
+		const uint8_t packet[4] = {0x0b, 0xbf, RebelDeckPins::kAckControl, status};
+		g_usbMidi.writePacket(packet);
+	}
 }
 
 void MasterApp::maybeAnnounceIdentity()

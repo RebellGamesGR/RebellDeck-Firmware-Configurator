@@ -238,6 +238,7 @@ void pin_write_repoints_the_lamps(){
  g_usbMidi.tx.clear();
  require(a.handleSysEx(frame,sizeof(frame)),"a pin write must be recognised");
  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"an accepted table must be acknowledged as accepted");
+ require(hasBytes(g_usbMidi.tx,{0xBF,RebelDeckPins::kAckControl,0x00}),"and repeated as a control change for hosts that mangle SysEx");
  require(a.presetStore_.pins().masterLeds[0]==20,"the accepted table must be stored");
  require(fakeDigital[20]==LOW,"the new lamp pin must be set up and driven from the table");
  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"a successful write must be acknowledged as such");

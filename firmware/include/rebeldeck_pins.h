@@ -33,6 +33,10 @@ inline constexpr uint8_t kManufacturer = 0x7D;
 inline constexpr uint8_t kVendorA = 'R';
 inline constexpr uint8_t kVendorB = 'D';
 
+/** Control number the acknowledgement is repeated on, for hosts whose driver eats
+ *  device-to-host SysEx (Windows does, which is why the identity has a compact form). */
+inline constexpr uint8_t kAckControl = 0x42;
+
 inline constexpr uint8_t kSysexCommandWrite = 0x10;
 inline constexpr uint8_t kSysexCommandAck = 0x11;
 

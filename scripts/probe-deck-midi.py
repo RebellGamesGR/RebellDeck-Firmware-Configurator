@@ -28,9 +28,30 @@ CALLBACK_FUNCTION = 0x00030000
 MIM_DATA, MIM_ERROR, MIM_LONGDATA, MIM_LONGERROR = 0x3C3, 0x3C4, 0x3C8, 0x3C9
 
 IDENTITY_REQUEST = bytes([0xF0, 0x7D, 0x52, 0x44, 0x01, 0xF7])
+
+# Pin write (0x10) and its acknowledgement (0x11). The payload is five 7-bit bytes of
+# config revision, the 46-byte pin table with 255 sent as 0x7F, then an XOR checksum.
+PIN_WRITE = 0x10
+PIN_ACK = 0x11
+PIN_ACK_CC = 0x42
+PIN_ACK_MEANING = {0: "accepted", 1: "refused: bad length", 2: "refused: bad checksum",
+                   3: "refused: bad pin", 4: "refused: wrong config revision",
+                   5: "refused: could not save"}
 COMPACT_START = 0x3F
 COMPACT_NIBBLE = 0x40
 COMPACT_BYTES = 10
+
+def pin_write_frame(revision, pins=None):
+    """A pin write frame. `pins` defaults to all-unassigned, which is only ever sent
+    with a revision the deck cannot accept, so nothing is repointed by a self-test."""
+    table = bytes(pins) if pins is not None else bytes([0x7F] * 46)
+    assert len(table) == 46, "the table is 46 pins"
+    payload = bytes([revision & 0x7F, (revision >> 7) & 0x7F, (revision >> 14) & 0x7F,
+                     (revision >> 21) & 0x7F, (revision >> 28) & 0x0F]) + table
+    checksum = 0
+    for byte in payload:
+        checksum ^= byte & 0x7F
+    return bytes([0xF0, 0x7D, 0x52, 0x44, PIN_WRITE]) + payload + bytes([checksum & 0x7F, 0xF7])
 
 # Live telemetry (contract 2), same channel-message transport, different controls:
 #   host -> deck  BF 3C 7F start/refresh      deck -> host  BF 3D 7F marker
@@ -112,6 +133,8 @@ class Probe:
         self.quiet = quiet
         self.counts = {"short": 0, "long": 0, "error": 0}
         self.reports = []
+        self.longs = []
+        self.acks = []
         self.nibbles = []
         self.snapshots = []
         self.telemetry = None
@@ -141,6 +164,11 @@ class Probe:
                         self.reports.append(pairs)
                         self.log("COMPACT " + text)
                         self.nibbles = []
+                elif control == PIN_ACK_CC:
+                    # The acknowledgement arrives three times, because one CC can be lost
+                    # and the host has no way to ask again.
+                    self.acks.append(value)
+                    self.log("PIN-ACK " + PIN_ACK_MEANING.get(value, "unknown status %d" % value))
                 elif control == TELEMETRY_MARKER and value == 0x7F:
                     # A marker always starts a fresh buffer: one lost message costs
                     # one snapshot, never a shift into the wrong fields.
@@ -159,6 +187,7 @@ class Probe:
             header = C.cast(param1, C.POINTER(MIDIHDR)).contents
             data = C.string_at(header.lpData, header.dwBytesRecorded)
             label = "LONGERR" if msg == MIM_LONGERROR else "long    "
+            self.longs.append(data)
             self.log("%s %s" % (label, data.hex(" ").upper()))
             self.rearm(hmi)
         elif msg == MIM_ERROR:
@@ -181,6 +210,8 @@ def main():
     parser.add_argument("--seconds", type=float, default=10.0, help="how long to listen")
     parser.add_argument("--no-request", action="store_true", help="listen only, send nothing")
     parser.add_argument("--quiet", action="store_true", help="counts only")
+    parser.add_argument("--pin-write-selftest", action="store_true",
+                        help="send a pin write with a revision the deck must refuse, and report the ack")
     parser.add_argument("--telemetry", action="store_true",
                         help="also ask for the live telemetry stream (contract 2) and decode it")
     args = parser.parse_args()
@@ -215,6 +246,19 @@ def main():
         winmm.midiOutLongMsg(hmo, C.byref(header), C.sizeof(header))
         probe.log("sent F0 7D 52 44 01 F7")
 
+    if args.pin_write_selftest and deck_out is not None and hmo.value:
+        # A revision the deck cannot hold, so the only possible answer is a refusal:
+        # the point is to prove framing, checksum, decode and the ack survive a real
+        # USB MIDI port, without touching a single pin.
+        frame = pin_write_frame(0x0123456)
+        buffer = C.create_string_buffer(frame, len(frame))
+        header = MIDIHDR()
+        header.lpData = C.cast(buffer, C.c_char_p)
+        header.dwBufferLength = len(frame)
+        winmm.midiOutPrepareHeader(hmo, C.byref(header), C.sizeof(header))
+        winmm.midiOutLongMsg(hmo, C.byref(header), C.sizeof(header))
+        probe.log("sent pin write %s" % frame.hex(" ").upper())
+
     if args.telemetry and deck_out is not None and hmo.value:
         # The stream is leased: refresh while we listen, and stop on the way out so
         # the deck is silent the moment this probe lets go of the port.
@@ -230,6 +274,14 @@ def main():
     if hmo.value:
         winmm.midiOutClose(hmo)
 
+    if args.pin_write_selftest:
+        if probe.acks:
+            print("pin-write selftest: the deck answered %s" %
+                  PIN_ACK_MEANING.get(probe.acks[0], "status %d" % probe.acks[0]))
+        elif any(PIN_ACK in data for data in probe.longs):
+            print("pin-write selftest: answered by SysEx only")
+        else:
+            print("pin-write selftest: no answer reached the host (firmware older than beta.11?)")
     print("counts:", probe.counts, "| compact reports:", len(probe.reports))
     if args.telemetry:
         rate = (len(probe.snapshots) / args.seconds) if args.seconds else 0.0
