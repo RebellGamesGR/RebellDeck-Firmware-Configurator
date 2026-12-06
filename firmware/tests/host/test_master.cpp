@@ -320,8 +320,66 @@ void slave_is_sent_the_pin_table_until_it_confirms(){
  require(Wire.outgoing.size()==sizeof(SlaveCommandPacket),"a slave holding the right table gets commands again");
 }
 
+
+void pin_write_survives_the_transport(){
+ // The host tests used to feed the payload alone, which is not what a USB MIDI frame
+ // looks like: the prefix and the F7 terminator arrive too, and counting the
+ // terminator as payload made every real write one byte too long.
+ MasterApp a;init(a);
+ PinTable t=a.presetStore_.pins();
+ t.masterLeds[0]=20;
+ uint8_t body[4+RebelDeckPins::kPayloadBytes];
+ pinFrame(t,REBELDECK_CONFIG_REVISION,body);
+ uint8_t frame[1+sizeof(body)+1];
+ frame[0]=0xF0;
+ std::memcpy(frame+1,body,sizeof(body));
+ frame[sizeof(frame)-1]=0xF7;
+ g_usbMidi.tx.clear();
+ require(a.handleSysEx(frame,sizeof(frame)),"a real frame must be recognised");
+ require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"and accepted, not refused for its length");
+ require(a.presetStore_.pins().masterLeds[0]==20,"and stored");
+
+ // A shifted prefix: whether the driver keeps its F0 and whether the transport
+ // implies another is not something to depend on.
+ uint8_t doubled[2+sizeof(body)+1];
+ doubled[0]=0xF0;doubled[1]=0xF0;
+ std::memcpy(doubled+2,body,sizeof(body));
+ doubled[sizeof(doubled)-1]=0xF7;
+ MasterApp b;init(b);
+ g_usbMidi.tx.clear();
+ require(b.handleSysEx(doubled,sizeof(doubled)),"a frame with a doubled F0 must still be recognised");
+ require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"and accepted");
+}
+
+void pin_write_over_channel_messages(){
+ // The transport that demonstrably works in both directions on Windows: control
+ // changes. Start, one CC per payload byte, end.
+ MasterApp a;init(a);
+ PinTable t=a.presetStore_.pins();
+ t.masterLeds[2]=19;  // 19 is MISO on the display, so move the display first
+ t.displayMosi=255;
+ uint8_t payload[RebelDeckPins::kPayloadBytes];
+ RebelDeckPins::encode(t,REBELDECK_CONFIG_REVISION,payload);
+ g_usbMidi.tx.clear();
+ a.handleControl(15,RebelDeckPins::kStartControl,0x7F);
+ for (size_t i=0;i<sizeof(payload);++i) a.handleControl(15,RebelDeckPins::kDataControl,payload[i]);
+ a.handleControl(15,RebelDeckPins::kStartControl,0x00);
+ require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"a CC frame must be accepted");
+ require(a.presetStore_.pins().masterLeds[2]==19,"and stored");
+
+ // Short frame: refused as a length error rather than applied.
+ MasterApp b;init(b);
+ const PinTable before=b.presetStore_.pins();
+ g_usbMidi.tx.clear();
+ b.handleControl(15,RebelDeckPins::kStartControl,0x7F);
+ for (size_t i=0;i<10;++i) b.handleControl(15,RebelDeckPins::kDataControl,0x05);
+ b.handleControl(15,RebelDeckPins::kStartControl,0x00);
+ require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x01}),"a short frame must be refused as a bad length");
+ require(std::memcmp(&b.presetStore_.pins(),&before,sizeof(PinTable))==0,"and nothing stored");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

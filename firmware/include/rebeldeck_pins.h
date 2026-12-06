@@ -37,6 +37,25 @@ inline constexpr uint8_t kVendorB = 'D';
  *  device-to-host SysEx (Windows does, which is why the identity has a compact form). */
 inline constexpr uint8_t kAckControl = 0x42;
 
+/**
+ * The same table over channel messages, because on Windows a host-to-device SysEx is
+ * not reliably delivered either: the deck answered neither an identity request nor a
+ * pin write sent that way, while the control changes that start telemetry arrive every
+ * time. So the payload also travels as plain CCs, which demonstrably work both ways:
+ *
+ *   BF 43 7F   start
+ *   BF 44 <b>  one CC per payload byte, kPayloadBytes of them
+ *   BF 43 00   end, which is what makes the deck apply and acknowledge
+ */
+inline constexpr uint8_t kStartControl = 0x43;
+inline constexpr uint8_t kDataControl = 0x44;
+inline constexpr size_t kCcPayloadBytes = 52; // 5 revision + 46 pins + 1 checksum
+
+inline bool isPinWriteControl(uint8_t control)
+{
+	return control == kStartControl || control == kDataControl;
+}
+
 inline constexpr uint8_t kSysexCommandWrite = 0x10;
 inline constexpr uint8_t kSysexCommandAck = 0x11;
 
@@ -140,17 +159,39 @@ inline Result validate(const PinTable &table, uint32_t configRevision)
 	return Result::Ok;
 }
 
-/** Where the payload starts, or size_t(-1) when this is not a write request. */
+/**
+ * Where the payload starts, or size_t(-1) when this is not a write request.
+ *
+ * The prefix is searched in the first four bytes rather than the first two: whether the
+ * host's F0 survives its driver, and whether the transport implies another one, is not
+ * something the firmware can depend on — the identity request already has to tolerate a
+ * shifted prefix, and a write that is one byte out is silent otherwise.
+ */
 inline size_t writePayloadOffset(const uint8_t *data, size_t size)
 {
 	if (data == nullptr) return size_t(-1);
-	for (size_t offset = 0; offset + kPrefixBytes <= size && offset < 2; ++offset) {
+	for (size_t offset = 0; offset + kPrefixBytes <= size && offset < 4; ++offset) {
 		if (data[offset] == kManufacturer && data[offset + 1] == kVendorA &&
 		    data[offset + 2] == kVendorB && data[offset + 3] == kSysexCommandWrite) {
 			return offset + kPrefixBytes;
 		}
 	}
 	return size_t(-1);
+}
+
+/**
+ * The payload length in a frame, excluding a trailing F7.
+ *
+ * The transport hands the firmware the terminator as part of the message, and counting
+ * it made every write arrive one byte too long — refused as a bad length, with nothing
+ * on the bench to say so.
+ */
+inline size_t payloadLengthIn(const uint8_t *data, size_t size, size_t payloadAt)
+{
+	if (data == nullptr || payloadAt == size_t(-1) || payloadAt >= size) return 0;
+	size_t length = size - payloadAt;
+	while (length > 0 && data[payloadAt + length - 1] == 0xF7) --length;
+	return length;
 }
 
 /** Decode a payload (revision + table + checksum, without the prefix or F7). */

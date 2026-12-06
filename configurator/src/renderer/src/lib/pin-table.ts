@@ -176,8 +176,8 @@ export function checkPinTable(table: number[], expectedRevision: number, revisio
   return problems
 }
 
-/** The SysEx frame the deck accepts, built to the byte. */
-export function buildPinWriteFrame(table: number[], revision: number): Uint8Array {
+/** Revision plus pins plus checksum: the bytes both transports carry. */
+export function buildPinWritePayload(table: number[], revision: number): number[] {
   if (table.length !== PIN_TABLE_SIZE) throw new Error(`pin table must be ${PIN_TABLE_SIZE} bytes`)
   const payload: number[] = [
     revision & 0x7f,
@@ -187,8 +187,33 @@ export function buildPinWriteFrame(table: number[], revision: number): Uint8Arra
     (revision >> 28) & 0x0f,
     ...table.map((pin) => (pin === PIN_UNASSIGNED ? 0x7f : pin & 0x7f)),
   ]
-  const checksum = payload.reduce((acc, byte) => acc ^ (byte & 0x7f), 0) & 0x7f
-  return Uint8Array.from([...PREFIX, ...payload, checksum, 0xf7])
+  payload.push(payload.reduce((acc, byte) => acc ^ (byte & 0x7f), 0) & 0x7f)
+  return payload
+}
+
+/** The SysEx frame the deck accepts, built to the byte. */
+export function buildPinWriteFrame(table: number[], revision: number): Uint8Array {
+  return Uint8Array.from([...PREFIX, ...buildPinWritePayload(table, revision), 0xf7])
+}
+
+/**
+ * The same payload as control changes, which is what actually reaches the deck.
+ *
+ * A host-to-device SysEx is not reliably delivered on Windows — the deck answered
+ * neither an identity request nor a pin write sent that way, while the control change
+ * that starts its telemetry arrives every time. So the table goes out as 52 plain CCs
+ * between a start and an end marker: 54 short messages, no SysEx, nothing to mangle.
+ */
+export const PIN_START_CONTROL = 0x43
+export const PIN_DATA_CONTROL = 0x44
+
+export function buildPinWriteControls(table: number[], revision: number, channel = 15): number[][] {
+  const status = 0xb0 | (channel & 0x0f)
+  const payload = buildPinWritePayload(table, revision)
+  const messages: number[][] = [[status, PIN_START_CONTROL, 0x7f]]
+  for (const byte of payload) messages.push([status, PIN_DATA_CONTROL, byte & 0x7f])
+  messages.push([status, PIN_START_CONTROL, 0x00])
+  return messages
 }
 
 /** The status byte from an acknowledgement, or null when the message is something else. */
@@ -292,7 +317,7 @@ export async function sendPinTable(
   const request = options.requestMidiAccess ?? ((navigator as any)?.requestMIDIAccess?.bind(navigator) as any)
   if (typeof request !== 'function') return { ok: false, reason: 'This build has no Web MIDI support.' }
 
-  const frame = buildPinWriteFrame(table, revision)
+  const messages = buildPinWriteControls(table, revision)
 
   let access: any
   try {
@@ -346,7 +371,21 @@ export async function sendPinTable(
     }
 
     try {
-      deckOutput.send(Array.from(frame))
+      // Paced rather than blasted: 54 messages in one burst can overrun the deck's
+      // USB input ring, and a lost byte is a frame that fails its checksum.
+      let index = 0
+      const pump = () => {
+        if (settled) return
+        if (index >= messages.length) return
+        try {
+          deckOutput.send(messages[index++])
+        } catch (error: any) {
+          finish({ ok: false, reason: `The MIDI port refused the write: ${String(error?.message || error)}` })
+          return
+        }
+        setTimeout(pump, 3)
+      }
+      pump()
     } catch (error: any) {
       finish({ ok: false, reason: `The MIDI port refused the write: ${String(error?.message || error)}` })
     }

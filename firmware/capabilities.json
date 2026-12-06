@@ -199,6 +199,7 @@
       "keypad"
     ],
     "note": "The deck accepts a pin table over SysEx (F0 7D 52 44 10 ...) and re-points what it drives immediately: the white LEDs on board 0, and board 1's faders, buttons and keypad, which the master sends over Wire in a 20-byte packet and re-sends until the slave echoes its signature. The WS2812 output is NOT re-pointable yet - a strip cannot be moved to another pin without rebuilding it - and the display's SPI pins are left to the generated headers. A table from a different config revision, a pin outside GP0-29, a fader outside GP26-29 or a duplicate on one board is refused, never repaired.",
-    "config_revision": "A regenerated config re-seeds the table on boot, so a reflash always wins over a stored table."
+    "config_revision": "A regenerated config re-seeds the table on boot, so a reflash always wins over a stored table.",
+    "transport": "The table travels as 54 channel messages (BF 43 7F start, 52 x BF 44 <byte>, BF 43 00 end) as well as SysEx, because a host-to-device SysEx is not delivered reliably on Windows. The SysEx path accepts a prefix anywhere in the first four bytes and ignores a trailing F7."
   }
 }

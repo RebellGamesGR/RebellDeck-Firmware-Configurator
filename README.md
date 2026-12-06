@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.15
+# RebellDeck Firmware Configurator v2.0.0-beta.16
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.16
+
+The pin write never actually reached the deck. Now it does — a transport fix, found on
+the bench.
+
+- **A host-to-device SysEx is not delivered reliably on Windows either.** The probe sent
+  a pin write and got no answer, and the reason was twofold: the firmware counted the
+  frame's F7 terminator as payload, so every real write was one byte too long, and the
+  prefix had to appear in the first two bytes when the transport can shift it further.
+  The host tests had only ever fed the payload, never a frame as it arrives.
+- **So the table also travels as channel messages** — 54 short messages: a start, one
+  control change per payload byte, an end that is what asks the deck to apply it. Control
+  changes demonstrably work in both directions on this hardware; SysEx does not. The app
+  now sends this form, paced rather than burst, and the firmware still accepts SysEx
+  where it survives (macOS, Linux) with the prefix tolerated anywhere in the first four
+  bytes.
+- **A pin write also works on a build with MIDI input switched off**, because repairing
+  a misconfigured deck is configuration, not performance.
+- Verified: 46 master cases — two new ones feed a *real* frame, terminator and all, and
+  a doubled F0, and drive the whole table through the control-message path including a
+  short frame being refused — plus 16 slave, 17 preset, the contract, and the app suite
+  with the control-message framing pinned to the same payload bytes as the SysEx frame.
+
+Flash both boards: this release changes the firmware as well as the app.
 
 ## What's New in v2.0.0-beta.15
 
@@ -656,7 +681,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.15.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.16.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -880,8 +905,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.15.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.15.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.16.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.16.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

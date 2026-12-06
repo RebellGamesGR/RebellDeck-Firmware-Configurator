@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rebeldeck_pins.h"
 #include "rebeldeck_preset.h"
 
 namespace RebelDeck {
@@ -31,6 +32,8 @@ public:
 private:
 	/** Accept or refuse a pin table from the host, and say which. */
 	void handlePinWrite(const uint8_t *payload, size_t size);
+	/** The same table, arriving as channel messages: start, one CC per byte, end. */
+	void handlePinControl(uint8_t control, uint8_t value);
 	void sendPinWriteAck(uint8_t status);
 	/** The pin for white LED `index`, from the stored table (255 = unassigned). */
 	uint8_t ledPin(uint8_t index) const;
@@ -113,6 +116,9 @@ private:
 	uint8_t sysexBuffer_[64] = {};
 	uint8_t sysexLength_ = 0;
 	uint32_t lastIdentityAnnounceAt_ = 0;
+	uint8_t pinWriteBuffer_[RebelDeckPins::kCcPayloadBytes] = {};
+	uint8_t pinWriteLength_ = 0;
+	bool pinWriteActive_ = false;
 	uint32_t lastFaderSendAt_ = 0;
 	uint8_t encoderState_ = 3;
 	int8_t encoderAccum_ = 0;

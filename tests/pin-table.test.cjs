@@ -68,6 +68,7 @@ async function main() {
     PIN_TABLE_SIZE,
     PIN_UNASSIGNED,
     buildPinWriteFrame,
+    buildPinWriteControls,
     checkPinTable,
     parsePinAck,
     applyPinPatch,
@@ -98,7 +99,28 @@ async function main() {
     )
   }
 
-  // 3. The revision uses all 32 bits. Four 7-bit bytes hold 28, which is how the top
+  // 3. The channel-message form: 54 short messages, start, 52 bytes, end. This is the
+  //    one that actually reaches the deck on Windows, so it is the one the app sends.
+  const ccTable = rev.pinTable(defaults('dual_pico'))
+  const ccRevision = rev.configRevision(defaults('dual_pico'))
+  const cc = buildPinWriteControls(ccTable, ccRevision)
+  assert.strictEqual(cc.length, 54, 'start + 52 payload bytes + end')
+  assert.deepStrictEqual(cc[0], [0xbf, 0x43, 0x7f], 'the first message starts the frame')
+  assert.deepStrictEqual(cc[cc.length - 1], [0xbf, 0x43, 0x00], 'the last one ends it and asks for the table')
+  const ccPayload = cc.slice(1, -1).map((message) => message[2])
+  assert.strictEqual(ccPayload.length, 52, 'five revision bytes, 46 pins and a checksum')
+  assert.deepStrictEqual(
+    ccPayload,
+    Array.from(buildPinWriteFrame(ccTable, ccRevision)).slice(5, -1),
+    'and identical to the bytes inside the SysEx frame',
+  )
+  for (const message of cc) {
+    assert.strictEqual(message.length, 3, 'every message is three bytes')
+    assert.strictEqual(message[0] & 0xf0, 0xb0, 'all on one channel')
+    assert.ok(message[2] <= 0x7f, 'and every value is a legal 7-bit CC value')
+  }
+
+  // 4. The revision uses all 32 bits. Four 7-bit bytes hold 28, which is how the top
   //    four bits were silently dropped the first time this was written.
   const wide = rev.configRevision(defaults('dual_pico'))
   assert.ok(wide > 0x0fffffff, 'the shipped revision needs more than 28 bits')

@@ -92,8 +92,11 @@ void onMidiControlChange(byte channel, byte control, byte value)
 	const bool telemetryControl =
 		RebelDeckTelemetry::isTelemetryChannel(uint8_t(channel)) &&
 		uint8_t(control) == RebelDeckTelemetry::kStartCc;
+	// A pin write is configuration, not performance: it has to work on a build whose
+	// MIDI input is switched off, or the editor could not repair that build.
+	const bool pinControl = RebelDeckPins::isPinWriteControl(uint8_t(control));
 	if constexpr (!::kFeatureMidiInput) {
-		if (!telemetryControl) return;
+		if (!telemetryControl && !pinControl) return;
 	}
 	if (g_master) g_master->handleControl(channel, control, value);
 }
@@ -593,7 +596,7 @@ bool MasterApp::handleSysEx(const uint8_t *data, size_t size)
 	}
 	const size_t payloadAt = RebelDeckPins::writePayloadOffset(data, size);
 	if (payloadAt != size_t(-1)) {
-		handlePinWrite(data + payloadAt, size - payloadAt);
+		handlePinWrite(data + payloadAt, RebelDeckPins::payloadLengthIn(data, size, payloadAt));
 		return true;
 	}
 	return false;
@@ -615,6 +618,37 @@ void MasterApp::handlePinWrite(const uint8_t *payload, size_t size)
 	}
 	if (result == Result::Ok) applyPins();
 	sendPinWriteAck(uint8_t(result));
+}
+
+void MasterApp::handlePinControl(uint8_t control, uint8_t value)
+{
+	using namespace RebelDeckPins;
+	if (control == kStartControl) {
+		if (value >= 64) {
+			pinWriteActive_ = true;
+			pinWriteLength_ = 0;
+			return;
+		}
+		// The end marker is what asks for the table to be applied: nothing is validated
+		// or stored while the bytes are still arriving.
+		if (!pinWriteActive_) return;
+		pinWriteActive_ = false;
+		const uint8_t length = pinWriteLength_;
+		pinWriteLength_ = 0;
+		if (length == uint8_t(kCcPayloadBytes)) handlePinWrite(pinWriteBuffer_, length);
+		else sendPinWriteAck(uint8_t(Result::BadLength));
+		return;
+	}
+
+	if (control != kDataControl || !pinWriteActive_) return;
+	if (pinWriteLength_ >= kCcPayloadBytes) {
+		// More bytes than a table holds: the frame is not one this deck can trust.
+		pinWriteActive_ = false;
+		pinWriteLength_ = 0;
+		sendPinWriteAck(uint8_t(Result::BadLength));
+		return;
+	}
+	pinWriteBuffer_[pinWriteLength_++] = value & 0x7F;
 }
 
 void MasterApp::sendPinWriteAck(uint8_t status)
@@ -1391,6 +1425,12 @@ void MasterApp::handleControl(byte channel, byte control, byte value)
 	// preset's mapping, so it is answered before the mapping lookup that would
 	// otherwise discard it.
 	if (handleTelemetryControl(uint8_t(channel), uint8_t(control), uint8_t(value))) return;
+	// A pin table arriving as channel messages: not part of any preset's mapping, and
+	// answered before the mapping lookup that would otherwise discard it.
+	if (RebelDeckPins::isPinWriteControl(uint8_t(control))) {
+		handlePinControl(uint8_t(control), uint8_t(value));
+		return;
+	}
 	const auto &map = presetStore_.currentPreset().midiMap;
 	if (channel != map.channel || control > 127 || value > 127) return;
 	for (uint8_t i = 0; i < 6; ++i) {
