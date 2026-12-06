@@ -240,12 +240,13 @@ def pin_table(config: dict) -> list:
     p0 = _board_pin_values(config, 0)
     p1 = _board_pin_values(config, 1)
     i2c = config.get("i2c", {}) or {}
+    # struct PinTable order in firmware/src/rebeldeck_types.h, field for field. A
+    # different order is a table the deck refuses as a bad pin.
     return (
         p0["display"] + [p0["rotation"]] + p0["encoder"]
-        + p0["faders"] + p1["faders"]
-        + p0["leds"] + p1["leds"] + p1["buttons"]
+        + p0["faders"] + p0["leds"] + [p0["ws2812"]]
+        + p1["faders"] + p1["buttons"] + p1["leds"] + [p1["ws2812"]]
         + p1["keypad_rows"] + p1["keypad_cols"]
-        + [p0["ws2812"], p1["ws2812"]]
         + [i2c.get("sda_gpio", 255), i2c.get("scl_gpio", 255)]
     )
 

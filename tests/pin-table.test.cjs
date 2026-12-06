@@ -74,10 +74,33 @@ async function main() {
     applyPinPatch,
   } = pins
 
-  // 1. The table the app derives is 46 fields, in the order the firmware stores them.
+  // 1. The table the app derives is 46 fields, in the order the firmware stores them —
+  //    read from the C++ declaration itself, because a hand-written order that drifts
+  //    from struct PinTable is a table the deck refuses as a bad pin, or accepts with
+  //    the components shuffled. That is exactly how pins 6 and 7 "did not swap".
   assert.strictEqual(PIN_TABLE_SIZE, 46, 'the table is 46 bytes')
   assert.strictEqual(PIN_FIELDS.length, 46, 'and 46 fields describe it')
   assert.deepStrictEqual(PIN_FIELDS.map((f) => f.index), Array.from({ length: 46 }, (_, i) => i), 'indices run 0..45')
+
+  const typesHeader = fs.readFileSync(path.join(ROOT, 'firmware', 'src', 'rebeldeck_types.h'), 'utf8')
+  const structBody = /struct PinTable \{([\s\S]*?)\n\};/.exec(typesHeader)
+  assert.ok(structBody, 'struct PinTable must be findable in rebeldeck_types.h')
+  const firmwareOrder = []
+  for (const line of structBody[1].split('\n')) {
+    const match = /^\s*uint8_t\s+(\w+)\s*(?:\[(\d+)\])?\s*;/.exec(line)
+    if (!match) continue
+    if (match[2]) {
+      for (let i = 0; i < Number(match[2]); i += 1) firmwareOrder.push(`${match[1].replace(/s$/, '')}${i}`)
+    } else {
+      firmwareOrder.push(match[1])
+    }
+  }
+  assert.strictEqual(firmwareOrder.length, 46, 'the struct must hold 46 bytes of pins')
+  assert.deepStrictEqual(
+    PIN_FIELDS.map((field) => field.key),
+    firmwareOrder,
+    'PIN_FIELDS must list the pins in struct PinTable order, name for name',
+  )
 
   // 2. Every shipped configuration produces a table the deck would accept, and a frame
   //    that is legal SysEx end to end.

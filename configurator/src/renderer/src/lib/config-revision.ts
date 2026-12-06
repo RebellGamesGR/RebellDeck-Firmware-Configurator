@@ -133,19 +133,23 @@ export function pinTable(config: any): number[] {
   const p0 = boardPinValues(config, 0)
   const p1 = boardPinValues(config, 1)
   const i2c = config?.i2c ?? {}
+  // The order of struct PinTable in firmware/src/rebeldeck_types.h, field for field:
+  // board 0's display, encoder, faders, LEDs and strip, then board 1's faders, buttons,
+  // LEDs, strip and keypad, then the shared I2C pins. A different order here is a table
+  // the deck refuses as a bad pin, or worse, accepts with the components shuffled.
   return [
     ...p0.displayPins,
     p0.rotation,
     ...p0.encoderPins,
     ...p0.faderPins,
-    ...p1.faderPins,
     ...p0.ledPins,
-    ...p1.ledPins,
+    p0.wsPin,
+    ...p1.faderPins,
     ...p1.buttonPins,
+    ...p1.ledPins,
+    p1.wsPin,
     ...p1.rowPins,
     ...p1.colPins,
-    p0.wsPin,
-    p1.wsPin,
     Number(i2c.sda_gpio ?? 255),
     Number(i2c.scl_gpio ?? 255),
   ]

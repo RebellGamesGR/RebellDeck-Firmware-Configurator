@@ -240,6 +240,12 @@ def main():
     parser.add_argument("--quiet", action="store_true", help="counts only")
     parser.add_argument("--pin-write-selftest", action="store_true",
                         help="send a pin write with a revision the deck must refuse, and report the ack")
+    parser.add_argument("--pin-write-revision", default="0x0123456",
+                        help="the revision to put in the self-test frame (hex)")
+    parser.add_argument("--pin-write-bad-pin", action="store_true",
+                        help="also put GP30 in the table, so a correct revision must be refused as a bad pin")
+    parser.add_argument("--pin-write-table", default=None,
+                        help="46 comma-separated pins to send instead of the all-unassigned self-test table")
     parser.add_argument("--telemetry", action="store_true",
                         help="also ask for the live telemetry stream (contract 2) and decode it")
     args = parser.parse_args()
@@ -280,7 +286,13 @@ def main():
         # USB MIDI port, without touching a single pin.
         # Channel messages, paced: 54 short messages on a real port is well within
         # what the deck handles, and a burst can overrun its USB input ring.
-        messages = pin_write_controls(0x0123456)
+        pins = [0x7F] * 46
+        if args.pin_write_table:
+            pins = [int(value, 0) for value in args.pin_write_table.replace(" ", "").split(",")]
+            assert len(pins) == 46, "the table is 46 pins"
+        if args.pin_write_bad_pin:
+            pins[0] = 30  # not a pin on this chip: refused as a bad pin, never stored
+        messages = pin_write_controls(int(args.pin_write_revision, 16), pins)
         for status, control, value in messages:
             winmm.midiOutShortMsg(hmo, (value << 16) | (control << 8) | status)
             time.sleep(0.003)
