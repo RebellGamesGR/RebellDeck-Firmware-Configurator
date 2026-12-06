@@ -36,6 +36,38 @@ PIN_ACK = 0x11
 PIN_ACK_CC = 0x42
 PIN_START_CC = 0x43
 PIN_DATA_CC = 0x44
+PIN_READ_CC = 0x45
+PIN_TABLE_BYTE_CC = 0x46
+
+PIN_FIELD_NAMES = (
+    ["displayCs", "displayDc", "displayRst", "displaySck", "displayMosi", "displayBl", "displayRotation"]
+    + ["encoderA", "encoderB", "encoderButton"]
+    + ["masterFader%d" % i for i in range(3)]
+    + ["masterLed%d" % i for i in range(6)]
+    + ["masterWs2812"]
+    + ["slaveFader%d" % i for i in range(3)]
+    + ["slaveButton%d" % i for i in range(6)]
+    + ["slaveLed%d" % i for i in range(6)]
+    + ["slaveWs2812"]
+    + ["keypadRow%d" % i for i in range(4)]
+    + ["keypadCol%d" % i for i in range(4)]
+    + ["i2cSda", "i2cScl"]
+)
+
+
+def decode_pin_payload(payload):
+    """Revision, pins and checksum out of the 52 bytes the deck sends back."""
+    if len(payload) != 52:
+        return None
+    checksum = 0
+    for byte in payload[:-1]:
+        checksum ^= byte & 0x7F
+    if (checksum & 0x7F) != (payload[-1] & 0x7F):
+        return None
+    revision = (payload[0] | (payload[1] << 7) | (payload[2] << 14)
+                | (payload[3] << 21) | ((payload[4] & 0x0F) << 28))
+    table = [255 if byte == 0x7F else byte for byte in payload[5:51]]
+    return revision, table
 PIN_ACK_MEANING = {0: "accepted", 1: "refused: bad length", 2: "refused: bad checksum",
                    3: "refused: bad pin", 4: "refused: wrong config revision",
                    5: "refused: could not save"}
@@ -163,6 +195,9 @@ class Probe:
         self.reports = []
         self.longs = []
         self.acks = []
+        self.pin_table = None
+        self.pin_revision = None
+        self._pin_bytes = None
         self.nibbles = []
         self.snapshots = []
         self.telemetry = None
@@ -197,6 +232,18 @@ class Probe:
                     # and the host has no way to ask again.
                     self.acks.append(value)
                     self.log("PIN-ACK " + PIN_ACK_MEANING.get(value, "unknown status %d" % value))
+                elif control == PIN_READ_CC and value == 0x7F:
+                    # The marker restarts the buffer: one lost message costs one table
+                    # rather than shifting every pin after it.
+                    self._pin_bytes = []
+                elif control == PIN_TABLE_BYTE_CC and self._pin_bytes is not None:
+                    self._pin_bytes.append(value & 0x7F)
+                    if len(self._pin_bytes) == 52:
+                        decoded = decode_pin_payload(self._pin_bytes)
+                        self._pin_bytes = None
+                        if decoded:
+                            self.pin_revision, self.pin_table = decoded
+                            self.log("PIN-TABLE revision 0x%08X" % self.pin_revision)
                 elif control == TELEMETRY_MARKER and value == 0x7F:
                     # A marker always starts a fresh buffer: one lost message costs
                     # one snapshot, never a shift into the wrong fields.
@@ -244,6 +291,8 @@ def main():
                         help="the revision to put in the self-test frame (hex)")
     parser.add_argument("--pin-write-bad-pin", action="store_true",
                         help="also put GP30 in the table, so a correct revision must be refused as a bad pin")
+    parser.add_argument("--read-pins", action="store_true",
+                        help="ask the deck which pins it is driving, and print them")
     parser.add_argument("--pin-write-table", default=None,
                         help="46 comma-separated pins to send instead of the all-unassigned self-test table")
     parser.add_argument("--telemetry", action="store_true",
@@ -299,6 +348,10 @@ def main():
         probe.log("sent pin write as %d control messages (start %02X %02X %02X, end %02X %02X %02X)"
                   % (len(messages), *messages[0], *messages[-1]))
 
+    if args.read_pins and deck_out is not None and hmo.value:
+        winmm.midiOutShortMsg(hmo, (0x7F << 16) | (PIN_READ_CC << 8) | 0xBF)
+        probe.log("asked for the pin table (BF %02X 7F)" % PIN_READ_CC)
+
     if args.telemetry and deck_out is not None and hmo.value:
         # The stream is leased: refresh while we listen, and stop on the way out so
         # the deck is silent the moment this probe lets go of the port.
@@ -314,6 +367,14 @@ def main():
     if hmo.value:
         winmm.midiOutClose(hmo)
 
+    if args.read_pins:
+        if probe.pin_table is None:
+            print("pin table: no answer (firmware older than beta.18?)")
+        else:
+            print("pin table (revision 0x%08X):" % probe.pin_revision)
+            for name, pin in zip(PIN_FIELD_NAMES, probe.pin_table):
+                if pin != 255:
+                    print("  %-14s GP%d" % (name, pin))
     if args.pin_write_selftest:
         if probe.acks:
             print("pin-write selftest: the deck answered %s" %
