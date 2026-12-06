@@ -1,6 +1,30 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.12
+# RebellDeck Firmware Configurator v2.0.0-beta.13
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.13
+
+The default wiring was wrong, and correcting it exposed a much worse bug.
+
+- **The master board's defaults now match the board.** Display: CS on GP13, DC on
+  GP14, RES on GP15, SCK on GP18, MOSI on GP19, BLK on GP12 — the same set the slave
+  board already used, because it is the same carrier. The six white LEDs move to
+  GP6–GP11. Encoder and faders are unchanged.
+- **The config revision now covers the pin table.** It only ever covered what seeded
+  the MIDI maps, so a reflash with rewired pins left the old table in EEPROM and the
+  deck kept driving pins that were no longer connected — silently, because everything
+  else about the board looked fine. The revision is a CRC over the 46-byte table as
+  well now, so a pin change re-seeds it on the next boot, exactly like a mapping
+  change does.
+- **Both implementations stay in step.** The app computes the revision itself; the two
+  are pinned against each other for every shipped configuration, and the shipped
+  dual_pico revision moved from 0x294F7CA9 to 0xE6EE8C30. A test now also asserts that
+  moving a display pin changes the revision, which is the guard that was missing.
+- **A stale test literal, fixed.** The defaults test used to change CS to 13 to prove
+  the comparison notices a pin move — which is now the default, so it would have
+  proved nothing for ever. It derives the probe from the current value instead.
+- Verified: 44 master, 16 slave, 17 preset, the capability contract, the four shipped
+  default configurations against the wizard, and the whole configurator suite.
 
 ## What's New in v2.0.0-beta.12
 
@@ -587,7 +611,7 @@ The RebellDeck Firmware Configurator is a professional **Electron + React + Type
 ### Download Installer (Recommended)
 
 1. Go to **[Releases](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases)**
-2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.12.exe` (~105 MB) or `.msi` (~114 MB)
+2. Download `RebellDeck-Configurator-Setup-2.0.0-beta.13.exe` (~105 MB) or `.msi` (~114 MB)
 3. Run installer — **no Python, no PlatformIO, no Node.js required**
 4. Launch **RebellDeck Configurator** from Start Menu
 
@@ -811,8 +835,8 @@ npm run build:installer # Create NSIS + MSI installers
 ```
 
 Outputs:
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.12.exe` (NSIS, ~105 MB)
-- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.12.msi` (MSI, ~114 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.13.exe` (NSIS, ~105 MB)
+- `dist-installer/RebellDeck-Configurator-Setup-2.0.0-beta.13.msi` (MSI, ~114 MB)
 
 ## Project Structure
 

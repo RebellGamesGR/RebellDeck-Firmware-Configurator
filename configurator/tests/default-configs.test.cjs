@@ -89,8 +89,10 @@ async function main() {
     fail('renaming the project or presets must not count as a mismatch — the image would still be correct')
   }
 
+  // Derived, not a literal: the probe used to hard-code the old default (13 is now
+  // the default), so it silently stopped testing anything the day the board moved.
   const pinChange = JSON.parse(JSON.stringify(base))
-  pinChange.master.display.pins.cs = 13
+  pinChange.master.display.pins.cs = (base.master.display.pins.cs + 1) % 30
   if (canonicalJson(comparableConfig(base)) === canonicalJson(comparableConfig(pinChange))) {
     fail('moving a display pin MUST count as a mismatch — this is the bug the guard exists for')
   }

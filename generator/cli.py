@@ -182,6 +182,74 @@ def midi_type_enum(value: str) -> int:
     return {"note": 0, "cc": 1, "relative_cc": 2, "absolute_cc": 3, "pitch_bend": 4, "nrpn": 5}.get(value, 0)
 
 
+def _board_pin_values(config: dict, board_idx: int) -> dict:
+    """Board pins exactly as the generated header will define them.
+
+    Mirrors the emitter's rules - a disabled component is pin 255, pads are 255 -
+    because this feeds the revision, and a revision that disagrees with the header is
+    worse than no revision at all.
+    """
+    arch = str(config.get("architecture", "dual_pico"))
+    present = arch.startswith("dual") or board_idx == 0
+    board = config.get("master" if board_idx == 0 else "slave", {}) or {}
+
+    disp = board.get("display", {}) or {}
+    disp_on = present and disp.get("enabled", False)
+    dpins = disp.get("pins", {}) or {}
+    display = [dpins.get(k, 255) if disp_on else 255 for k in ("cs", "dc", "rst", "sck", "mosi", "blk")]
+    rotation = disp.get("rotation", 0) if disp_on else 0
+
+    enc = board.get("encoder", {}) or {}
+    enc_on = present and enc.get("enabled", False)
+    encoder = [enc.get(k, 255) if enc_on else 255 for k in ("pin_a", "pin_b", "pin_btn")]
+
+    fad = board.get("faders", {}) or {}
+    fad_on = present and fad.get("enabled", False)
+    faders = (_pad_pins(fad.get("pins", []), 3) if fad_on else _pad_pins([], 3))
+
+    leds = board.get("leds", {}) or {}
+    led_on = present and leds.get("enabled", False)
+    led_pins = (_pad_pins(leds.get("pins", []), 6) if led_on else _pad_pins([], 6))
+
+    buttons = board.get("buttons", {}) or {}
+    btn_on = present and buttons.get("enabled", False)
+    btn_pins = (_pad_pins(buttons.get("pins", []), 6) if btn_on else _pad_pins([], 6))
+
+    keypad = board.get("keypad", {}) or {}
+    kp_on = present and keypad.get("enabled", False)
+    rows = (_pad_pins(keypad.get("row_pins", []), 4) if kp_on else _pad_pins([], 4))
+    cols = (_pad_pins(keypad.get("col_pins", []), 4) if kp_on else _pad_pins([], 4))
+
+    ws = board.get("ws2812", {}) or {}
+    ws_on = present and ws.get("enabled", False)
+    return {
+        "display": display,
+        "rotation": rotation,
+        "encoder": encoder,
+        "faders": faders[:3],
+        "leds": led_pins[:6],
+        "buttons": btn_pins[:6],
+        "keypad_rows": rows[:4],
+        "keypad_cols": cols[:4],
+        "ws2812": ws.get("pin", 255) if ws_on else 255,
+    }
+
+
+def pin_table(config: dict) -> list:
+    """The 46-byte pin table the firmware seeds, in PinTable order."""
+    p0 = _board_pin_values(config, 0)
+    p1 = _board_pin_values(config, 1)
+    i2c = config.get("i2c", {}) or {}
+    return (
+        p0["display"] + [p0["rotation"]] + p0["encoder"]
+        + p0["faders"] + p1["faders"]
+        + p0["leds"] + p1["leds"] + p1["buttons"]
+        + p1["keypad_rows"] + p1["keypad_cols"]
+        + [p0["ws2812"], p1["ws2812"]]
+        + [i2c.get("sda_gpio", 255), i2c.get("scl_gpio", 255)]
+    )
+
+
 def config_revision(config: dict) -> int:
     """CRC-32 of every generated value the firmware seeds presets from.
 
@@ -209,6 +277,10 @@ def config_revision(config: dict) -> int:
     # EEPROM.
     parts.append("keypad_notes:" + ",".join(str(note) for note in keypad_note_map(config)))
     parts.append("keypad_leds:" + ",".join(str(pixel) for pixel in keypad_led_map(config)))
+    # The pin table is seeded into EEPROM the same way the MIDI maps are, so it has to
+    # be part of the revision: without it, reflashing a board with rewired pins left the
+    # old table in place and the firmware kept driving pins that no longer existed.
+    parts.append("pins:" + ",".join(str(pin) for pin in pin_table(config)))
     return zlib.crc32("|".join(parts).encode("utf-8")) & 0xFFFFFFFF
 
 

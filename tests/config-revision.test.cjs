@@ -49,8 +49,16 @@ async function main() {
   }
 
   // A value the deck actually reported on hardware, so a silent break is visible here.
+  // It moved from 0x294F7CA9 when the pin table joined the revision: a reflash with
+  // rewired pins left the old table in EEPROM, because the revision only covered what
+  // seeded the MIDI maps.
   const dual = JSON.parse(fs.readFileSync(path.join(dir, 'dual_pico.json'), 'utf8'))
-  assert.strictEqual(configRevisionHex(dual), '0x294F7CA9', 'the shipped dual_pico revision changed')
+  assert.strictEqual(configRevisionHex(dual), '0xE6EE8C30', 'the shipped dual_pico revision changed')
+
+  // Moving a pin must move the revision with it: that is what re-seeds the table.
+  const movedPin = JSON.parse(JSON.stringify(dual))
+  movedPin.master.display.pins.cs = 21
+  assert.notStrictEqual(configRevisionHex(movedPin), configRevisionHex(dual), 'a moved display pin must change the revision')
 
   // Changing a value that seeds presets must change the revision.
   const changed = JSON.parse(JSON.stringify(dual))

@@ -41,10 +41,10 @@ export type Config = BaseConfig & {
 }
 
 export function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
-  // Defaults mirror the physical RebellDeck v2 board: ST7789 on GP5/6/7/18/19
-  // with BLK on GP8, encoder on GP2/3/4, three faders on GP26-28, six LEDs on
-  // GP9-14. They are conflict-free by construction; the wizard refuses to
-  // generate when an assignment clashes.
+  // Defaults mirror the physical RebellDeck v2 board as it is actually wired:
+  // ST7789 on GP13/14/15/18/19 with BLK on GP12, encoder on GP2/3/4, three faders on
+  // GP26-28, six LEDs on GP6-11. They are conflict-free by construction; the wizard
+  // refuses to generate when an assignment clashes.
   return {
     display: {
       enabled: true,
@@ -53,7 +53,7 @@ export function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
       height: 280,
       rotation: 1,
       spi: { frequency_mhz: 24 },
-      pins: { cs: 5, dc: 6, rst: 7, sck: 18, mosi: 19, blk: 8 },
+      pins: { cs: 13, dc: 14, rst: 15, sck: 18, mosi: 19, blk: 12 },
     },
     encoder: {
       enabled: true,
@@ -77,7 +77,7 @@ export function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
     leds: {
       enabled: true,
       count: 6,
-      pins: [9, 10, 11, 12, 13, 14],
+      pins: [6, 7, 8, 9, 10, 11],
     },
     ws2812: {
       enabled: false,

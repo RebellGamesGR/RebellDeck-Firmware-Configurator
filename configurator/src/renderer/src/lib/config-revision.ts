@@ -78,6 +78,79 @@ export function keypadLedMap(config: any, count = 16): number[] {
   return pixels
 }
 
+/** Pad a pin list the way the generator does: 255 means "not fitted". */
+function padPins(pins: any, size: number): number[] {
+  const out: number[] = Array.isArray(pins) ? pins.slice(0, size).map((pin) => Number(pin) || 0) : []
+  while (out.length < size) out.push(255)
+  return out
+}
+
+function boardPinValues(config: any, boardIndex: number) {
+  const arch = String(config?.architecture ?? 'dual_pico')
+  const present = arch.startsWith('dual') || boardIndex === 0
+  const board = (boardIndex === 0 ? config?.master : config?.slave) ?? {}
+
+  const display = board?.display ?? {}
+  const displayOn = present && display.enabled === true
+  const pins = display.pins ?? {}
+  const displayPins = ['cs', 'dc', 'rst', 'sck', 'mosi', 'blk'].map((key) =>
+    displayOn ? Number(pins[key] ?? 255) : 255,
+  )
+  const rotation = displayOn ? Number(display.rotation ?? 0) : 0
+
+  const encoder = board?.encoder ?? {}
+  const encoderOn = present && encoder.enabled === true
+  const encoderPins = ['pin_a', 'pin_b', 'pin_btn'].map((key) => (encoderOn ? Number(encoder[key] ?? 255) : 255))
+
+  const faders = board?.faders ?? {}
+  const faderPins = padPins(present && faders.enabled === true ? faders.pins : [], 3)
+
+  const leds = board?.leds ?? {}
+  const ledPins = padPins(present && leds.enabled === true ? leds.pins : [], 6)
+
+  const buttons = board?.buttons ?? {}
+  const buttonPins = padPins(present && buttons.enabled === true ? buttons.pins : [], 6)
+
+  const keypad = board?.keypad ?? {}
+  const keypadOn = present && keypad.enabled === true
+  const rowPins = padPins(keypadOn ? keypad.row_pins : [], 4)
+  const colPins = padPins(keypadOn ? keypad.col_pins : [], 4)
+
+  const ws = board?.ws2812 ?? {}
+  const wsPin = present && ws.enabled === true ? Number(ws.pin ?? 255) : 255
+
+  return { displayPins, rotation, encoderPins, faderPins, ledPins, buttonPins, rowPins, colPins, wsPin }
+}
+
+/**
+ * The 46-byte pin table the firmware seeds into EEPROM, in PinTable order.
+ *
+ * It is part of the revision because it is re-seeded by the revision: without it, a
+ * reflash with rewired pins left the old table in place and the deck kept driving
+ * pins that were no longer connected.
+ */
+export function pinTable(config: any): number[] {
+  const p0 = boardPinValues(config, 0)
+  const p1 = boardPinValues(config, 1)
+  const i2c = config?.i2c ?? {}
+  return [
+    ...p0.displayPins,
+    p0.rotation,
+    ...p0.encoderPins,
+    ...p0.faderPins,
+    ...p1.faderPins,
+    ...p0.ledPins,
+    ...p1.ledPins,
+    ...p1.buttonPins,
+    ...p1.rowPins,
+    ...p1.colPins,
+    p0.wsPin,
+    p1.wsPin,
+    Number(i2c.sda_gpio ?? 255),
+    Number(i2c.scl_gpio ?? 255),
+  ]
+}
+
 /** The revision a configuration compiles to, as an unsigned 32-bit number. */
 export function configRevision(config: any): number {
   const midi = config?.midi ?? {}
@@ -96,6 +169,7 @@ export function configRevision(config: any): number {
 
   parts.push('keypad_notes:' + keypadNoteMap(config).join(','))
   parts.push('keypad_leds:' + keypadLedMap(config).join(','))
+  parts.push('pins:' + pinTable(config).join(','))
   return crc32(parts.join('|'))
 }
 
