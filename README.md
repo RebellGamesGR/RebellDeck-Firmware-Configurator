@@ -1,6 +1,26 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.23
+# RebellDeck Firmware Configurator v2.0.0-beta.24
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.24
+
+Turning the knob back now costs nothing. Six clicks forward and six back used to leave
+the deck one detent further on: the corner where the direction reverses spends its first
+transition on bounce and hysteresis, so the click after it arrives one quadrant short and
+never reaches a whole detent.
+
+- **The corner is measured, not guessed.** The decoder notes when a detent fires and
+  which way, and arms a compensation only when a step in the opposite direction starts
+  from a detent boundary — never in the middle of a click, where the same sign flip is
+  ordinary bounce.
+- **Charged once.** The first detent after a reversal costs three quadrants instead of
+  four; every detent after it is a full four again.
+- Verified: 55 master cases, one new, which simulates the bench exactly — six forward,
+  then a reverse click that delivers only three quadrants, then five more — and requires
+  the six to cancel, then proves the compensation is spent once and the next click is a
+  full four quadrants again. Clean ARM compile.
+
+Flash both boards: the firmware changed.
 
 ## What's New in v2.0.0-beta.23
 

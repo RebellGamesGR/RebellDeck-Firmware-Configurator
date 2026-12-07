@@ -165,6 +165,11 @@ private:
 	uint8_t encoderIntPinB_ = 255;
 	volatile int8_t encoderEdgeAccum_ = 0;
 	volatile uint8_t encoderEdgeState_ = 3;
+	/** Which way the last detent went, and whether the knob has since turned back. The
+	 *  corner where the direction reverses consumes one transition to bounce and
+	 *  hysteresis, so the first detent after it needs one quadrant fewer. */
+	int8_t lastDetentSign_ = 0;
+	bool reversalArmed_ = false;
 	bool encoderLongPressFired_ = false;
 	uint32_t encoderPressStartedAt_ = 0;
 	uint16_t localFaderFiltered_[3] = {0};

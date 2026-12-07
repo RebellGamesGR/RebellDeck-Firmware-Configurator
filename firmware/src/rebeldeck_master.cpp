@@ -443,16 +443,26 @@ void MasterApp::updateEncoder()
 	if (accumulator < -int8_t(2 * Config::kEncoderQuadrantsPerDetent))
 		accumulator = -int8_t(2 * Config::kEncoderQuadrantsPerDetent);
 
+	// A detent normally costs four quadrants; the first one after a reversal costs
+	// three, because the corner itself ate one.
 	int8_t detents = 0;
-	while (accumulator >= int(Config::kEncoderQuadrantsPerDetent)) {
-		accumulator -= int(Config::kEncoderQuadrantsPerDetent);
+	int threshold = int(Config::kEncoderQuadrantsPerDetent);
+	if (reversalArmed_ && threshold > 1) --threshold;
+	while (accumulator >= threshold) {
+		accumulator -= threshold;
 		++detents;
+		threshold = int(Config::kEncoderQuadrantsPerDetent);
 	}
-	while (accumulator <= -int(Config::kEncoderQuadrantsPerDetent)) {
-		accumulator += int(Config::kEncoderQuadrantsPerDetent);
+	while (accumulator <= -threshold) {
+		accumulator += threshold;
 		--detents;
+		threshold = int(Config::kEncoderQuadrantsPerDetent);
 	}
 	encoderAccum_ = int8_t(accumulator);
+	if (detents != 0) {
+		lastDetentSign_ = detents > 0 ? int8_t(1) : int8_t(-1);
+		reversalArmed_ = false;
+	}
 	if (detents == 0) return;
 	// Telemetry reports what the knob did, including while a menu is open: the menu
 	// is UI, the knob is hardware, and the live view is about the hardware.
@@ -1016,6 +1026,13 @@ void MasterApp::onEncoderEdge()
 			      (digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 	const int step = kQuadratureTable[(encoderEdgeState_ << 2) | state];
 	encoderEdgeState_ = state;
+	// At a corner the knob turns back: the first transition of the new direction is
+	// spent on bounce and hysteresis, so the click that follows is one quadrant short.
+	// Note it here, at the boundary, and charge it to the next detent.
+	if (step != 0 && encoderEdgeAccum_ == 0 && lastDetentSign_ != 0 &&
+	    (step > 0) != (lastDetentSign_ > 0)) {
+		reversalArmed_ = true;
+	}
 	const int limit = int(Config::kEncoderQuadrantsPerDetent) * 2;
 	int accumulator = int(encoderEdgeAccum_) + step;
 	if (accumulator > limit) accumulator = limit;
