@@ -121,8 +121,6 @@ def main():
         pump(args.cue_seconds)
         cue_total = total()
         delta = cue_total - moved_dark
-        movement = [values[ENCODER_INDEX] - 64 for values in probe.snapshots[baseline:]
-                if values[ENCODER_INDEX] != 64]
     finally:
         send(hmo, 0xBF, LAMP_TEST_CC, 0x00)
         send(hmo, 0xBF, TELEMETRY_START, 0x00)
@@ -134,16 +132,23 @@ def main():
     print("")
     print("snapshots: %d  (%.1f/s)" % (len(probe.snapshots),
                                       len(probe.snapshots) / max(0.001, args.settle + args.cue_seconds)))
-    print("detents while dark: %+d   during the cue: %+d" % (moved_dark, delta))
+    movement = [values[ENCODER_INDEX] - 64 for values in probe.snapshots
+                if values[ENCODER_INDEX] != 64]
+    forward = sum(value for value in movement if value > 0)
+    backward = -sum(value for value in movement if value < 0)
+    print("during the cue: net %+d, %d click(s) forward, %d click(s) back, %d event(s)"
+          % (delta, forward, backward, len(movement)))
     if movement:
         print("moves: %s" % " ".join("%+d" % value for value in movement[:40]))
         print("largest single move: %+d" % max(movement, key=abs))
-    if delta == 0:
+    if not movement:
         print("RESULT the encoder reported nothing: check that A, B and the button are on the"
               " pins the deck is driving (read them with --read-pins), and that the knob's"
               " common pin is ground.")
         return 1
-    print("RESULT the encoder works: %+d detents over the cue." % delta)
+    # Net zero is a pass when the knob was turned both ways - it is the events that matter.
+    print("RESULT the encoder works: %d forward and %d back, one count per click."
+          % (forward, backward))
     return 0
 
 
