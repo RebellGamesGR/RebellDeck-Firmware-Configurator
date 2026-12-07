@@ -39,6 +39,15 @@ private:
 	void sendPinWriteAck(uint8_t status);
 	/** The pin for white LED `index`, from the stored table (255 = unassigned). */
 	uint8_t ledPin(uint8_t index) const;
+	/** Master fader `index`, and the encoder, from the stored table (255 = anything
+	 *  that is not fitted). */
+	uint8_t faderPin(uint8_t index) const;
+	uint8_t encoderPinA() const;
+	uint8_t encoderPinB() const;
+	uint8_t encoderButtonPin() const;
+	/** True when both encoder channels are fitted. Compile-time kEncoderPresent says
+	 *  whether the build has one at all; this says whether the table still names it. */
+	bool encoderFitted() const;
 	void driveLed(uint8_t index, bool on);
 	void setupUsb();
 	void setupDisplay();

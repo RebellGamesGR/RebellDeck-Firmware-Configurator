@@ -145,7 +145,8 @@ void MasterApp::setup()
 	// pin is 255 and reads low, which used to boot every fitless deck into diagnostics.
 	selfTestMode_ = false;
 	if constexpr (Config::kEncoderPresent)
-		selfTestMode_ = digitalRead(Config::kEncoderButtonPin) == LOW;
+		selfTestMode_ = RebelDeckPins::assigned(encoderButtonPin()) &&
+				digitalRead(encoderButtonPin()) == LOW;
 	presetStore_.begin();
 	applyPins(); // white LEDs come from the stored table, not the headers
 	setupState();
@@ -293,8 +294,10 @@ void MasterApp::setupInputs()
 {
 	analogReadResolution(12);
 	for (uint8_t i = 0; i < Config::kMasterFaderCount; ++i) {
-		pinMode(Config::kMasterFaderPins[i], INPUT);
-		localFaderFiltered_[i] = analogRead(Config::kMasterFaderPins[i]);
+		const uint8_t pin = faderPin(i);
+		if (!RebelDeckPins::assigned(pin)) continue;
+		pinMode(pin, INPUT);
+		localFaderFiltered_[i] = analogRead(pin);
 		const uint8_t midi =
 			scaleAnalogToMidi(localFaderFiltered_[i], Config::kMasterFaderMin[i], Config::kMasterFaderMax[i]);
 		state_.faders[i] = midi;
@@ -303,13 +306,13 @@ void MasterApp::setupInputs()
 		}
 
 	if constexpr (Config::kEncoderPresent) {
-		pinMode(Config::kEncoderPinA, INPUT_PULLUP);
-		pinMode(Config::kEncoderPinB, INPUT_PULLUP);
-		pinMode(Config::kEncoderButtonPin, INPUT_PULLUP);
-		encoderState_ = uint8_t((digitalRead(Config::kEncoderPinA) == HIGH ? 2 : 0) |
-					(digitalRead(Config::kEncoderPinB) == HIGH ? 1 : 0));
+		if (RebelDeckPins::assigned(encoderPinA())) pinMode(encoderPinA(), INPUT_PULLUP);
+		if (RebelDeckPins::assigned(encoderPinB())) pinMode(encoderPinB(), INPUT_PULLUP);
+		if (RebelDeckPins::assigned(encoderButtonPin())) pinMode(encoderButtonPin(), INPUT_PULLUP);
+		encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 		encoderAccum_ = 0;
-		encoderButtonPrev_ = digitalRead(Config::kEncoderButtonPin);
+		encoderButtonPrev_ = digitalRead(encoderButtonPin());
 	}
 }
 
@@ -361,7 +364,11 @@ void MasterApp::processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t 
 void MasterApp::updateLocalFaders()
 {
 	for (uint8_t i = 0; i < Config::kMasterFaderCount; ++i) {
-		const uint16_t raw = analogRead(Config::kMasterFaderPins[i]);
+		const uint8_t pin = faderPin(i);
+		// Unassigned is not zero: pin 255 reads garbage here, and a phantom fader that
+		// jitters is worse than none.
+		if (!RebelDeckPins::assigned(pin)) continue;
+		const uint16_t raw = analogRead(pin);
 		localFaderFiltered_[i] = (localFaderFiltered_[i] * ((1U << Config::kFaderFilterShift) - 1U) + raw) >>
 					 Config::kFaderFilterShift;
 		if (localFaderFiltered_[i] < faderMin_[i]) faderMin_[i] = localFaderFiltered_[i];
@@ -375,6 +382,9 @@ void MasterApp::updateEncoder()
 	// No encoder fitted: nothing to read, and pin 255 reads low forever, which the
 	// quadrature table would interpret as endless rotation.
 	if constexpr (!Config::kEncoderPresent) return;
+	// The table can unassign it at runtime, and pin 255 reads LOW for ever, which the
+	// quadrature table turns into endless rotation in one direction.
+	if (!encoderFitted()) return;
 	// kFeatureEncoderNav off: the knob is a mechanical part that is not wired to
 	// the UI, so its edges are ignored rather than half-tracked.
 	if constexpr (!::kFeatureEncoderNav) return;
@@ -388,8 +398,8 @@ void MasterApp::updateEncoder()
 		1, 0, 0, -1,
 		0, -1, 1, 0,
 	};
-	const uint8_t state = uint8_t((digitalRead(Config::kEncoderPinA) == HIGH ? 2 : 0) |
-				      (digitalRead(Config::kEncoderPinB) == HIGH ? 1 : 0));
+	const uint8_t state = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+				      (digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 	if (state == encoderState_) return;
 
 	int accumulator = int(encoderAccum_) + kQuadrature[(encoderState_ << 2) | state];
@@ -426,7 +436,8 @@ void MasterApp::updateEncoder()
 void MasterApp::updateButtonHold()
 {
 	if constexpr (!Config::kEncoderPresent) return;
-	const bool pressed = digitalRead(Config::kEncoderButtonPin) == LOW;
+	const bool pressed = RebelDeckPins::assigned(encoderButtonPin()) &&
+			     digitalRead(encoderButtonPin()) == LOW;
 	if (pressed) lastActivityAt_ = millis();
 
 	if (pressed && encoderButtonPrev_) {
@@ -927,6 +938,21 @@ void MasterApp::syncNote(bool pressed, uint8_t note, uint8_t channel, bool &acti
 	}
 }
 
+uint8_t MasterApp::faderPin(uint8_t index) const
+{
+	const PinTable &table = presetStore_.pins();
+	return index < 3 ? table.masterFaders[index] : uint8_t(255);
+}
+
+uint8_t MasterApp::encoderPinA() const { return presetStore_.pins().encoderA; }
+uint8_t MasterApp::encoderPinB() const { return presetStore_.pins().encoderB; }
+uint8_t MasterApp::encoderButtonPin() const { return presetStore_.pins().encoderButton; }
+
+bool MasterApp::encoderFitted() const
+{
+	return RebelDeckPins::assigned(encoderPinA()) && RebelDeckPins::assigned(encoderPinB());
+}
+
 uint8_t MasterApp::ledPin(uint8_t index) const
 {
 	const PinTable &table = presetStore_.pins();
@@ -952,6 +978,20 @@ void MasterApp::applyPins()
 		if (!RebelDeckPins::assigned(pin)) continue;
 		pinMode(pin, OUTPUT);
 		digitalWrite(pin, LOW);
+	}
+	// The faders and the knob are master-side inputs, so they come with the lamps: a
+	// moved fader reads its new pin on the next scan, without a reflash.
+	for (uint8_t i = 0; i < Config::kMasterFaderCount; ++i) {
+		const uint8_t pin = faderPin(i);
+		if (RebelDeckPins::assigned(pin)) pinMode(pin, INPUT);
+	}
+	if constexpr (Config::kEncoderPresent) {
+		if (RebelDeckPins::assigned(encoderPinA())) pinMode(encoderPinA(), INPUT_PULLUP);
+		if (RebelDeckPins::assigned(encoderPinB())) pinMode(encoderPinB(), INPUT_PULLUP);
+		if (RebelDeckPins::assigned(encoderButtonPin())) pinMode(encoderButtonPin(), INPUT_PULLUP);
+		encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
+		encoderAccum_ = 0;
 	}
 	// Then put the lamps back where they belong, rather than leaving them all dark
 	// until something else happens to redraw them.

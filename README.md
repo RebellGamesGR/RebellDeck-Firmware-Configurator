@@ -1,6 +1,29 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.18
+# RebellDeck Firmware Configurator v2.0.0-beta.19
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.19
+
+The encoder and the three master faders now move with the pin table, the moment the
+deck accepts it — no reflash.
+
+- **They read the table, not the compile-time constants.** Both were still wired to the
+  pins baked into the headers, so a swap on the carrier was stored, acknowledged and
+  then ignored by the very code that reads them. The fader scan and the knob's
+  quadrature read now ask the stored table each pass, and an accepted write re-points
+  them in the same breath as the lamps.
+- **An unassigned pin is skipped, not read.** Pin 255 answers garbage on the ADC and
+  LOW forever on the encoder channels, and the quadrature table turns a constant LOW
+  into endless rotation in one direction — a knob that was never fitted would have
+  walked through every view on its own. Both paths now refuse to run without a pin.
+- **The calibration stays with the fader, not the pin.** Moving a fader to another
+  GP keeps its measured minimum and maximum, because those belong to the slider.
+- Verified: 49 master cases, two new — a moved fader reads its new pin and ignores the
+  one it left, and a moved encoder moves the view while an unassigned one moves
+  nothing — plus 16 slave, 17 preset, the capability contract, the feature-flag suite,
+  the whole configurator suite, and a real ARM compile of both environments.
+- Still "after reflash": the display's SPI pins, both WS2812 strips, and the I2C link.
+  The groups in the Pin Editor say so, and only those three sentences remain true.
 
 ## What's New in v2.0.0-beta.18
 
