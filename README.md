@@ -1,6 +1,24 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.22
+# RebellDeck Firmware Configurator v2.0.0-beta.23
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.23
+
+The Diagnostics page stops redrawing what has not changed. Slowing it down helped but
+left a flicker, because every band still went black before its text arrived, and almost
+none of those values move: the slave age and the frame counter are the only live ones.
+
+- **Each row is compared with what is already on the glass.** A row is cleared and drawn
+  only when its text actually differs, so a steady page costs nothing and a single
+  counter changing redraws a single small band.
+- **The top status strip is cached the same way.** It is drawn on every render of every
+  view and is unchanged almost always — flashing it was half of the flicker on this page.
+- **The keypad grid redraws only when its sixteen bits move.**
+- Verified: 54 master cases, including one that renders the page, then proves a second
+  repaint with nothing changed draws nothing at all and clears nothing, and that changing
+  one value redraws exactly that one row — plus a clean ARM compile.
+
+Flash both boards: the firmware changed.
 
 ## What's New in v2.0.0-beta.22
 

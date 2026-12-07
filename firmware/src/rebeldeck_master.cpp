@@ -1216,6 +1216,9 @@ void MasterApp::render()
 	const bool menuChanged = !hasRenderedMainUi_ || lastRenderedMenuOpen_ != menuOpen_;
 	if (viewChanged || menuChanged) {
 		g_tft.fillScreen(ST77XX_BLACK);
+		diagCacheInvalid_ = true; // the glass is blank: every cached row is stale
+		statusLineCache_[0] = 0;
+		lastSelfTestBadge_ = !selfTestMode_;
 	}
 
 	switch (state_.activeView) {
@@ -1373,117 +1376,128 @@ void MasterApp::renderDetailView()
 
 void MasterApp::renderDiagnosticsView()
 {
-	// Cleared region by region rather than with one fillRect over the whole view. A big
-	// clear followed by thirty text runs over a software SPI bus is what the eye reads
-	// as flicker, and this is the one page that keeps repainting while it is watched.
 	lastDiagnosticsRepaintAt_ = millis();
-	const auto clear = [](int16_t x, int16_t y, int16_t w, int16_t h) {
-		g_tft.fillRect(x, y, w, h, ST77XX_BLACK);
-	};
+	if (diagCacheInvalid_) {
+		memset(diagRowCache_, 0, sizeof(diagRowCache_));
+		diagKeypadMask_ = 0xFFFF;
+		diagCacheInvalid_ = false;
+	}
+
 	constexpr int16_t kWidth = int16_t(Config::kDisplayWidth);
+	char buffer[40];
 
-	clear(0, 6, kWidth, 12);
+	// Draw a row only when its text differs from what is already on the glass. Clearing
+	// and redrawing the whole page four times a second still flickered, because every
+	// band went black before its text arrived - and most of these values never change.
+	const auto row = [&](uint8_t index, int16_t x, int16_t y, int16_t w, uint16_t colour) {
+		if (strcmp(diagRowCache_[index], buffer) == 0) return;
+		strncpy(diagRowCache_[index], buffer, sizeof(diagRowCache_[0]) - 1);
+		diagRowCache_[index][sizeof(diagRowCache_[0]) - 1] = '\0';
+		g_tft.fillRect(x, int16_t(y - 2), w, 13, ST77XX_BLACK);
+		g_tft.setTextColor(colour);
+		g_tft.setCursor(x, y);
+		g_tft.print(buffer);
+	};
+
 	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(8, 8);
-	g_tft.print(F("View 4  Bring-up Diagnostics"));
 
-	clear(0, 26, kWidth, 12);
-	g_tft.setTextColor(slaveOnline_ ? ST77XX_GREEN : ST77XX_RED);
-	g_tft.setCursor(8, 28);
-	g_tft.print(slaveOnline_ ? F("Slave ONLINE") : F("Slave OFFLINE"));
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(120, 28);
-	g_tft.print(F("HB "));
-	g_tft.print(lastSlaveHeartbeat_);
+	snprintf(buffer, sizeof(buffer), "View 4  Bring-up Diagnostics");
+	row(0, 8, 8, kWidth, ST77XX_WHITE);
 
-	clear(0, 42, kWidth, 13);
-	g_tft.setCursor(8, 44);
-	g_tft.print(F("Age "));
-	g_tft.print(slaveOnline_ ? millis() - lastSlaveSeenAt_ : 0);
-	g_tft.print(F(" ms"));
-	g_tft.setCursor(120, 44);
-	g_tft.print(F("I2C Err "));
-	g_tft.print(slavePollErrors_);
+	snprintf(buffer, sizeof(buffer), "%s", slaveOnline_ ? "Slave ONLINE" : "Slave OFFLINE");
+	row(1, 8, 28, 108, slaveOnline_ ? ST77XX_GREEN : ST77XX_RED);
+
+	snprintf(buffer, sizeof(buffer), "HB %u", unsigned(lastSlaveHeartbeat_));
+	row(2, 120, 28, 116, ST77XX_WHITE);
+
+	snprintf(buffer, sizeof(buffer), "Age %lu ms",
+		 slaveOnline_ ? (unsigned long)(millis() - lastSlaveSeenAt_) : 0UL);
+	row(3, 8, 44, 108, ST77XX_WHITE);
+
+	snprintf(buffer, sizeof(buffer), "I2C Err %u", unsigned(slavePollErrors_));
+	row(4, 120, 44, 116, ST77XX_WHITE);
 
 	for (uint8_t i = 0; i < 3; ++i) {
-		clear(0, 66 + i * 14, kWidth, 13);
-		g_tft.setCursor(8, 68 + i * 14);
-		g_tft.print(F("M"));
-		g_tft.print(i + 1);
-		g_tft.print(F(" "));
-		g_tft.print(localFaderFiltered_[i]);
-		g_tft.print(F(" -> "));
-		g_tft.print(state_.faders[i]);
-		g_tft.setCursor(64, 68 + i * 14);
-		g_tft.setTextColor(0x7BEF); // dark grey
-		g_tft.print(faderMin_[i]);
-		g_tft.print('-');
-		g_tft.print(faderMax_[i]);
-		g_tft.setTextColor(ST77XX_WHITE);
+		snprintf(buffer, sizeof(buffer), "M%u %u -> %u  %u-%u", unsigned(i + 1),
+			 unsigned(localFaderFiltered_[i]), unsigned(state_.faders[i]),
+			 unsigned(faderMin_[i]), unsigned(faderMax_[i]));
+		row(uint8_t(5 + i), 8, int16_t(68 + i * 14), 112, ST77XX_WHITE);
 
-		g_tft.setCursor(120, 68 + i * 14);
-		g_tft.print(F("S"));
-		g_tft.print(i + 4);
-		g_tft.print(F(" "));
 		if (faderValid_[i + 3]) {
-			g_tft.print(slaveState_.faders[i]);
-			g_tft.print(F(" -> "));
-			g_tft.print(state_.faders[i + 3]);
+			snprintf(buffer, sizeof(buffer), "S%u %u -> %u", unsigned(i + 4),
+				 unsigned(slaveState_.faders[i]), unsigned(state_.faders[i + 3]));
 		} else {
-			g_tft.print(F("---"));
+			snprintf(buffer, sizeof(buffer), "S%u ---", unsigned(i + 4));
+		}
+		row(uint8_t(8 + i), 120, int16_t(68 + i * 14), 116, ST77XX_WHITE);
+	}
+
+	snprintf(buffer, sizeof(buffer), "Buttons %c%c%c%c%c%c",
+		 buttonPressed_[0] ? '1' : '0', buttonPressed_[1] ? '1' : '0',
+		 buttonPressed_[2] ? '1' : '0', buttonPressed_[3] ? '1' : '0',
+		 buttonPressed_[4] ? '1' : '0', buttonPressed_[5] ? '1' : '0');
+	row(11, 8, 118, kWidth, ST77XX_WHITE);
+
+	snprintf(buffer, sizeof(buffer), "Keys");
+	row(12, 8, 136, 36, ST77XX_WHITE);
+
+	// The grid is sixteen filled cells, so it only needs redrawing when the mask moves.
+	uint16_t mask = 0;
+	for (uint8_t i = 0; i < 16; ++i)
+		if (keypadPressed_[i]) mask |= uint16_t(1U << i);
+	if (mask != diagKeypadMask_) {
+		diagKeypadMask_ = mask;
+		for (uint8_t i = 0; i < 16; ++i) {
+			const int16_t x = 48 + (i % 4) * 20;
+			const int16_t y = 130 + (i / 4) * 20;
+			g_tft.fillRect(x, y, 14, 14, keypadPressed_[i] ? ST77XX_GREEN : 0x3186);
 		}
 	}
 
-	clear(0, 116, kWidth, 12);
-	g_tft.setCursor(8, 118);
-	g_tft.print(F("Buttons "));
-	for (uint8_t i = 0; i < 6; ++i)
-		g_tft.print(buttonPressed_[i] ? '1' : '0');
+	snprintf(buffer, sizeof(buffer), "Loop max %lu us  %lu frames",
+		 (unsigned long)loopMaxUs_, (unsigned long)frames_);
+	row(13, 8, 200, kWidth, ST77XX_YELLOW);
 
-	clear(0, 132, 44, 12);
-	g_tft.setCursor(8, 136);
-	g_tft.print(F("Keys"));
-	clear(44, 128, 80, 82); // the 4x4 grid, cells filled below
-	for (uint8_t i = 0; i < 16; ++i) {
-		const int16_t x = 48 + (i % 4) * 20;
-		const int16_t y = 130 + (i / 4) * 20;
-		g_tft.fillRect(x, y, 14, 14, keypadPressed_[i] ? ST77XX_GREEN : 0x3186);
-	}
+	snprintf(buffer, sizeof(buffer), "Use to verify faders/buttons/keypad/I2C");
+	row(14, 8, 222, kWidth, ST77XX_CYAN);
 
-	clear(0, 198, kWidth, 12);
-	g_tft.setCursor(8, 200);
-	g_tft.setTextColor(ST77XX_YELLOW);
-	g_tft.print(F("Loop max "));
-	g_tft.print(loopMaxUs_);
-	g_tft.print(F(" us  "));
-	g_tft.print(frames_);
-	g_tft.print(F(" frames"));
-
-	clear(0, 220, kWidth, 12);
-	g_tft.setCursor(8, 222);
-	g_tft.setTextColor(ST77XX_CYAN);
-	g_tft.print(F("Use to verify faders/buttons/keypad/I2C"));
 	g_tft.setTextColor(ST77XX_WHITE);
 }
 
 void MasterApp::renderStatusIcons()
 {
 	char buffer[32];
-	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.fillRect(0, 0, Config::kDisplayWidth, 10, ST77XX_BLACK);
 	snprintf(buffer, sizeof(buffer), "USB:%c OBS:%c SLV:%c P:%u",
 		 TinyUSBDevice.mounted() ? 'Y' : 'N', obsStateKnown_ ? 'Y' : (obsLinkActive_ ? '?' : 'N'),
 		 slaveOnline_ ? 'Y' : 'N',
 		 presetStore_.data().lastPreset + 1);
-	g_tft.setCursor(6, 0);
-	g_tft.print(buffer);
+
+	// This strip is redrawn on every render of every view, and it is unchanged almost
+	// all of the time; flashing it was half of the flicker on the live page.
+	const bool lineChanged = strcmp(statusLineCache_, buffer) != 0;
+	const bool badgeChanged = selfTestMode_ != lastSelfTestBadge_;
+	if (!lineChanged && !badgeChanged) return;
+
+	if (lineChanged) {
+		strncpy(statusLineCache_, buffer, sizeof(statusLineCache_) - 1);
+		statusLineCache_[sizeof(statusLineCache_) - 1] = '\0';
+		g_tft.setTextSize(1);
+		g_tft.setTextColor(ST77XX_WHITE);
+		g_tft.fillRect(0, 0, Config::kDisplayWidth, 10, ST77XX_BLACK);
+		g_tft.setCursor(6, 0);
+		g_tft.print(buffer);
+	}
 	if (selfTestMode_) {
+		g_tft.fillRect(178, 0, 62, 10, ST77XX_BLACK);
+		g_tft.setTextSize(1);
 		g_tft.setTextColor(ST77XX_YELLOW);
 		g_tft.setCursor(180, 0);
 		g_tft.print(F("TEST"));
+	} else if (badgeChanged) {
+		g_tft.fillRect(178, 0, 62, 10, ST77XX_BLACK);
 	}
+	lastSelfTestBadge_ = selfTestMode_;
+	g_tft.setTextColor(ST77XX_WHITE);
 }
 
 void MasterApp::renderMenuOverlay()
