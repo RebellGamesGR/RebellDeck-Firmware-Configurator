@@ -27,6 +27,9 @@ public:
 	bool handleTelemetryControl(uint8_t channel, uint8_t control, uint8_t value);
 	/** Re-point the outputs this phase owns from the stored pin table. */
 	void applyPins();
+	/** The edge interrupt's body: an ISR has to be a free function, so it forwards
+	 *  here. Public because that free function is not a member. */
+	void onEncoderEdge();
 	void appendSysExByte(uint8_t byte);
 
 private:
@@ -134,6 +137,15 @@ private:
 	uint8_t encoderState_ = 3;
 	int8_t encoderAccum_ = 0;
 	bool encoderButtonPrev_ = true;
+	/** Edge interrupt: the ISR decodes every transition, so a detent cannot be lost
+	 *  while the loop is drawing the screen. The loop only drains this. */
+	void attachEncoderInterrupts();
+	bool encoderInterrupts_ = false;
+	/** The pins the interrupt is armed on now, so a move can disarm the old ones. */
+	uint8_t encoderIntPinA_ = 255;
+	uint8_t encoderIntPinB_ = 255;
+	volatile int8_t encoderEdgeAccum_ = 0;
+	volatile uint8_t encoderEdgeState_ = 3;
 	bool encoderLongPressFired_ = false;
 	uint32_t encoderPressStartedAt_ = 0;
 	uint16_t localFaderFiltered_[3] = {0};

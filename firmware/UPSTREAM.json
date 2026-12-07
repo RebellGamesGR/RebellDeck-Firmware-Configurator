@@ -29,6 +29,7 @@
       "src/rebeldeck_slave.h",
       "src/rebeldeck_types.h",
       "tests/host/stubs/Adafruit_TinyUSB.h",
+    "tests/host/stubs/Arduino.h",
       "tests/host/test_master.cpp",
       "tests/preset/preset_tests.cpp",
       "tests/slave/test_slave.cpp"

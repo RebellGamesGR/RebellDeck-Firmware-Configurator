@@ -27,7 +27,26 @@ void status_preset(){MasterApp a;init(a);a.renderStatusIcons();require(g_tft.pri
 void note_off_retry(){MasterApp a;init(a);a.slaveOnline_=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=false;g_usbMidi.acceptWrites=false;sync(a);a.buttonPressed_[0]=true;g_usbMidi.acceptWrites=true;sync(a);require(has(g_usbMidi.tx,0x80,60,0),"failed note-off must remain pending even after a rapid new press");g_usbMidi.tx.clear();sync(a);require(has(g_usbMidi.tx,0x90,60,127),"new press must be delivered after pending release");}
 void obs_midi_mg_contract(){MasterApp a;init(a);a.slaveOnline_=true;for(int i=0;i<6;++i){a.faderValid_[i]=true;a.state_.faders[i]=127;}sync(a);for(int i=0;i<6;++i)require(has(g_usbMidi.tx,0xB0,uint8_t(21+i),127),"all six faders must preserve plugin CC contract");g_usbMidi.tx.clear();for(auto&v:a.buttonPressed_)v=true;for(auto&v:a.keypadPressed_)v=true;sync(a);require(g_usbMidi.tx.size()==66,"all 22 physical notes must emit exactly one press");for(int i=0;i<6;++i)require(has(g_usbMidi.tx,0x90,uint8_t(60+i),127),"strip note mapping changed");for(int i=0;i<16;++i)require(has(g_usbMidi.tx,0x90,uint8_t(36+i),127),"keypad note mapping changed");g_usbMidi.tx.clear();for(auto&v:a.buttonPressed_)v=false;for(auto&v:a.keypadPressed_)v=false;sync(a);require(g_usbMidi.tx.size()==66,"all releases must be explicit NoteOff");for(int i=0;i<16;++i)require(has(g_usbMidi.tx,0x80,uint8_t(36+i),0),"key release must not trigger plugin NoteOn binding");a.handleControl(1,70,127);a.handleControl(1,71,127);a.handleControl(1,72,127);require(a.state_.live&&a.state_.recording&&a.state_.micMuted,"127 feedback must mean streaming/recording/muted");a.handleControl(1,70,0);a.handleControl(1,71,0);a.handleControl(1,72,0);require(!a.state_.live&&!a.state_.recording&&!a.state_.micMuted,"zero feedback must clear Boolean states");a.handleControl(1,55,127);require(a.state_.activeScene==3,"scene CC55 must select fourth label");a.handleControl(1,36,127);require(a.state_.keypad[0],"keypad feedback needs its own mapped message");fakeNow+=60000;a.updateObservedLinkState();require(a.sceneFeedbackKnown_,"event-driven plugin feedback must not expire solely from silence");}
 void overlapping_feedback(){MasterApp a;init(a);a.presetStore_.currentPreset().midiMap.sceneNotes[0]=70;a.handleNote(true,1,70,127);require(a.state_.live&&a.sceneFeedbackKnown_,"legacy overlapping scene/status feedback must update both domains");}
-void encoder_detents(){MasterApp a;a.presetStore_.begin();a.setupInputs();auto apply=[&](int code){fakeDigital[Config::kEncoderPinA]=((code>>1)&1)?HIGH:LOW;fakeDigital[Config::kEncoderPinB]=(code&1)?HIGH:LOW;a.updateEncoder();};auto turn=[&](int detents,int direction){static const int forward[4]={2,0,1,3};static const int reverse[4]={1,0,2,3};const int*cycle=direction>0?forward:reverse;for(int d=0;d<detents;++d)for(int i=0;i<4;++i)apply(cycle[i]);};const int start=int(a.state_.activeView);turn(1,+1);require(int(a.state_.activeView)==start+1,"one detent must move exactly one view");turn(1,+1);require(int(a.state_.activeView)==start+2,"second detent must move one more view");turn(1,-1);require(int(a.state_.activeView)==start+1,"reverse detent must move back one view");apply(1);apply(3);require(int(a.state_.activeView)==start+1,"a quarter-detent wobble must not move the selection");a.menuOpen_=true;a.menuIndex_=3;turn(1,+1);require(a.menuIndex_==4,"a menu detent must advance exactly one entry");turn(1,-1);require(a.menuIndex_==3,"a reverse menu detent must step back one entry");}
+
+// The knob's edges are decoded by an interrupt now, so a case posts them the way the
+// silicon does: put the two channels in the next state, then call the handler the deck
+// registered. updateEncoder() only drains what those edges left behind.
+static const int kQuadCycle[4]={0,1,3,2}; // 0->1->3->2->0 is one step per transition
+static void postTransition(MasterApp&a,int pinA,int pinB,int direction){
+ const int cur=(fakeDigital[pinA]==HIGH?2:0)|(fakeDigital[pinB]==HIGH?1:0);
+ int idx=0;while(kQuadCycle[idx]!=cur)++idx;
+ idx=(idx+direction+4)%4;
+ const int code=kQuadCycle[idx];
+ fakeDigital[pinA]=((code>>1)&1)?HIGH:LOW;
+ fakeDigital[pinB]=(code&1)?HIGH:LOW;
+ if(fakeInterruptHandler) fakeInterruptHandler();
+}
+static void detentOn(MasterApp&a,int pinA,int pinB,int direction){
+ for(int i=0;i<4;++i)postTransition(a,pinA,pinB,direction);
+ a.updateEncoder();
+}
+
+void encoder_detents(){MasterApp a;a.presetStore_.begin();a.setupInputs();require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");require(fakeInterruptPin==int(a.encoderPinA())||fakeInterruptPin==int(a.encoderPinB()),"the interrupt must be on one of the knob's channels");const int A=a.encoderPinA(),B=a.encoderPinB();const int start=int(a.state_.activeView);detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+1,"one detent must move exactly one view");detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+2,"second detent must move one more view");detentOn(a,A,B,-1);require(int(a.state_.activeView)==start+1,"reverse detent must move back one view");postTransition(a,A,B,+1);postTransition(a,A,B,-1);a.updateEncoder();require(int(a.state_.activeView)==start+1,"a quarter-detent wobble must not move the selection");a.menuOpen_=true;a.menuIndex_=3;detentOn(a,A,B,+1);require(a.menuIndex_==4,"a menu detent must advance exactly one entry");detentOn(a,A,B,-1);require(a.menuIndex_==3,"a reverse menu detent must step back one entry");}
 
 // --- Feature flags -----------------------------------------------------------
 // Every case asserts that the firmware's behaviour matches the constant the
@@ -52,7 +71,7 @@ void feature_midi_input(){
 void feature_obs(){MasterApp a;init(a);a.handleControl(1,70,127);require(a.state_.live==bool(::kFeatureObsIntegration),"OBS feedback must follow kFeatureObsIntegration");}
 void feature_leds(){MasterApp a;init(a);a.state_.mute[0]=true;a.muteFeedbackKnown_[0]=true;fakeDigital.fill(LOW);a.syncWhiteLeds();require((fakeDigital[Config::kWhiteLedPins[0]]==HIGH)==bool(::kFeatureLedFeedback),"white LED feedback must follow kFeatureLedFeedback");}
 void feature_menu(){MasterApp a;init(a);a.setupInputs();fakeDigital[Config::kEncoderButtonPin]=LOW;a.updateButtonHold();fakeNow+=Config::kLongPressMs+10;a.updateButtonHold();require(a.menuOpen_==bool(::kFeatureDisplayMenu),"menu system must follow kFeatureDisplayMenu");}
-void feature_encoder_nav(){MasterApp a;a.presetStore_.begin();a.setupInputs();const int start=int(a.state_.activeView);static const int forward[4]={2,0,1,3};for(int i=0;i<4;++i){int code=forward[i];fakeDigital[Config::kEncoderPinA]=((code>>1)&1)?HIGH:LOW;fakeDigital[Config::kEncoderPinB]=(code&1)?HIGH:LOW;a.updateEncoder();}require((int(a.state_.activeView)!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");}
+void feature_encoder_nav(){MasterApp a;a.presetStore_.begin();a.setupInputs();const int start=int(a.state_.activeView);detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);require((int(a.state_.activeView)!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");}
 void feature_eeprom(){MasterApp a;init(a);require(a.presetStore_.save()==bool(::kFeatureEepromPersist),"EEPROM persistence must follow kFeatureEepromPersist");}
 void feature_screensaver(){MasterApp a;init(a);fakeNow+=Config::kScreensaverIdleMs+1000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");}
 
@@ -161,8 +180,7 @@ void telemetry_payload(){
 }
 void telemetry_encoder_counts_detents(){
  MasterApp a;a.presetStore_.begin();a.setupInputs();ask(a,kStartValue);
- static const int forward[4]={2,0,1,3};
- auto turn=[&](int detents){for(int d=0;d<detents;++d)for(int i=0;i<4;++i){int code=forward[i];fakeDigital[Config::kEncoderPinA]=((code>>1)&1)?HIGH:LOW;fakeDigital[Config::kEncoderPinB]=(code&1)?HIGH:LOW;a.updateEncoder();}};
+ auto turn=[&](int detents){for(int d=0;d<detents;++d)detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);};
  turn(2);g_usbMidi.tx.clear();a.maybeEmitTelemetry();
  auto s=snapshot(g_usbMidi.tx);require(s.size()==1+kSnapshotBytes,"the knob must not stop a snapshot");
  require(int(s[1+kEncoder])-64==2,"two detents must be reported as two");
@@ -425,15 +443,10 @@ void encoder_follows_the_table(){
  a.presetStore_.pins().encoderA=20;
  a.presetStore_.pins().encoderB=21;
  a.applyPins();
- static const int forward[4]={2,0,1,3};
  const int start=int(a.state_.activeView);
- for(int i=0;i<4;++i){
-  const int code=forward[i];
-  fakeDigital[20]=((code>>1)&1)?HIGH:LOW;
-  fakeDigital[21]=(code&1)?HIGH:LOW;
-  a.updateEncoder();
- }
+ detentOn(a,20,21,+1);
  require(int(a.state_.activeView)==start+1,"a detent on the new pins must move the view");
+ require(fakeInterruptPin==20||fakeInterruptPin==21,"a moved knob must arm its new pins");
 
  // Unassigned: nothing is read, so nothing moves - pin 255 reads LOW for ever and the
  // quadrature table would spin through every view in one loop.
@@ -448,8 +461,29 @@ void encoder_follows_the_table(){
  require(int(a.state_.activeView)==parked,"an unassigned encoder must not rotate anything");
 }
 
+
+void encoder_edges_between_loops_still_count(){
+ // The defect: a click is four edges inside a couple of milliseconds, and the loop is
+ // busy drawing for longer than that, so sampling the pins once per pass lost clicks.
+ // Posted as edges, with updateEncoder() called only afterwards, they must still count.
+ MasterApp a;init(a);
+ a.setupInputs(); // arms the edge interrupt, as setup() does on the board
+ require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");
+ const int A=a.encoderPinA(),B=a.encoderPinB();
+ const int start=int(a.state_.activeView);
+ for(int i=0;i<4;++i)postTransition(a,A,B,+1);
+ a.updateEncoder();
+ require(int(a.state_.activeView)==start+1,"a detent that happened between two passes must count");
+ for(int i=0;i<4;++i)postTransition(a,A,B,+1);
+ a.updateEncoder();
+ require(int(a.state_.activeView)==start+2,"and so must the next one");
+ for(int i=0;i<4;++i)postTransition(a,A,B,-1);
+ a.updateEncoder();
+ require(int(a.state_.activeView)==start+1,"a reverse detent between passes must count too");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

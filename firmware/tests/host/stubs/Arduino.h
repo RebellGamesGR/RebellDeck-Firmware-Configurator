@@ -36,6 +36,24 @@ inline int digitalRead(int p){return fakeDigital[p];}
 inline void digitalWrite(int p,int v){fakeDigital[p]=v;}
 inline int analogRead(int p){return fakeReadBits < 12 ? fakeAnalog[p] >> (12-fakeReadBits) : fakeAnalog[p];}
 inline void analogReadResolution(int b){fakeReadBits=b;}
+// The host has no interrupts. attachInterrupt records what the firmware asked for and
+// the handler it passed, so a case can prove the deck armed an edge interrupt on the
+// right pin *and then call the handler* - which is the code an edge really runs.
+inline int fakeInterruptPin = -1;
+inline int fakeInterruptMode = -1;
+inline void (*fakeInterruptHandler)() = nullptr;
+inline void attachInterrupt(int pin, void (*handler)(), int mode){
+	fakeInterruptPin = pin;
+	fakeInterruptMode = mode;
+	fakeInterruptHandler = handler;
+}
+inline void detachInterrupt(int pin){ if (pin == fakeInterruptPin) { fakeInterruptPin = -1; fakeInterruptHandler = nullptr; } }
+inline int digitalPinToInterrupt(int pin){ return pin; }
+inline void noInterrupts(){}
+inline void interrupts(){}
+constexpr int CHANGE = 3;
+constexpr int RISING = 1;
+constexpr int FALLING = 2;
 inline void analogWrite(int,int){}
 inline void analogWriteFreq(int){}
 inline void analogWriteRange(int){}

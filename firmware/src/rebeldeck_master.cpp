@@ -26,6 +26,22 @@ Adafruit_USBD_MIDI g_usbMidi;
 MIDI_CREATE_INSTANCE(Adafruit_USBD_MIDI, g_usbMidi, USBMIDI);
 Adafruit_ST7789 g_tft(Config::kTftCsPin, Config::kTftDcPin, Config::kTftRstPin);
 
+// Quadrature decode, one UI step per detent. The module on this board reports twenty
+// pulses per revolution with four quadrant transitions per pulse, so reacting to raw
+// channel-A edges moved the selection twice for every click of the knob.
+constexpr int8_t kQuadratureTable[16] = {
+	0, 1, -1, 0,
+	-1, 0, 0, 1,
+	1, 0, 0, -1,
+	0, -1, 1, 0,
+};
+
+// An ISR has to be a free function, so it forwards to the one app instance.
+void encoderEdgeIsr()
+{
+	if (g_master != nullptr) g_master->onEncoderEdge();
+}
+
 uint8_t scaleAnalogToMidi(uint16_t value, uint16_t lowerBound, uint16_t upperBound)
 {
 	if (upperBound <= lowerBound) return 0;
@@ -313,6 +329,7 @@ void MasterApp::setupInputs()
 					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 		encoderAccum_ = 0;
 		encoderButtonPrev_ = digitalRead(encoderButtonPin());
+		attachEncoderInterrupts();
 	}
 }
 
@@ -388,22 +405,24 @@ void MasterApp::updateEncoder()
 	// kFeatureEncoderNav off: the knob is a mechanical part that is not wired to
 	// the UI, so its edges are ignored rather than half-tracked.
 	if constexpr (!::kFeatureEncoderNav) return;
-	// Quadrature decode with one UI step per detent. The module fitted on the
-	// board reports twenty pulses per revolution with four quadrant transitions
-	// per pulse, so reacting to raw channel-A edges moved the selection twice
-	// for every click of the knob.
-	static constexpr int8_t kQuadrature[16] = {
-		0, 1, -1, 0,
-		-1, 0, 0, 1,
-		1, 0, 0, -1,
-		0, -1, 1, 0,
-	};
-	const uint8_t state = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
-				      (digitalRead(encoderPinB()) == HIGH ? 1 : 0));
-	if (state == encoderState_) return;
-
-	int accumulator = int(encoderAccum_) + kQuadrature[(encoderState_ << 2) | state];
-	encoderState_ = state;
+	int accumulator;
+	if (encoderInterrupts_) {
+		// Every transition was decoded as it happened; take what the interrupt
+		// collected and leave it empty. Sampling here instead lost detents: one click
+		// is four edges inside a couple of milliseconds, and this loop spends longer
+		// than that drawing the screen.
+		noInterrupts();
+		accumulator = int(encoderAccum_) + int(encoderEdgeAccum_);
+		encoderEdgeAccum_ = 0;
+		interrupts();
+	} else {
+		// No edge interrupt - a host build, or a pin that cannot take one: sample.
+		const uint8_t state = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+					      (digitalRead(encoderPinB()) == HIGH ? 1 : 0));
+		if (state == encoderState_) return;
+		accumulator = int(encoderAccum_) + kQuadratureTable[(encoderState_ << 2) | state];
+		encoderState_ = state;
+	}
 	if (accumulator > int8_t(2 * Config::kEncoderQuadrantsPerDetent))
 		accumulator = int8_t(2 * Config::kEncoderQuadrantsPerDetent);
 	if (accumulator < -int8_t(2 * Config::kEncoderQuadrantsPerDetent))
@@ -953,6 +972,45 @@ bool MasterApp::encoderFitted() const
 	return RebelDeckPins::assigned(encoderPinA()) && RebelDeckPins::assigned(encoderPinB());
 }
 
+void MasterApp::onEncoderEdge()
+{
+	// Runs between any two instructions of loop(): read the two channels, take one
+	// quadrature step, clamp. No printing, no sleeping, no allocation.
+	const uint8_t state = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+			      (digitalRead(encoderPinB()) == HIGH ? 1 : 0));
+	const int step = kQuadratureTable[(encoderEdgeState_ << 2) | state];
+	encoderEdgeState_ = state;
+	const int limit = int(Config::kEncoderQuadrantsPerDetent) * 2;
+	int accumulator = int(encoderEdgeAccum_) + step;
+	if (accumulator > limit) accumulator = limit;
+	if (accumulator < -limit) accumulator = -limit;
+	encoderEdgeAccum_ = int8_t(accumulator);
+}
+
+void MasterApp::attachEncoderInterrupts()
+{
+	encoderInterrupts_ = false;
+	// Disarm whatever was armed before: a knob moved by the pin editor would otherwise
+	// keep interrupting on the pins it left, and the accumulator would count edges from
+	// a wire that is no longer the knob.
+	if (encoderIntPinA_ != 255) detachInterrupt(digitalPinToInterrupt(encoderIntPinA_));
+	if (encoderIntPinB_ != 255) detachInterrupt(digitalPinToInterrupt(encoderIntPinB_));
+	encoderIntPinA_ = 255;
+	encoderIntPinB_ = 255;
+	if constexpr (!Config::kEncoderPresent) return;
+	if (!encoderFitted() || encoderPinA() == encoderPinB()) return;
+	encoderEdgeState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+				(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
+	encoderEdgeAccum_ = 0;
+	encoderState_ = encoderEdgeState_;
+	encoderAccum_ = 0;
+	attachInterrupt(digitalPinToInterrupt(encoderPinA()), encoderEdgeIsr, CHANGE);
+	attachInterrupt(digitalPinToInterrupt(encoderPinB()), encoderEdgeIsr, CHANGE);
+	encoderIntPinA_ = encoderPinA();
+	encoderIntPinB_ = encoderPinB();
+	encoderInterrupts_ = true;
+}
+
 uint8_t MasterApp::ledPin(uint8_t index) const
 {
 	const PinTable &table = presetStore_.pins();
@@ -991,7 +1049,7 @@ void MasterApp::applyPins()
 		if (RebelDeckPins::assigned(encoderButtonPin())) pinMode(encoderButtonPin(), INPUT_PULLUP);
 		encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
 					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
-		encoderAccum_ = 0;
+		attachEncoderInterrupts(); // a moved knob is re-armed on its new pins
 	}
 	// Then put the lamps back where they belong, rather than leaving them all dark
 	// until something else happens to redraw them.

@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.19
+# RebellDeck Firmware Configurator v2.0.0-beta.20
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.20
+
+The knob now counts every click it makes, because the edges are decoded where they
+happen instead of being sampled once per pass of the main loop.
+
+- **The measurement that found it.** A cue-driven probe lit LED 1 and recorded the
+  stream while the knob was turned: ten clicks clockwise and ten back produced three
+  counts. One click is four quadrature edges inside two or three milliseconds, and the
+  loop spends longer than that drawing the screen, so edges were simply never seen. The
+  quadrature state machine was right; it was being asked too rarely.
+- **Edge interrupt instead of polling.** Both channels now interrupt on change, the
+  handler decodes one quadrature step and accumulates it, and the loop only drains what
+  collected. Polling is kept as the fallback for a build without interrupts, which is
+  what the host suite uses.
+- **A moved knob disarms its old pins.** Otherwise the pin editor could relocate the
+  encoder and leave the interrupt armed on the pins it left, counting edges from a wire
+  that is no longer connected to anything.
+- Verified: 50 master cases — the detent cases now post edges through the handler the
+  deck actually registered, and a new case proves a whole detent that happens entirely
+  between two passes of the loop still counts — plus 16 slave, 17 preset, the contract,
+  and a clean ARM compile. The app-side suites are untouched by this change.
+
+Flash both boards: the firmware changed. The encoder pin groups still apply without a
+reflash, and now they re-arm the interrupt when they move.
 
 ## What's New in v2.0.0-beta.19
 
