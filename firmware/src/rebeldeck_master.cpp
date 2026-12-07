@@ -34,6 +34,10 @@ Adafruit_ST7789 g_tft(Config::kTftCsPin, Config::kTftDcPin, Config::kTftRstPin);
 // longer than both and far shorter than any press a finger makes.
 constexpr uint32_t kButtonDebounceMs = 30;
 
+// The diagnostics page shows live counters; refreshing it faster than this turns the
+// panel into a strobe rather than a readout.
+constexpr uint32_t kDiagnosticsRefreshMs = 250;
+
 constexpr int8_t kQuadratureTable[16] = {
 	0, 1, -1, 0,
 	-1, 0, 0, 1,
@@ -574,7 +578,18 @@ void MasterApp::pollSlave()
 	for (uint8_t i = 0; i < 16; ++i)
 		keypadPressed_[i] = (slaveState_.keypadMask >> i) & 0x01;
 
-	if (state_.activeView == ViewId::Diagnostics) needsFullRedraw_ = true;
+	requestDiagnosticsRepaint();
+}
+
+void MasterApp::requestDiagnosticsRepaint()
+{
+	if (state_.activeView != ViewId::Diagnostics) return;
+	// Repainting on every slave poll strobed the panel: thirty-odd text runs after a
+	// clear, over a software SPI bus, at thirty frames a second. Four times a second
+	// still reads as live and stays legible.
+	if (millis() - lastDiagnosticsRepaintAt_ < kDiagnosticsRefreshMs) return;
+	lastDiagnosticsRepaintAt_ = millis();
+	needsFullRedraw_ = true;
 }
 
 void MasterApp::setSlaveOnline(bool online)
@@ -1358,31 +1373,41 @@ void MasterApp::renderDetailView()
 
 void MasterApp::renderDiagnosticsView()
 {
-	g_tft.fillRect(0, 10, Config::kDisplayWidth, Config::kDisplayHeight - 10, ST77XX_BLACK);
+	// Cleared region by region rather than with one fillRect over the whole view. A big
+	// clear followed by thirty text runs over a software SPI bus is what the eye reads
+	// as flicker, and this is the one page that keeps repainting while it is watched.
+	lastDiagnosticsRepaintAt_ = millis();
+	const auto clear = [](int16_t x, int16_t y, int16_t w, int16_t h) {
+		g_tft.fillRect(x, y, w, h, ST77XX_BLACK);
+	};
+	constexpr int16_t kWidth = int16_t(Config::kDisplayWidth);
+
+	clear(0, 6, kWidth, 12);
 	g_tft.setTextSize(1);
 	g_tft.setTextColor(ST77XX_WHITE);
 	g_tft.setCursor(8, 8);
 	g_tft.print(F("View 4  Bring-up Diagnostics"));
 
+	clear(0, 26, kWidth, 12);
 	g_tft.setTextColor(slaveOnline_ ? ST77XX_GREEN : ST77XX_RED);
 	g_tft.setCursor(8, 28);
 	g_tft.print(slaveOnline_ ? F("Slave ONLINE") : F("Slave OFFLINE"));
-
 	g_tft.setTextColor(ST77XX_WHITE);
 	g_tft.setCursor(120, 28);
 	g_tft.print(F("HB "));
 	g_tft.print(lastSlaveHeartbeat_);
 
+	clear(0, 42, kWidth, 13);
 	g_tft.setCursor(8, 44);
 	g_tft.print(F("Age "));
 	g_tft.print(slaveOnline_ ? millis() - lastSlaveSeenAt_ : 0);
 	g_tft.print(F(" ms"));
-
 	g_tft.setCursor(120, 44);
 	g_tft.print(F("I2C Err "));
 	g_tft.print(slavePollErrors_);
 
 	for (uint8_t i = 0; i < 3; ++i) {
+		clear(0, 66 + i * 14, kWidth, 13);
 		g_tft.setCursor(8, 68 + i * 14);
 		g_tft.print(F("M"));
 		g_tft.print(i + 1);
@@ -1395,35 +1420,38 @@ void MasterApp::renderDiagnosticsView()
 		g_tft.print(faderMin_[i]);
 		g_tft.print('-');
 		g_tft.print(faderMax_[i]);
-	}
+		g_tft.setTextColor(ST77XX_WHITE);
 
-	for (uint8_t i = 0; i < 3; ++i) {
 		g_tft.setCursor(120, 68 + i * 14);
 		g_tft.print(F("S"));
 		g_tft.print(i + 4);
 		g_tft.print(F(" "));
-			if (faderValid_[i + 3]) {
-				g_tft.print(slaveState_.faders[i]);
-				g_tft.print(F(" -> "));
-				g_tft.print(state_.faders[i + 3]);
-			} else {
-				g_tft.print(F("---"));
-			}
+		if (faderValid_[i + 3]) {
+			g_tft.print(slaveState_.faders[i]);
+			g_tft.print(F(" -> "));
+			g_tft.print(state_.faders[i + 3]);
+		} else {
+			g_tft.print(F("---"));
 		}
+	}
 
+	clear(0, 116, kWidth, 12);
 	g_tft.setCursor(8, 118);
 	g_tft.print(F("Buttons "));
 	for (uint8_t i = 0; i < 6; ++i)
 		g_tft.print(buttonPressed_[i] ? '1' : '0');
 
+	clear(0, 132, 44, 12);
 	g_tft.setCursor(8, 136);
 	g_tft.print(F("Keys"));
+	clear(44, 128, 80, 82); // the 4x4 grid, cells filled below
 	for (uint8_t i = 0; i < 16; ++i) {
 		const int16_t x = 48 + (i % 4) * 20;
 		const int16_t y = 130 + (i / 4) * 20;
 		g_tft.fillRect(x, y, 14, 14, keypadPressed_[i] ? ST77XX_GREEN : 0x3186);
 	}
 
+	clear(0, 198, kWidth, 12);
 	g_tft.setCursor(8, 200);
 	g_tft.setTextColor(ST77XX_YELLOW);
 	g_tft.print(F("Loop max "));
@@ -1432,9 +1460,11 @@ void MasterApp::renderDiagnosticsView()
 	g_tft.print(frames_);
 	g_tft.print(F(" frames"));
 
+	clear(0, 220, kWidth, 12);
 	g_tft.setCursor(8, 222);
 	g_tft.setTextColor(ST77XX_CYAN);
 	g_tft.print(F("Use to verify faders/buttons/keypad/I2C"));
+	g_tft.setTextColor(ST77XX_WHITE);
 }
 
 void MasterApp::renderStatusIcons()

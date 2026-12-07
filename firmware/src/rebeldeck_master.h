@@ -145,6 +145,9 @@ private:
 	uint32_t encoderButtonRawChangedAt_ = 0;
 	/** Edge interrupt: the ISR decodes every transition, so a detent cannot be lost
 	 *  while the loop is drawing the screen. The loop only drains this. */
+	/** Ask for a diagnostics repaint, at a rate a person can read. */
+	void requestDiagnosticsRepaint();
+	uint32_t lastDiagnosticsRepaintAt_ = 0;
 	void attachEncoderInterrupts();
 	bool encoderInterrupts_ = false;
 	/** The pins the interrupt is armed on now, so a move can disarm the old ones. */

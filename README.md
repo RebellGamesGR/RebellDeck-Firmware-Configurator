@@ -1,6 +1,24 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.21
+# RebellDeck Firmware Configurator v2.0.0-beta.22
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.22
+
+The Diagnostics page stopped strobing. It was the only page that repainted while
+being looked at, and every repaint began by filling the whole view with black before
+drawing thirty-odd text runs over a software SPI bus — at thirty times a second.
+
+- **Four refreshes a second, not thirty.** The counters still move while you watch, and
+  the picture is now steady enough to read.
+- **Cleared row by row, never whole.** Each line clears its own band before it is drawn,
+  so there is no black flash between frames and no ghost of a longer number.
+- Verified: 53 master cases, two new — the steady-state repaint must not fill the page
+  and no clear may cover more than a row band, and a second refresh in the same instant
+  must wait its turn while no other view repaints behind the user — plus a clean ARM
+  compile. The host stub now records every fill rectangle, which is what makes the first
+  of those assertions possible.
+
+Flash both boards: the firmware changed.
 
 ## What's New in v2.0.0-beta.21
 
