@@ -137,6 +137,12 @@ private:
 	uint8_t encoderState_ = 3;
 	int8_t encoderAccum_ = 0;
 	bool encoderButtonPrev_ = true;
+	/** Debounce: the level seen now, and the level that has held long enough to mean it.
+	 *  A push switch bounces, and the wobble of a detented shaft blips the switch while
+	 *  the knob turns, which on the bench invented a press per revolution. */
+	bool encoderButtonRaw_ = true;
+	bool encoderButtonStable_ = true;
+	uint32_t encoderButtonRawChangedAt_ = 0;
 	/** Edge interrupt: the ISR decodes every transition, so a detent cannot be lost
 	 *  while the loop is drawing the screen. The loop only drains this. */
 	void attachEncoderInterrupts();

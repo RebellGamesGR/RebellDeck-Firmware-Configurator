@@ -29,6 +29,11 @@ Adafruit_ST7789 g_tft(Config::kTftCsPin, Config::kTftDcPin, Config::kTftRstPin);
 // Quadrature decode, one UI step per detent. The module on this board reports twenty
 // pulses per revolution with four quadrant transitions per pulse, so reacting to raw
 // channel-A edges moved the selection twice for every click of the knob.
+// How long the button's level must hold before it counts. A push switch bounces for a
+// few milliseconds, and turning a detented knob blips the switch briefly; 30 ms is
+// longer than both and far shorter than any press a finger makes.
+constexpr uint32_t kButtonDebounceMs = 30;
+
 constexpr int8_t kQuadratureTable[16] = {
 	0, 1, -1, 0,
 	-1, 0, 0, 1,
@@ -328,7 +333,13 @@ void MasterApp::setupInputs()
 		encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
 					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 		encoderAccum_ = 0;
-		encoderButtonPrev_ = digitalRead(encoderButtonPin());
+		// encoderButtonPrev_ means "was released", which is what the press and release
+		// branches test; the debounce state means "is pressed", which is the level.
+		const bool seededPressed = digitalRead(encoderButtonPin()) == LOW;
+		encoderButtonRaw_ = seededPressed;
+		encoderButtonStable_ = seededPressed;
+		encoderButtonPrev_ = !seededPressed;
+		encoderButtonRawChangedAt_ = millis();
 		attachEncoderInterrupts();
 	}
 }
@@ -455,8 +466,18 @@ void MasterApp::updateEncoder()
 void MasterApp::updateButtonHold()
 {
 	if constexpr (!Config::kEncoderPresent) return;
-	const bool pressed = RebelDeckPins::assigned(encoderButtonPin()) &&
-			     digitalRead(encoderButtonPin()) == LOW;
+	const bool raw = RebelDeckPins::assigned(encoderButtonPin()) &&
+			 digitalRead(encoderButtonPin()) == LOW;
+	if (raw != encoderButtonRaw_) {
+		// The level just moved: restart the clock. Until it holds, it means nothing.
+		encoderButtonRaw_ = raw;
+		encoderButtonRawChangedAt_ = millis();
+	}
+	if (encoderButtonStable_ != encoderButtonRaw_ &&
+	    millis() - encoderButtonRawChangedAt_ >= kButtonDebounceMs) {
+		encoderButtonStable_ = encoderButtonRaw_;
+	}
+	const bool pressed = encoderButtonStable_;
 	if (pressed) lastActivityAt_ = millis();
 
 	if (pressed && encoderButtonPrev_) {

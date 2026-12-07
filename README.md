@@ -1,6 +1,28 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.20
+# RebellDeck Firmware Configurator v2.0.0-beta.21
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.21
+
+The knob's push switch now has to mean it. A level read straight from the pin was a
+press, and turning a detented knob blips its switch for a few milliseconds as the shaft
+wobbles — so the deck invented a click per revolution, and on the Detail page that
+clicked the fader number along.
+
+- **Debounced, not filtered.** The level must hold for thirty milliseconds before it
+  counts, which is longer than contact bounce and the wobble blip and far shorter than
+  any press a finger makes. A blip now changes nothing; a held switch opens the menu and
+  steps the channel exactly as before, one pass later.
+- **Found by the Pin Editor, not by guessing.** Unassigning the button pin made the
+  symptom vanish and re-enabling it brought it back, which put the fault in the button
+  read rather than the knob or the wiring — the board was checked for shorts and has
+  none.
+- Verified: 51 master cases, one new — a five-millisecond blip must not count as a click
+  and a held press must still step the channel once — plus a real ARM compile. The
+  long-press case now allows for the debounce, and the seed of the pressed state is
+  pinned by that same new case.
+
+Flash both boards: the firmware changed.
 
 ## What's New in v2.0.0-beta.20
 
