@@ -600,8 +600,73 @@ void encoder_reversal_costs_no_click(){
  require(int(a.telemetryTurns_)-before==2,"and the next one another");
 }
 
+
+void mixer_repaints_only_what_moved(){
+ // Reported: with every fader at the top the mixer flickered. A full repaint per change
+ // clears the page, and the clear is the flash.
+ MasterApp a;init(a);
+ a.state_.activeView=ViewId::Mixer;
+ a.lastActivityAt_=millis();
+ a.render();
+ g_tft.fills.clear();g_tft.prints.clear();
+ a.state_.faders[0]=100;
+ a.needsFullRedraw_=true;a.lastUiRefreshAt_=0;
+ a.render();
+ for(const auto &fill:g_tft.fills){
+  require(fill[0]!=0||fill[1]!=0||fill[2]!=0||fill[3]!=0,"a value change must not clear the screen");
+  require(fill[3]<=130,"and no region may be taller than a column");
+ }
+ require(g_tft.prints.empty(),"moving a fader prints no text, only the bar it belongs to");
+}
+
+void menu_does_not_paint_the_view_under_it(){
+ // Reported: with the menu open the panel flickered against the mixer. The mixer was
+ // being drawn first and covered straight afterwards, every frame.
+ MasterApp a;init(a);
+ a.state_.activeView=ViewId::Mixer;
+ a.lastActivityAt_=millis();
+ a.menuOpen_=true;
+ a.needsFullRedraw_=true;a.lastUiRefreshAt_=0;
+ a.render();
+ bool paintedView=false,paintedMenu=false;
+ for(const auto &text:g_tft.prints){
+  if(text=="View 1  Levels + Mute") paintedView=true;
+  if(text=="Config Menu") paintedMenu=true;
+ }
+ require(paintedMenu,"the menu must draw itself");
+ require(!paintedView,"the view behind the menu must not be painted");
+}
+
+void splash_only_clears_its_band(){
+ MasterApp a;init(a);
+ a.splashStartedAt_=millis();
+ a.renderSplash();
+ g_tft.fills.clear();
+ fakeNow+=40;a.renderSplash();
+ for(const auto &fill:g_tft.fills){
+  require(fill[0]!=0||fill[1]!=0||fill[2]!=0||fill[3]!=0,"the splash must not clear the screen every frame");
+  require(fill[3]<=30,"only the title band may be cleared");
+ }
+}
+
+
+void fader_invert_follows_the_config(){
+ // The flag is per fader and comes from the generated header, so this case asserts the
+ // build it was compiled against: with the flag set, full travel must read zero.
+ MasterApp a;init(a);a.setupInputs();
+ const int pin=Config::kMasterFaderPins[0];
+ fakeAnalog[pin]=4095;
+ for(int i=0;i<24;++i)a.updateLocalFaders();
+ const uint8_t expected=::kBoard0FaderInvert[0]?0:127;
+ require(a.state_.faders[0]==expected,"a fader must follow its own invert flag");
+ fakeAnalog[pin]=0;
+ for(int i=0;i<40;++i)a.updateLocalFaders();
+ const uint8_t atBottom=::kBoard0FaderInvert[0]?127:0;
+ require(a.state_.faders[0]==atBottom,"and the other end must follow it too");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

@@ -86,7 +86,7 @@ private:
 	void renderDetailView();
 	void renderDiagnosticsView();
 	void renderMenuOverlay();
-	void drawStatusBadge(int16_t x, int16_t y, const __FlashStringHelper *label, bool active, uint16_t onColor);
+	void drawStatusBadge(int16_t x, int16_t y, const char *label, bool active, uint16_t onColor);
 	void changeView(int8_t delta);
 	void handleMenuRotation(int8_t delta);
 	void handleMenuClick();
@@ -148,6 +148,23 @@ private:
 	/** Ask for a diagnostics repaint, at a rate a person can read. */
 	void requestDiagnosticsRepaint();
 	uint32_t lastDiagnosticsRepaintAt_ = 0;
+	/** Every region of every view remembers what it last drew. A page that repaints
+	 *  itself in full each time a value moves is a flash, however fast the bus, so a
+	 *  view paints only the cells whose text or bar actually changed. */
+	static constexpr uint8_t kCellSlots = 70;
+	struct CellText { char text[40]; };
+	CellText cells_[kCellSlots] = {};
+	int16_t cellValues_[kCellSlots] = {};
+	bool menuPanelDrawn_ = false;
+	bool splashDrawn_ = false;
+	/** True when the text differs from what is on the glass (and records the new text). */
+	bool cellChanged(uint8_t slot, const char *text);
+	/** Clear a region and print into it, only if its text changed. */
+	void paintCell(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t colour, const char *text);
+	/** Repaint a bar's column, only if its value changed. */
+	void paintBar(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint8_t value, uint16_t colour);
+	void invalidateCells();
+
 	/** The diagnostics page compares each row with what is already on the glass and
 	 *  draws only the rows that changed: a full repaint of a live page always flickers,
 	 *  however fast the bus is. Invalidated whenever the screen is cleared. */

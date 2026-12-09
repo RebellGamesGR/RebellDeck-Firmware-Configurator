@@ -282,6 +282,18 @@ def config_revision(config: dict) -> int:
     # be part of the revision: without it, reflashing a board with rewired pins left the
     # old table in place and the firmware kept driving pins that no longer existed.
     parts.append("pins:" + ",".join(str(pin) for pin in pin_table(config)))
+    # Inverting a fader changes what every preset reads from it, and the app has to agree
+    # with the deck about the value it expects the board to report.
+    invert_parts = []
+    for board in ("master", "slave"):
+        faders = (config.get(board, {}) or {}).get("faders", {}) or {}
+        values = faders.get("invert", []) if faders.get("enabled", False) else []
+        count = max(int(faders.get("count", 0) or 0), 3) if faders.get("enabled", False) else 3
+        invert_parts.append(",".join("1" if (i < len(values) and values[i]) else "0" for i in range(count)))
+    # Only when something is actually inverted: appending an all-zero part would change
+    # the revision of every existing configuration and force a needless re-seed.
+    if any("1" in part for part in invert_parts):
+        parts.append("fader_invert:" + "|".join(invert_parts))
     return zlib.crc32("|".join(parts).encode("utf-8")) & 0xFFFFFFFF
 
 
@@ -517,6 +529,9 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     lines.append("// Faders")
     lines.append(f"constexpr uint8_t kBoard{board_idx}FaderCount = {count};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}FaderPins[{arr_size}] = {{{_fmt_list(fad_pins)}}};")
+    invert = faders.get("invert", []) if fad_on else []
+    invert = [bool(invert[i]) if i < len(invert) else False for i in range(arr_size)]
+    lines.append(f"constexpr bool kBoard{board_idx}FaderInvert[{arr_size}] = {{{_fmt_list([str(v).lower() for v in invert])}}};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}FaderType = 0;  // 0 = slider")
     lines.append(f"constexpr uint16_t kBoard{board_idx}FaderResistance = 10000;")
     lines.append(f"constexpr uint8_t kBoard{board_idx}FaderAdcBits = {faders.get('adc_bits', 12) if fad_on else 12};")

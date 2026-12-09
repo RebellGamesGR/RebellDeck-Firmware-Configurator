@@ -174,6 +174,16 @@ export function configRevision(config: any): number {
   parts.push('keypad_notes:' + keypadNoteMap(config).join(','))
   parts.push('keypad_leds:' + keypadLedMap(config).join(','))
   parts.push('pins:' + pinTable(config).join(','))
+
+  // Inverting a fader changes what every preset reads from it.
+  const invertParts = ['master', 'slave'].map((board) => {
+    const faders = config?.[board]?.faders ?? {}
+    const enabled = faders?.enabled === true
+    const values: any[] = Array.isArray(faders?.invert) ? faders.invert : []
+    const count = enabled ? Math.max(Number(faders?.count) || 0, 3) : 3
+    return Array.from({ length: count }, (_, i) => (values[i] ? '1' : '0')).join(',')
+  })
+  if (invertParts.some((part) => part.includes('1'))) parts.push('fader_invert:' + invertParts.join('|'))
   return crc32(parts.join('|'))
 }
 

@@ -51,6 +51,14 @@ void encoderEdgeIsr()
 	if (g_master != nullptr) g_master->onEncoderEdge();
 }
 
+/** A fader wired the other way reads 127 with the slider at the bottom. */
+bool faderIsInverted(uint8_t index)
+{
+	if (index < 3) return ::kBoard0FaderInvert[index];
+	if (index < 6) return ::kBoard1FaderInvert[index - 3];
+	return false;
+}
+
 uint8_t scaleAnalogToMidi(uint16_t value, uint16_t lowerBound, uint16_t upperBound)
 {
 	if (upperBound <= lowerBound) return 0;
@@ -162,19 +170,21 @@ void sendSysexPackets(const uint8_t *frame, size_t size)
 void MasterApp::setup()
 {
 	g_master = this;
-
-	setupInputs();
 	setupLinkLed();
 	delay(Config::kSelfTestBootHoldMs);
+	// The store first: every pin now comes from the table it holds, so reading the
+	// inputs before it is seeded would drive and measure GP0.
+	presetStore_.begin();
+	applyPins(); // white LEDs, faders and the knob come from the stored table
+	setupState();
+	// The state has just been cleared, so the input seed has to happen after it.
+	setupInputs();
 	// Self-test is entered by holding the encoder button at boot. With no encoder the
 	// pin is 255 and reads low, which used to boot every fitless deck into diagnostics.
 	selfTestMode_ = false;
 	if constexpr (Config::kEncoderPresent)
 		selfTestMode_ = RebelDeckPins::assigned(encoderButtonPin()) &&
 				digitalRead(encoderButtonPin()) == LOW;
-	presetStore_.begin();
-	applyPins(); // white LEDs come from the stored table, not the headers
-	setupState();
 	setupDisplay();
 	setupI2c();
 	setupUsb();
@@ -323,12 +333,11 @@ void MasterApp::setupInputs()
 		if (!RebelDeckPins::assigned(pin)) continue;
 		pinMode(pin, INPUT);
 		localFaderFiltered_[i] = analogRead(pin);
-		const uint8_t midi =
-			scaleAnalogToMidi(localFaderFiltered_[i], Config::kMasterFaderMin[i], Config::kMasterFaderMax[i]);
-		state_.faders[i] = midi;
-		physicalFaders_[i] = midi;
-			faderValid_[i] = true;
-		}
+		// Same funnel as the live scan: invert, taper, validity and the state update all
+		// live in one place, so a change there cannot drift from the boot seed.
+		processPhysicalFader(i, localFaderFiltered_[i], Config::kMasterFaderMin[i],
+				     Config::kMasterFaderMax[i]);
+	}
 
 	if constexpr (Config::kEncoderPresent) {
 		if (RebelDeckPins::assigned(encoderPinA())) pinMode(encoderPinA(), INPUT_PULLUP);
@@ -366,6 +375,7 @@ void MasterApp::updateLinkLed()
 void MasterApp::processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t lowerBound, uint16_t upperBound)
 {
 	uint8_t midi = scaleAnalogToMidi(rawValue, lowerBound, upperBound);
+	if (faderIsInverted(index)) midi = uint8_t(127 - midi);
 	// The audio taper squares the normalised position, which keeps fine control
 	// near the bottom of the travel where a linear fader feels coarse.
 	if (Config::kFaderCurve == Config::kFaderCurveAudio)
@@ -1231,164 +1241,220 @@ void MasterApp::render()
 
 	const bool viewChanged = !hasRenderedMainUi_ || lastRenderedView_ != state_.activeView;
 	const bool menuChanged = !hasRenderedMainUi_ || lastRenderedMenuOpen_ != menuOpen_;
-	if (viewChanged || menuChanged) {
+	if (viewChanged) {
 		g_tft.fillScreen(ST77XX_BLACK);
 		diagCacheInvalid_ = true; // the glass is blank: every cached row is stale
 		statusLineCache_[0] = 0;
 		lastSelfTestBadge_ = !selfTestMode_;
+		invalidateCells();
+		menuPanelDrawn_ = false;
+		splashDrawn_ = true;
+	}
+	if (menuChanged && !menuOpen_) {
+		// The panel covered part of the view; wipe just that area and let the view's own
+		// cells repaint into it. Clearing the whole screen here was a visible flash.
+		g_tft.fillRect(12, 24, 216, 192, ST77XX_BLACK);
+		invalidateCells();
+		menuPanelDrawn_ = false;
 	}
 
-	switch (state_.activeView) {
-		case ViewId::Mixer:
-			renderMixerView();
-			break;
-		case ViewId::Status:
-			renderStatusView();
-			break;
-		case ViewId::Detail:
-			renderDetailView();
-			break;
-		case ViewId::Diagnostics:
-			renderDiagnosticsView();
-			break;
-	}
-
-	renderStatusIcons();
 	if constexpr (::kFeatureDisplayMenu) {
-		if (menuOpen_) renderMenuOverlay();
+		if (menuOpen_) {
+			// The overlay owns the panel while it is open. Painting the view underneath
+			// it first was wasted work and read as a flicker between the two.
+			renderMenuOverlay();
+			renderStatusIcons();
+		} else {
+			switch (state_.activeView) {
+				case ViewId::Mixer: renderMixerView(); break;
+				case ViewId::Status: renderStatusView(); break;
+				case ViewId::Detail: renderDetailView(); break;
+				case ViewId::Diagnostics: renderDiagnosticsView(); break;
+			}
+			renderStatusIcons();
+		}
+	} else {
+		switch (state_.activeView) {
+			case ViewId::Mixer: renderMixerView(); break;
+			case ViewId::Status: renderStatusView(); break;
+			case ViewId::Detail: renderDetailView(); break;
+			case ViewId::Diagnostics: renderDiagnosticsView(); break;
+		}
+		renderStatusIcons();
 	}
 	lastRenderedView_ = state_.activeView;
 	lastRenderedMenuOpen_ = menuOpen_;
 	hasRenderedMainUi_ = true;
 }
 
+bool MasterApp::cellChanged(uint8_t slot, const char *text)
+{
+	if (slot >= kCellSlots) return true;
+	if (strcmp(cells_[slot].text, text) == 0) return false;
+	strncpy(cells_[slot].text, text, sizeof(cells_[slot].text) - 1);
+	cells_[slot].text[sizeof(cells_[slot].text) - 1] = '\0';
+	return true;
+}
+
+void MasterApp::paintCell(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t colour, const char *text)
+{
+	if (!cellChanged(slot, text)) return;
+	g_tft.fillRect(x, y, w, h, ST77XX_BLACK);
+	g_tft.setTextColor(colour);
+	g_tft.setCursor(x, y);
+	g_tft.print(text);
+}
+
+void MasterApp::paintBar(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint8_t value, uint16_t colour)
+{
+	if (slot >= kCellSlots) return;
+	if (cellValues_[slot] == int16_t(value)) return;
+	cellValues_[slot] = int16_t(value);
+	g_tft.fillRect(x, y, w, h, ST77XX_BLACK);
+	const int16_t filled = int16_t((int32_t(h) * value) / 127);
+	if (filled > 0) g_tft.fillRect(x + 1, int16_t(y + h - filled), int16_t(w - 2), filled, colour);
+}
+
+void MasterApp::invalidateCells()
+{
+	memset(cells_, 0, sizeof(cells_));
+	for (uint8_t slot = 0; slot < kCellSlots; ++slot) cellValues_[slot] = -1;
+}
+
 void MasterApp::renderSplash()
 {
 	if (splashStartedAt_ == 0) splashStartedAt_ = millis();
 
-	g_tft.fillScreen(ST77XX_BLACK);
+	if (!splashDrawn_) {
+		g_tft.fillScreen(ST77XX_BLACK);
+		g_tft.setTextSize(1);
+		g_tft.setTextColor(ST77XX_WHITE);
+		g_tft.setCursor(64, 140);
+		g_tft.print(F("USB MIDI + OBS"));
+		g_tft.setCursor(68, 156);
+		g_tft.print(Config::kPcbRevision);
+		splashDrawn_ = true;
+	}
+
+	// Only the band the title scrolls through is cleared. Clearing the screen every
+	// frame is what made the splash flicker.
+	g_tft.fillRect(0, 96, Config::kDisplayWidth, 22, ST77XX_BLACK);
 	g_tft.setTextSize(2);
 	g_tft.setTextColor(ST77XX_CYAN);
-
 	const size_t textLength = strlen(Config::kSplashText);
 	const int16_t virtualWidth = int16_t(textLength * 12);
 	const int16_t offset = virtualWidth > Config::kDisplayWidth
-				       ? int16_t((millis() / 30U) % (virtualWidth + Config::kDisplayWidth)) - Config::kDisplayWidth
-				       : 0;
-
+			       ? int16_t((millis() / 30U) % (virtualWidth + Config::kDisplayWidth)) - Config::kDisplayWidth
+			       : 0;
 	g_tft.setCursor(12 - offset, 100);
 	g_tft.print(Config::kSplashText);
-
 	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(64, 140);
-	g_tft.print(F("USB MIDI + OBS"));
-	g_tft.setCursor(68, 156);
-	g_tft.print(Config::kPcbRevision);
 }
 
 void MasterApp::renderMixerView()
 {
+	char buffer[40];
 	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(8, 8);
-	g_tft.print(F("View 1  Levels + Mute"));
+	snprintf(buffer, sizeof(buffer), "View 1  Levels + Mute");
+	paintCell(0, 8, 8, Config::kDisplayWidth, 12, ST77XX_WHITE, buffer);
 
 	for (uint8_t i = 0; i < 6; ++i) {
-		const int16_t x = 10 + i * 38;
-		const int16_t barHeight = static_cast<int16_t>(map(state_.faders[i], 0, 127, 0, 120));
-		g_tft.drawRect(x, 46, 24, 126, ST77XX_WHITE);
-		g_tft.fillRect(x + 1, 47, 22, 124, ST77XX_BLACK);
-		g_tft.fillRect(x + 2, 170 - barHeight, 20, barHeight, ST77XX_CYAN);
-		g_tft.fillRect(x - 2, 180, 34, 24, ST77XX_BLACK);
-		g_tft.setCursor(x, 180);
-		g_tft.print(F("F"));
-		g_tft.print(i + 1);
-		g_tft.setTextColor(colorFromBool(state_.mute[i]));
-		g_tft.setCursor(x - 1, 196);
-		g_tft.print(!muteFeedbackKnown_[i] ? F("?") : (state_.mute[i] ? F("MUTE") : F("LIVE")));
-		g_tft.setTextColor(ST77XX_WHITE);
+		const int16_t x = int16_t(10 + i * 38);
+		const uint8_t frameSlot = uint8_t(1 + i);
+		if (cellValues_[frameSlot] != 1) {
+			// The frame is drawn once; a repaint must not erase and redraw it, or the
+			// whole column blinks while the fader is being moved.
+			cellValues_[frameSlot] = 1;
+			g_tft.drawRect(x, 46, 24, 126, ST77XX_WHITE);
+			g_tft.fillRect(x + 1, 47, 22, 124, ST77XX_BLACK);
+		}
+		paintBar(uint8_t(7 + i), x + 2, 47, 20, 124, state_.faders[i], ST77XX_CYAN);
+
+		snprintf(buffer, sizeof(buffer), "F%u", unsigned(i + 1));
+		paintCell(uint8_t(13 + i), x, 180, 30, 12, ST77XX_WHITE, buffer);
+
+		snprintf(buffer, sizeof(buffer), "%s",
+			 !muteFeedbackKnown_[i] ? "?" : (state_.mute[i] ? "MUTE" : "LIVE"));
+		paintCell(uint8_t(19 + i), int16_t(x - 1), 196, 32, 12,
+			  colorFromBool(state_.mute[i]), buffer);
 	}
 }
 
 void MasterApp::renderStatusView()
 {
+	char buffer[40];
 	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(8, 8);
-	g_tft.print(F("View 2  OBS Status"));
+	snprintf(buffer, sizeof(buffer), "View 2  OBS Status");
+	paintCell(25, 8, 8, Config::kDisplayWidth, 12, ST77XX_WHITE, buffer);
 
 	g_tft.setTextSize(2);
-	g_tft.setCursor(8, 36);
-	g_tft.setTextColor(ST77XX_YELLOW);
-	g_tft.print(F("Scene"));
-
-	g_tft.fillRect(8, 62, 264, 20, ST77XX_BLACK);
-	g_tft.setCursor(8, 62);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.print(sceneFeedbackKnown_ ? Config::kSceneLabels[state_.activeScene] : "Waiting...");
-
-	drawStatusBadge(8, 112, liveFeedbackKnown_ ? F("LIVE") : F("LIVE?"), liveFeedbackKnown_ && state_.live, ST77XX_RED);
-	drawStatusBadge(86, 112, recordingFeedbackKnown_ ? F("REC") : F("REC?"), recordingFeedbackKnown_ && state_.recording, ST77XX_RED);
-	drawStatusBadge(164, 112, micFeedbackKnown_ ? F("MIC") : F("MIC?"), micFeedbackKnown_ && !state_.micMuted, ST77XX_GREEN);
-
-	g_tft.fillRect(8, 182, 180, 40, ST77XX_BLACK);
+	snprintf(buffer, sizeof(buffer), "Scene");
+	paintCell(26, 8, 36, 120, 20, ST77XX_YELLOW, buffer);
 	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_CYAN);
-	g_tft.setCursor(8, 182);
+
+	snprintf(buffer, sizeof(buffer), "%s",
+		 sceneFeedbackKnown_ ? Config::kSceneLabels[state_.activeScene] : "Waiting...");
+	paintCell(27, 8, 62, 264, 20, ST77XX_WHITE, buffer);
+
+	// A badge is one cell: its rounded frame and its word are drawn together, and only
+	// when the word or the state behind it changed.
+	const auto badge = [&](uint8_t slot, int16_t x, int16_t y, const char *label,
+			       bool known, bool on, uint16_t onColour) {
+		snprintf(buffer, sizeof(buffer), "%s%c%c", label, known ? '1' : '0', on ? '1' : '0');
+		if (!cellChanged(slot, buffer)) return;
+		// An unknown state is shown with a question mark, which is the honest label.
+		char shown[8];
+		snprintf(shown, sizeof(shown), "%s%s", label, known ? "" : "?");
+		g_tft.fillRect(x, y, 66, 44, ST77XX_BLACK);
+		drawStatusBadge(x, y, shown, known && on, onColour);
+	};
+	badge(28, 8, 112, "LIVE", liveFeedbackKnown_, state_.live, ST77XX_RED);
+	badge(29, 86, 112, "REC", recordingFeedbackKnown_, state_.recording, ST77XX_RED);
+	badge(30, 164, 112, "MIC", micFeedbackKnown_, !state_.micMuted, ST77XX_GREEN);
+
 	// The name is configuration, so it comes from the generated header rather than
 	// the preset image.
-	g_tft.print(::kPresetNames[presetStore_.data().lastPreset]);
-	g_tft.setCursor(8, 198);
-	g_tft.print(F("RGB "));
-	g_tft.print(rgbModeName(presetStore_.currentPreset().rgbMode));
-	g_tft.setCursor(8, 214);
-	g_tft.print(F("MIDI Ch "));
-	g_tft.print(presetStore_.currentPreset().midiMap.channel);
+	snprintf(buffer, sizeof(buffer), "%s", ::kPresetNames[presetStore_.data().lastPreset]);
+	paintCell(31, 8, 182, 180, 12, ST77XX_CYAN, buffer);
+
+	snprintf(buffer, sizeof(buffer), "RGB %s", rgbModeName(presetStore_.currentPreset().rgbMode));
+	paintCell(32, 8, 198, 180, 12, ST77XX_CYAN, buffer);
+
+	snprintf(buffer, sizeof(buffer), "MIDI Ch %u", unsigned(presetStore_.currentPreset().midiMap.channel));
+	paintCell(33, 8, 214, 180, 12, ST77XX_CYAN, buffer);
 }
 
 void MasterApp::renderDetailView()
 {
 	const uint8_t channel = std::min<uint8_t>(state_.selectedChannel, 5);
+	char buffer[40];
 
 	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(8, 8);
-	g_tft.print(F("View 3  Channel Detail"));
+	snprintf(buffer, sizeof(buffer), "View 3  Channel Detail");
+	paintCell(34, 8, 8, Config::kDisplayWidth, 12, ST77XX_WHITE, buffer);
 
 	g_tft.setTextSize(3);
-	g_tft.setTextColor(ST77XX_CYAN);
-	g_tft.fillRect(8, 34, 220, 32, ST77XX_BLACK);
-	g_tft.setCursor(8, 34);
-	g_tft.print(F("Fader "));
-	g_tft.print(channel + 1);
+	snprintf(buffer, sizeof(buffer), "Fader %u", unsigned(channel + 1));
+	paintCell(35, 8, 34, 220, 32, ST77XX_CYAN, buffer);
 
 	g_tft.setTextSize(2);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.fillRect(8, 86, 220, 24, ST77XX_BLACK);
-	g_tft.setCursor(8, 86);
-	g_tft.print(F("Level "));
 	if (faderValid_[channel]) {
-		g_tft.print(state_.faders[channel]);
+		snprintf(buffer, sizeof(buffer), "Level %u", unsigned(state_.faders[channel]));
 	} else {
-		g_tft.print(F("---"));
+		snprintf(buffer, sizeof(buffer), "Level ---");
 	}
+	paintCell(36, 8, 86, 220, 24, ST77XX_WHITE, buffer);
+	g_tft.setTextSize(1);
 
-	g_tft.fillRect(8, 116, 220, 24, ST77XX_BLACK);
-	g_tft.setCursor(8, 116);
-	g_tft.setTextColor(colorFromBool(state_.mute[channel]));
-	g_tft.print(!muteFeedbackKnown_[channel] ? F("Unknown") : (state_.mute[channel] ? F("Muted") : F("Unmuted")));
+	snprintf(buffer, sizeof(buffer), "%s",
+		 !muteFeedbackKnown_[channel] ? "Unknown" : (state_.mute[channel] ? "Muted" : "Unmuted"));
+	paintCell(37, 8, 116, 220, 24, colorFromBool(state_.mute[channel]), buffer);
 
-	g_tft.fillRect(8, 156, 220, 40, ST77XX_BLACK);
-	g_tft.setTextColor(ST77XX_WHITE);
-	g_tft.setCursor(8, 156);
-	g_tft.print(F("CC "));
-	g_tft.print(presetStore_.currentPreset().midiMap.faderCc[channel]);
-	if (pickupArmed_[channel]) {
-		g_tft.setCursor(8, 182);
-		g_tft.setTextColor(ST77XX_YELLOW);
-		g_tft.print(F("Pickup"));
-	}
+	snprintf(buffer, sizeof(buffer), "CC %u", unsigned(presetStore_.currentPreset().midiMap.faderCc[channel]));
+	paintCell(38, 8, 156, 220, 20, ST77XX_WHITE, buffer);
+
+	snprintf(buffer, sizeof(buffer), "%s", pickupArmed_[channel] ? "Pickup" : "");
+	paintCell(39, 8, 182, 220, 16, ST77XX_YELLOW, buffer);
 }
 
 void MasterApp::renderDiagnosticsView()
@@ -1536,73 +1602,78 @@ void MasterApp::renderMenuOverlay()
 	};
 	static constexpr uint8_t kItemCount = sizeof(kItems) / sizeof(kItems[0]);
 	static constexpr uint8_t kVisibleItems = 8;
+	char buffer[40];
+
+	if (!menuPanelDrawn_) {
+		g_tft.fillRect(12, 24, 216, 192, ST77XX_BLACK);
+		g_tft.drawRect(12, 24, 216, 192, ST77XX_WHITE);
+		g_tft.setTextSize(1);
+		g_tft.setTextColor(ST77XX_MAGENTA);
+		g_tft.setCursor(20, 34);
+		g_tft.print(F("Config Menu"));
+		menuPanelDrawn_ = true;
+		invalidateCells(); // the panel is fresh, so every row must be written again
+	}
+
 	const uint8_t start = menuIndex_ < kVisibleItems ? 0 : menuIndex_ - (kVisibleItems - 1);
-	char valueBuffer[24];
-
-	g_tft.fillRect(12, 24, 216, 192, ST77XX_BLACK);
-	g_tft.drawRect(12, 24, 216, 192, ST77XX_WHITE);
-	g_tft.setTextSize(1);
-	g_tft.setTextColor(ST77XX_MAGENTA);
-	g_tft.setCursor(20, 34);
-	g_tft.print(F("Config Menu"));
-
 	for (uint8_t line = 0; line < kVisibleItems && (start + line) < kItemCount; ++line) {
 		const uint8_t i = start + line;
-		valueBuffer[0] = '\0';
+		const int16_t y = int16_t(58 + line * 18);
+
+		buffer[0] = '\0';
+		char value[24];
+		value[0] = '\0';
 
 		switch (i) {
 			case 1:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().midiMap.channel);
+				snprintf(value, sizeof(value), "%u", presetStore_.currentPreset().midiMap.channel);
 				break;
 			case 2:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%s", viewName(presetStore_.currentPreset().startupView));
+				snprintf(value, sizeof(value), "%s", viewName(presetStore_.currentPreset().startupView));
 				break;
 			case 3:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", state_.selectedChannel + 1);
+				snprintf(value, sizeof(value), "%u", unsigned(state_.selectedChannel + 1));
 				break;
 			case 4:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%s", ::kPresetNames[selectedPresetSlot_]);
+				snprintf(value, sizeof(value), "%s", ::kPresetNames[selectedPresetSlot_]);
 				break;
 			case 5:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().displayBrightness);
+				snprintf(value, sizeof(value), "%u", presetStore_.currentPreset().displayBrightness);
 				break;
 			case 6:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().rgbBrightness);
+				snprintf(value, sizeof(value), "%u", presetStore_.currentPreset().rgbBrightness);
 				break;
 			case 7:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u%%", presetStore_.currentPreset().rgbPowerLimitPercent);
+				snprintf(value, sizeof(value), "%u%%", presetStore_.currentPreset().rgbPowerLimitPercent);
 				break;
 			case 8:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%s", rgbModeName(presetStore_.currentPreset().rgbMode));
+				snprintf(value, sizeof(value), "%s", rgbModeName(presetStore_.currentPreset().rgbMode));
 				break;
 			case 9:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", presetStore_.currentPreset().effectSpeed);
+				snprintf(value, sizeof(value), "%u", presetStore_.currentPreset().effectSpeed);
 				break;
 			case 10:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", selectedPresetSlot_ + 1);
-				break;
 			case 11:
-				snprintf(valueBuffer, sizeof(valueBuffer), "%u", selectedPresetSlot_ + 1);
+				snprintf(value, sizeof(value), "%u", unsigned(selectedPresetSlot_ + 1));
 				break;
 			case 12:
-				snprintf(valueBuffer, sizeof(valueBuffer), "v%u", Config::kPresetVersion);
+				snprintf(value, sizeof(value), "v%u", unsigned(Config::kPresetVersion));
 				break;
 			default:
 				break;
 		}
 
-		g_tft.setTextColor(i == menuIndex_ ? ST77XX_GREEN : ST77XX_WHITE);
-		g_tft.setCursor(20, 58 + line * 18);
-		g_tft.print(i == menuIndex_ ? (menuEditing_ ? F("* ") : F("> ")) : F("  "));
-		g_tft.print(kItems[i]);
-		if (valueBuffer[0] != '\0') {
-			g_tft.setCursor(150, 58 + line * 18);
-			g_tft.print(valueBuffer);
-		}
+		const bool selected = i == menuIndex_;
+		snprintf(buffer, sizeof(buffer), "%s%s",
+			 selected ? (menuEditing_ ? "* " : "> ") : "  ", kItems[i]);
+		paintCell(uint8_t(41 + line), 20, y, 128, 16,
+			  selected ? ST77XX_GREEN : ST77XX_WHITE, buffer);
+		paintCell(uint8_t(54 + line), 150, y, 76, 16,
+			  selected ? ST77XX_GREEN : ST77XX_WHITE, value);
 	}
 }
 
-void MasterApp::drawStatusBadge(int16_t x, int16_t y, const __FlashStringHelper *label, bool active, uint16_t onColor)
+void MasterApp::drawStatusBadge(int16_t x, int16_t y, const char *label, bool active, uint16_t onColor)
 {
 	g_tft.drawRoundRect(x, y, 64, 42, 6, ST77XX_WHITE);
 	g_tft.fillRoundRect(x + 2, y + 2, 60, 38, 6, active ? onColor : 0x4208);

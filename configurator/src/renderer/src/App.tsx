@@ -1289,6 +1289,31 @@ export default function App() {
                 Only GP26 to GP29 have an ADC. A fader on any other pin reads nothing, and the generator will refuse it.
               </p>
 
+              <div className="sm:col-span-2 space-y-2">
+                <Label className="text-xs font-medium">Invert direction</Label>
+                <div className="flex flex-wrap gap-4">
+                  {Array.from({ length: Math.max(m.faders.count, 1) }).map((_, i) => {
+                    const invert: boolean[] = Array.isArray((m.faders as any).invert) ? ((m.faders as any).invert as boolean[]) : []
+                    return (
+                      <label key={i} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={!!invert[i]}
+                          onCheckedChange={(c) => {
+                            const next = Array.from({ length: Math.max(m.faders.count, invert.length) }, (_, k) => !!invert[k])
+                            next[i] = !!c
+                            updateConfig('master.faders.invert', next)
+                          }}
+                        />
+                        <span>F{i + 1}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Set per fader. An inverted fader reads 127 with the slider at the bottom, so the curve still describes the travel your hand makes.
+                </p>
+              </div>
+
               
               <NumberInput label="Min Raw ADC Value" value={m.faders.calibration.min_raw} onChange={(v) => updateConfig('master.faders.calibration.min_raw', v)} min={0} max={65535} />
               <NumberInput label="Max Raw ADC Value" value={m.faders.calibration.max_raw} onChange={(v) => updateConfig('master.faders.calibration.max_raw', v)} min={0} max={65535} />
@@ -1492,6 +1517,31 @@ export default function App() {
               <p className="sm:col-span-2 text-xs text-muted-foreground">
                 Only GP26 to GP29 have an ADC. A fader on any other pin reads nothing, and the generator will refuse it.
               </p>
+
+              <div className="sm:col-span-2 space-y-2">
+                <Label className="text-xs font-medium">Invert direction</Label>
+                <div className="flex flex-wrap gap-4">
+                  {Array.from({ length: Math.max(m.faders.count, 1) }).map((_, i) => {
+                    const invert: boolean[] = Array.isArray((m.faders as any).invert) ? ((m.faders as any).invert as boolean[]) : []
+                    return (
+                      <label key={i} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={!!invert[i]}
+                          onCheckedChange={(c) => {
+                            const next = Array.from({ length: Math.max(m.faders.count, invert.length) }, (_, k) => !!invert[k])
+                            next[i] = !!c
+                            updateConfig('slave.faders.invert', next)
+                          }}
+                        />
+                        <span>F{i + 1}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Set per fader. An inverted fader reads 127 with the slider at the bottom, so the curve still describes the travel your hand makes.
+                </p>
+              </div>
 
               
               <NumberInput label="Cal Min" value={s.faders.calibration.min_raw} onChange={(v) => updateConfig('slave.faders.calibration.min_raw', v)} min={0} max={65535} />

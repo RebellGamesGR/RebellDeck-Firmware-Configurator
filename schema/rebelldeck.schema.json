@@ -835,6 +835,22 @@
           ],
           "default": "linear",
           "description": "Response seeded into every preset: linear, or the audio taper that keeps fine control near the bottom of the travel."
+        },
+        "invert": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          },
+          "maxItems": 8,
+          "default": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "description": "Per-fader direction. true makes that fader read 127 with the slider at the bottom, for wiring that runs the other way."
         }
       }
     },

@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.24
+# RebellDeck Firmware Configurator v2.0.0-beta.26
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.26
+
+Two things: the panel stops whole-screen flicker on all three symptoms reported from the
+bench — the splash, the menu over the mixer, and the mixer with every fader at the top —
+and a fader can now be inverted individually, from the wizard.
+
+- **Nothing is redrawn unless it changed.** Every region of every view remembers what it
+  last drew — a fader's bar, a mute word, a badge, a menu row — and only the regions
+  whose text or level actually moved are repainted. Opening the menu no longer clears the
+  screen, and the view underneath the panel is not painted at all while the panel is up.
+- **The splash clears one band, not the display.** It used to fill the screen on every
+  frame to scroll a title, which is the definition of flicker.
+- **Per-fader invert, in the wizard.** Each fader section now has one checkbox per fader:
+  an inverted fader reads 127 with the slider at the bottom. It is applied before the
+  response curve, so the audio taper still describes the travel your hand makes, and it
+  is part of the configuration revision — so the deck and the app always agree about what
+  a given position should report.
+- Verified: 59 master cases — moving one fader must not clear the screen and must print
+  no text, the menu must draw without painting the view under it, a scrolling splash may
+  only clear its own band, and a fader must follow its own invert flag at both ends of
+  its travel — plus a clean ARM compile, and the generator emitting `{true, false, true}`
+  for a config that asks for it (revision 0xF2AEA759 against 0x5D6D3595 for the default).
+
+Flash both boards: the firmware changed, and the configuration revision moves only on a board where a fader is actually inverted.
 
 ## What's New in v2.0.0-beta.24
 
