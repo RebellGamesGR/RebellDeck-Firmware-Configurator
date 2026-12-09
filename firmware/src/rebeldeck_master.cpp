@@ -67,7 +67,7 @@ uint8_t scaleAnalogToMidi(uint16_t value, uint16_t lowerBound, uint16_t upperBou
 	return uint8_t((uint32_t(clamped - lowerBound) * 127U) / uint32_t(upperBound - lowerBound));
 }
 
-uint16_t colorFromBool(bool state)
+[[maybe_unused]] uint16_t colorFromBool(bool state)
 {
 	return state ? ST77XX_GREEN : ST77XX_RED;
 }
@@ -363,8 +363,9 @@ void MasterApp::setupInputs()
 		if (RebelDeckPins::assigned(encoderPinA())) pinMode(encoderPinA(), INPUT_PULLUP);
 		if (RebelDeckPins::assigned(encoderPinB())) pinMode(encoderPinB(), INPUT_PULLUP);
 		if (RebelDeckPins::assigned(encoderButtonPin())) pinMode(encoderButtonPin(), INPUT_PULLUP);
-		encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
-					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
+		if (encoderFitted())
+			encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
+						(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 		encoderAccum_ = 0;
 		// encoderButtonPrev_ means "was released", which is what the press and release
 		// branches test; the debounce state means "is pressed", which is the level.
@@ -1180,7 +1181,9 @@ bool MasterApp::encoderFitted() const
 void MasterApp::onEncoderEdge()
 {
 	// Runs between any two instructions of loop(): read the two channels, take one
-	// quadrature step, clamp. No printing, no sleeping, no allocation.
+	// quadrature step, clamp. No printing, no sleeping, no allocation. A knob the table
+	// no longer names must not be read at all.
+	if (!encoderFitted()) return;
 	const uint8_t state = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
 			      (digitalRead(encoderPinB()) == HIGH ? 1 : 0));
 	const int step = kQuadratureTable[(encoderEdgeState_ << 2) | state];
@@ -1256,11 +1259,16 @@ void MasterApp::applyPins()
 		if (RebelDeckPins::assigned(pin)) pinMode(pin, INPUT);
 	}
 	if constexpr (Config::kEncoderPresent) {
-		if (RebelDeckPins::assigned(encoderPinA())) pinMode(encoderPinA(), INPUT_PULLUP);
-		if (RebelDeckPins::assigned(encoderPinB())) pinMode(encoderPinB(), INPUT_PULLUP);
+		const uint8_t knobA = encoderPinA();
+		const uint8_t knobB = encoderPinB();
+		if (RebelDeckPins::assigned(knobA)) pinMode(knobA, INPUT_PULLUP);
+		if (RebelDeckPins::assigned(knobB)) pinMode(knobB, INPUT_PULLUP);
 		if (RebelDeckPins::assigned(encoderButtonPin())) pinMode(encoderButtonPin(), INPUT_PULLUP);
-		encoderState_ = uint8_t((digitalRead(encoderPinA()) == HIGH ? 2 : 0) |
-					(digitalRead(encoderPinB()) == HIGH ? 1 : 0));
+		// Unassigned is 255, and reading it is reading past the end of the pin table: the
+		// deck returns garbage and a host with container assertions aborts.
+		if (RebelDeckPins::assigned(knobA) && RebelDeckPins::assigned(knobB))
+			encoderState_ = uint8_t((digitalRead(knobA) == HIGH ? 2 : 0) |
+						(digitalRead(knobB) == HIGH ? 1 : 0));
 		attachEncoderInterrupts(); // a moved knob is re-armed on its new pins
 	}
 	// Then put the lamps back where they belong, rather than leaving them all dark
@@ -1689,7 +1697,6 @@ void MasterApp::renderDiagnosticsView()
 	lastDiagnosticsRepaintAt_ = millis();
 	const int16_t width = int16_t(Config::kDisplayWidth);
 	char buffer[40];
-	char value[24];
 
 	g_tft.setTextSize(2);
 	paintCell(0, 6, 12, int16_t(width - 120), 18, 0x2DE7, "DIAGNOSTICS");

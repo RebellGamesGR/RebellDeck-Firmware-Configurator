@@ -31,10 +31,14 @@ inline uint32_t millis(){return fakeNow;}
 inline uint32_t micros(){return fakeNow * 1000u;}
 inline void delay(uint32_t n){fakeNow+=n;}
 inline void delayMicroseconds(uint32_t){}
-inline void pinMode(int,int){}
-inline int digitalRead(int p){return fakeDigital[p];}
-inline void digitalWrite(int p,int v){fakeDigital[p]=v;}
-inline int analogRead(int p){return fakeReadBits < 12 ? fakeAnalog[p] >> (12-fakeReadBits) : fakeAnalog[p];}
+// A pin outside the array is a real defect that only shows on a platform with container
+// assertions: the deck would index past the end of its own table. Check it here so the
+// host suite fails the same way CI does, with the pin named.
+inline void checkPin(int p){ if(p<0||p>=int(fakeDigital.size())) throw std::out_of_range("pin " + std::to_string(p) + " is not a GPIO"); }
+inline void pinMode(int p,int){checkPin(p);}
+inline int digitalRead(int p){checkPin(p);return fakeDigital[p];}
+inline void digitalWrite(int p,int v){checkPin(p);fakeDigital[p]=v;}
+inline int analogRead(int p){checkPin(p);return fakeReadBits < 12 ? fakeAnalog[p] >> (12-fakeReadBits) : fakeAnalog[p];}
 inline void analogReadResolution(int b){fakeReadBits=b;}
 // The host has no interrupts. attachInterrupt records what the firmware asked for and
 // the handler it passed, so a case can prove the deck armed an edge interrupt on the
@@ -47,7 +51,7 @@ inline void attachInterrupt(int pin, void (*handler)(), int mode){
 	fakeInterruptMode = mode;
 	fakeInterruptHandler = handler;
 }
-inline void detachInterrupt(int pin){ if (pin == fakeInterruptPin) { fakeInterruptPin = -1; fakeInterruptHandler = nullptr; } }
+inline void detachInterrupt(int){ fakeInterruptPin = -1; fakeInterruptHandler = nullptr; fakeInterruptMode = -1; }
 inline int digitalPinToInterrupt(int pin){ return pin; }
 inline void noInterrupts(){}
 inline void interrupts(){}

@@ -1,6 +1,25 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.40
+# RebellDeck Firmware Configurator v2.0.0-beta.41
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.41
+
+Continuous integration had been red for hours, and the fault was real: moving the encoder
+into the pin table left three places that read its channels without checking that the
+table still named them. An unassigned pin is 255, and reading it is reading past the end
+of the pin array — silent garbage on the deck, an aborted run on a compiler with container
+assertions.
+
+- **No pin is read unless the table names it.** Setup, re-apply and the edge handler all
+  check first. The handler refuses outright when the knob is unassigned, so a stale
+  interrupt cannot decode a pin that is no longer a knob.
+- **The host stub now checks pin bounds**, so this suite fails the way CI fails instead of
+  passing quietly and letting the runner discover it.
+- Verified: 67 master cases against the checking stub, both ARM environments, and the
+  version stamp at 2.0.41.
+
+Flash the master if you like; the deck behaved the same either way, and this is mostly
+about the suite telling the truth.
 
 ## What's New in v2.0.0-beta.40
 

@@ -45,7 +45,7 @@ void overlapping_feedback(){MasterApp a;init(a);a.presetStore_.currentPreset().m
 // silicon does: put the two channels in the next state, then call the handler the deck
 // registered. updateEncoder() only drains what those edges left behind.
 static const int kQuadCycle[4]={0,1,3,2}; // 0->1->3->2->0 is one step per transition
-static void postTransition(MasterApp&a,int pinA,int pinB,int direction){
+static void postTransition(MasterApp&,int pinA,int pinB,int direction){
  const int cur=(fakeDigital[pinA]==HIGH?2:0)|(fakeDigital[pinB]==HIGH?1:0);
  int idx=0;while(kQuadCycle[idx]!=cur)++idx;
  idx=(idx+direction+4)%4;
