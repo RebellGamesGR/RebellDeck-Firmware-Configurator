@@ -35,7 +35,8 @@ const EXAMPLES = path.join(ROOT, 'examples')
 const read = (name) => JSON.parse(fs.readFileSync(path.join(EXAMPLES, name), 'utf8'))
 
 async function main() {
-  const { buildObsProfile, OBS_MSG_CC, OBS_MSG_NOTE_ON, OBS_ACTION_PLACEHOLDER } = await loadProfileBuilder()
+  const { buildObsProfile, OBS_MSG_CC, OBS_MSG_NOTE_ON, OBS_ACTION_PLACEHOLDER, OBS_ACTION_SET_VOLUME } =
+    await loadProfileBuilder()
 
   const dual = read('dual_pico2.json')
   const profile = buildObsProfile(dual, '2026-01-01 00-00-00-000')
@@ -49,12 +50,33 @@ async function main() {
   assert.strictEqual(profile.devices.length, 2, 'an export carries the plugin device table')
   const active = profile.devices.find((device) => device.active === 1)
   assert.ok(active, 'the RebellDeck device must be the active one')
-  assert.strictEqual(active.name, 'RebellDeck v2 MIDI Interface', 'the plugin matches the name Windows enumerates')
+  // The port Windows enumerates is the firmware's USB product string. An earlier export
+  // hardcoded 'RebellDeck v2 MIDI Interface', a port this host has never had: the profile
+  // imported and then never fired.
+  assert.strictEqual(active.name, dual.midi.usb_product_name, 'the plugin matches the port name Windows enumerates')
+  assert.strictEqual(active.thru, dual.midi.usb_product_name, 'feedback travels back on the same port')
+
+  // ...and it is read from the config, not a constant: a renamed deck exports its real name.
+  const renamed = buildObsProfile({ ...dual, midi: { ...dual.midi, usb_product_name: 'BenchDeck 7' } }, 'x')
+  assert.strictEqual(renamed.devices.find((device) => device.active === 1).name, 'BenchDeck 7')
 
   const [collection] = profile.collections
   assert.strictEqual(collection.name, 'RebellDeck')
   const bindings = collection.bindings
   assert.ok(Array.isArray(bindings) && bindings.length > 0, 'the export carries bindings')
+
+  // 1b. Actions: faders must actually do something, and must follow the fader -------------
+  const faderBindings = bindings.filter((binding) => /fader/i.test(binding.name))
+  assert.ok(faderBindings.length >= 1, 'the faders that exist are exported')
+  for (const binding of faderBindings) {
+    const [action] = binding.actions
+    assert.strictEqual(action.id, OBS_ACTION_SET_VOLUME, `${binding.name} must drive volume, not a placeholder`)
+    assert.strictEqual(action.volume.state, 1, `${binding.name} must follow the incoming value, not pin a level`)
+  }
+  const buttonBindings = bindings.filter((binding) => /button|keypad/i.test(binding.name))
+  for (const binding of buttonBindings) {
+    assert.strictEqual(binding.actions[0].id, OBS_ACTION_PLACEHOLDER, 'a button needs a target the user owns, so it stays a placeholder')
+  }
 
   // 2. Every binding is importable ----------------------------------------------------------
 
@@ -63,10 +85,14 @@ async function main() {
     assert.strictEqual(binding.enabled, true)
     assert.strictEqual(binding.messages.length, 1, `${binding.name} must carry exactly one message`)
     const [message] = binding.messages
-    assert.strictEqual(message.device, 'RebellDeck v2 MIDI Interface')
+    assert.strictEqual(message.device, dual.midi.usb_product_name, 'every message names the port the host exposes')
     assert.ok([OBS_MSG_CC, OBS_MSG_NOTE_ON].includes(message.id), `${binding.name} has an unknown message class`)
     assert.ok(message.channel.value >= 1 && message.channel.value <= 16, `${binding.name} channel out of range`)
-    assert.ok(binding.actions.length === 1 && binding.actions[0].id === OBS_ACTION_PLACEHOLDER)
+    // One action each: a fader drives volume, everything else stays a placeholder the user
+    // points at their own scene or source.
+    assert.strictEqual(binding.actions.length, 1, `${binding.name} must carry exactly one action`)
+    const expectedAction = /fader/i.test(binding.name) ? OBS_ACTION_SET_VOLUME : OBS_ACTION_PLACEHOLDER
+    assert.strictEqual(binding.actions[0].id, expectedAction, `${binding.name} has the wrong action`)
   }
 
   // 3. One binding per control ---------------------------------------------------------------

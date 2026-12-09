@@ -1,6 +1,54 @@
-# RebellDeck Firmware Configurator v2.0.0
+# RebellDeck Firmware Configurator v2.0.1
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## Making it work with OBS
+
+The deck is a MIDI device: it sends a CC per fader, a note per button and a CC per keypad key,
+and nothing more. What OBS does with those messages is up to obs-midi-mg, and that plugin needs
+three things before anything moves.
+
+1. **The device is open.** In OBS: Tools -> obs-midi-mg setup -> Devices. `RebellDeck v2` must
+   be listed with its input port open. The OBS log says so plainly:
+   `[obs-midi-mg] [MIDI] <RebellDeck v2> Opening input port...`.
+2. **A collection with bindings.** The configurator's OBS button exports a profile whose
+   bindings already carry the exact channel, CC and note the firmware sends — including the
+   Key Map notes, which are not simply base plus index. Import it in the plugin's settings.
+3. **An action with a target.** This is the part that catches people. A binding still holding
+   the plugin's placeholder action does nothing, because a volume action needs one of *your*
+   audio sources and a visibility action needs one of *your* scenes. The export marks faders
+   as Volume, set to follow the incoming value rather than a fixed level; open each binding in
+   the plugin and pick its source. Until then a fader is silent by design, not broken.
+
+The deck also announces its identity every two seconds as CC 63 and CC 64 on channel 16 — that
+is how the configurator finds it without being asked. Nothing needs to be bound to it.
+
+## What's New in v2.0.1
+
+The OBS profile was importing and then doing nothing. Three faults, all in the export.
+
+- **The device name was wrong.** The export hardcoded `RebellDeck v2 MIDI Interface`, a port
+  Windows has never enumerated. The plugin matches bindings on the port name, which is the
+  firmware's USB product string — `RebellDeck v2`. It is now read from the config, so a
+  renamed deck exports its real name and the bindings fire.
+- **Faders exported the plugin's placeholder action**, which does nothing at all, instead of
+  a Volume action. They now carry Volume with `state: 1`, meaning the level follows the
+  incoming value; the plugin's default pins the level to a fixed number, which muted the
+  source on the first touch of the fader.
+- **The button tooltip promised more than the file did.** It said every binding was
+  pre-filled; the honest statement is that every control is *bound*, and each action needs
+  one of your own sources or scenes. The README now spells out the three steps, with the
+  diagnostic line from the OBS log that proves the deck is being opened.
+
+The deck itself needed no change: it was sending CCs and notes the whole time. Verified by
+reading the MIDI stream directly — 110 messages in ten seconds, identity report every two
+seconds on channel 16, and `[obs-midi-mg] [MIDI] <RebellDeck v2> Opening input port...` in
+the OBS log. Plus 67 master, 19 slave, 17 preset cases, both ARM environments, and the
+configurator suite with a new guard that requires every fader binding to carry the Volume
+action and follow the incoming value.
+
+**Reflash both boards** only if you want the deck to report 2.0.1; nothing in the firmware
+changed.
 
 ## v2.0.0
 

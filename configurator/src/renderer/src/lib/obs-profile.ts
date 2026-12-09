@@ -6,10 +6,13 @@ import type { Config } from './default-config'
 export const OBS_MSG_CC = 16560 // 0x40B0 MMGMessageControlChange
 export const OBS_MSG_NOTE_ON = 16528 // 0x4090 MMGMessageNoteOn
 export const OBS_ACTION_PLACEHOLDER = 4609 // the plugin's "Untitled Action"
+export const OBS_ACTION_SET_VOLUME = 4865 // "Volume": drives a source's level from the message
 
 // The plugin matches on the name Windows enumerates, which is the firmware's USB
-// product string — not the config's product name.
-export const OBS_DEVICE_NAME = 'RebellDeck v2 MIDI Interface'
+// product string — the config's `usb_product_name`, not its product name. A profile
+// that names a port the host does not have imports cleanly and never fires.
+export const OBS_DEVICE_NAME = 'RebellDeck v2'
+
 
 export type ObsMessage = {
   channel: { state: number; value: number }
@@ -31,17 +34,28 @@ export type ObsMessage = {
  * `savedate` is injectable so a test can produce a byte-stable file.
  */
 export function buildObsProfile(config: Config, savedate?: string): Record<string, unknown> {
-  const device = OBS_DEVICE_NAME
-  const base = () => ({
-    actions: [
-      {
-        id: OBS_ACTION_PLACEHOLDER,
-        name: 'Untitled Action',
-        scene: { state: 0, value: '' },
-        source: { state: 0, value: '' },
-        visible: { state: 0, value: false },
-      },
-    ],
+  const device = config.midi?.usb_product_name || OBS_DEVICE_NAME
+  const placeholder = () => ({
+    id: OBS_ACTION_PLACEHOLDER,
+    name: 'Untitled Action',
+    scene: { state: 0, value: '' },
+    source: { state: 0, value: '' },
+    visible: { state: 0, value: false },
+  })
+
+  // Volume follows the incoming value (`state: 1`). The plugin's own default is
+  // `state: 0`, which pins the level to whatever `value` holds — an export that left
+  // it at zero muted the source on the first touch of the fader.
+  const volume = () => ({
+    format: { state: 0, value: '%' },
+    id: OBS_ACTION_SET_VOLUME,
+    name: 'Untitled Action',
+    source: { state: 0, value: '' },
+    volume: { state: 1, value: 0 },
+  })
+
+  const base = (action: Record<string, unknown> = placeholder()) => ({
+    actions: [action],
     enabled: true,
     reset_mode: 0,
     type: 0,
@@ -70,7 +84,8 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
   })
 
   const bindings: Record<string, unknown>[] = []
-  const add = (name: string, message: ObsMessage) => bindings.push({ ...base(), name, messages: [message] })
+  const add = (name: string, message: ObsMessage, action?: Record<string, unknown>) =>
+    bindings.push({ ...base(action), name, messages: [message] })
 
   const mappings = config.midi?.mappings
 
@@ -84,6 +99,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
       add(
         `Master fader ${index + 1}`,
         cc(mappings.master_faders.channel + 1, (mappings.master_faders.base_cc ?? 21) + index, `Master fader ${index + 1}`),
+        volume(),
       )
     }
   }
@@ -94,6 +110,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
       add(
         `Slave fader ${index + 1}`,
         cc(mappings.slave_faders.channel + 1, (mappings.slave_faders.base_cc ?? 24) + index, `Slave fader ${index + 1}`),
+        volume(),
       )
     }
   }
@@ -134,7 +151,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     collections: [{ name: 'RebellDeck', bindings }],
     devices: [
       { active: 0, name: 'Microsoft GS Wavetable Synth', thru: '' },
-      { active: 1, name: device, thru: '' },
+      { active: 1, name: device, thru: device },
     ],
     file_version: 4,
     plugin_version: 'v3.1.5',

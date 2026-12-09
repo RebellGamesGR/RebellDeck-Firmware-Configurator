@@ -2310,7 +2310,7 @@ export default function App() {
                   a.click()
                   URL.revokeObjectURL(url)
                 }}><Grid3X3 className="h-3.5 w-3.5 mr-1.5" />Wiring</Button>
-                <Button variant="outline" size="sm" title="Export an obs-midi-mg configuration with every binding pre-filled" onClick={() => {
+                <Button variant="outline" size="sm" title="Export an obs-midi-mg profile: every control is bound; faders drive volume once you pick a source, buttons wait for a scene or source" onClick={() => {
                   const json = JSON.stringify(buildObsProfile(config), null, 2)
                   const blob = new Blob([json], { type: 'application/json' })
                   const url = URL.createObjectURL(blob)
