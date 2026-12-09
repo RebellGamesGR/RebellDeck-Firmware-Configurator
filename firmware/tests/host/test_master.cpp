@@ -59,7 +59,7 @@ static void detentOn(MasterApp&a,int pinA,int pinB,int direction){
  a.updateEncoder();
 }
 
-void encoder_detents(){MasterApp a;a.presetStore_.begin();a.setupInputs();require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");require(fakeInterruptPin==int(a.encoderPinA())||fakeInterruptPin==int(a.encoderPinB()),"the interrupt must be on one of the knob's channels");const int A=a.encoderPinA(),B=a.encoderPinB();const int start=int(a.state_.activeView);detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+1,"one detent must move exactly one view");detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+2,"second detent must move one more view");detentOn(a,A,B,-1);require(int(a.state_.activeView)==start+1,"reverse detent must move back one view");postTransition(a,A,B,+1);postTransition(a,A,B,-1);a.updateEncoder();require(int(a.state_.activeView)==start+1,"a quarter-detent wobble must not move the selection");a.menuOpen_=true;a.menuIndex_=3;detentOn(a,A,B,+1);require(a.menuIndex_==4,"a menu detent must advance exactly one entry");detentOn(a,A,B,-1);require(a.menuIndex_==3,"a reverse menu detent must step back one entry");}
+void encoder_detents(){MasterApp a;init(a);a.setupInputs();require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");require(fakeInterruptPin==int(a.encoderPinA())||fakeInterruptPin==int(a.encoderPinB()),"the interrupt must be on one of the knob's channels");const int A=a.encoderPinA(),B=a.encoderPinB();const int start=int(a.state_.activeView);detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+1,"one detent must move exactly one view");detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+2,"second detent must move one more view");detentOn(a,A,B,-1);require(int(a.state_.activeView)==start+1,"reverse detent must move back one view");postTransition(a,A,B,+1);postTransition(a,A,B,-1);a.updateEncoder();require(int(a.state_.activeView)==start+1,"a quarter-detent wobble must not move the selection");a.menuOpen_=true;a.menuIndex_=3;detentOn(a,A,B,+1);require(a.menuIndex_==4,"a menu detent must advance exactly one entry");detentOn(a,A,B,-1);require(a.menuIndex_==3,"a reverse menu detent must step back one entry");}
 
 // --- Feature flags -----------------------------------------------------------
 // Every case asserts that the firmware's behaviour matches the constant the
@@ -91,7 +91,15 @@ void feature_menu(){MasterApp a;init(a);a.setupInputs();fakeDigital[Config::kEnc
  fakeNow+=40;a.updateButtonHold();
  fakeNow+=Config::kLongPressMs+10;a.updateButtonHold();
  require(a.menuOpen_==bool(::kFeatureDisplayMenu),"menu system must follow kFeatureDisplayMenu");}
-void feature_encoder_nav(){MasterApp a;a.presetStore_.begin();a.setupInputs();const int start=int(a.state_.activeView);detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);require((int(a.state_.activeView)!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");}
+void feature_encoder_nav(){
+ // init() first: the edge handler is dispatched through g_master, so a case that posts
+ // edges without it sends them to whatever object the previous case left behind.
+ MasterApp a;init(a);
+ a.setupInputs(); // the interrupt is armed here, so the posted edges have somewhere to go
+ const int start=int(a.state_.activeView);
+ detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);
+ require((int(a.state_.activeView)!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");
+}
 void feature_eeprom(){MasterApp a;init(a);require(a.presetStore_.save()==bool(::kFeatureEepromPersist),"EEPROM persistence must follow kFeatureEepromPersist");}
 void feature_screensaver(){MasterApp a;init(a);fakeNow+=Config::kScreensaverIdleMs+1000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");}
 
