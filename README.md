@@ -1,6 +1,29 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.42
+# RebellDeck Firmware Configurator v2.0.0
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## v2.0.0
+
+Two point oh, out of beta. Nothing in the firmware changed for this release — forty-two
+was the last build with substance in it, and this is the same code with the version stamps
+in line: firmware 2.0.0, app 2.0.0.
+
+What the release contains, for the deck on the bench:
+
+- Master and slave firmware for both RP2040 boards, with the on-device menu, the four new
+  effects (Wipe, Chase, Sparkle, Breath), a colour picker that reaches the strip, and a
+  speed scale that reads the way it is written: 0 slowest, 100 fastest.
+- A boot screen that says what it is doing instead of scrolling a line of text.
+- Settings editable from the app and kept across a power cycle.
+- Per-fader inversion, the diagnostic views, the mixer, and the status screens.
+- Windows installer with the firmware bundled, so a deck can be flashed from a machine that
+  has never seen a toolchain.
+
+Every suite green: 67 master, 19 slave, 17 preset, both ARM environments, the configurator
+suite, and continuous integration on the tagged commit.
+
+The auto-updater is built into the app but deliberately inert here; it comes on in a later
+revision.
 
 ## What's New in v2.0.0-beta.42
 
