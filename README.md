@@ -1,4 +1,4 @@
-# RebellDeck Firmware Configurator v2.0.1
+# RebellDeck Firmware Configurator v2.0.2
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
 
@@ -14,11 +14,10 @@ three things before anything moves.
 2. **A collection with bindings.** The configurator's OBS button exports a profile whose
    bindings already carry the exact channel, CC and note the firmware sends — including the
    Key Map notes, which are not simply base plus index. Import it in the plugin's settings.
-3. **An action with a target.** This is the part that catches people. A binding still holding
-   the plugin's placeholder action does nothing, because a volume action needs one of *your*
-   audio sources and a visibility action needs one of *your* scenes. The export marks faders
-   as Volume, set to follow the incoming value rather than a fixed level; open each binding in
-   the plugin and pick its source. Until then a fader is silent by design, not broken.
+3. **An action with a target.** A fader binding exported by 2.0.2 already carries a Volume
+   action that follows the fader, and you only have to pick which audio source it drives.
+   Buttons and keypad keys are exported as placeholders, because only you know which scene
+   each should switch to; pick one and the key starts working.
 
 The deck also announces its identity every two seconds as CC 63 and CC 64 on channel 16 — that
 is how the configurator finds it without being asked. Nothing needs to be bound to it.

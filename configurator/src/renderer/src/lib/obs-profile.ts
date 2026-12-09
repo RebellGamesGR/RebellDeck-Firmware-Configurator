@@ -8,6 +8,14 @@ export const OBS_MSG_NOTE_ON = 16528 // 0x4090 MMGMessageNoteOn
 export const OBS_ACTION_PLACEHOLDER = 4609 // the plugin's "Untitled Action"
 export const OBS_ACTION_SET_VOLUME = 4865 // "Volume": drives a source's level from the message
 
+// The plugin's value modes, from its own source (ValueState): 0 Fixed, 1 MIDI (a list of
+// accepted values), 2 RANGE (a numeric mapping), 3 Ignore, 4 Toggle, 5 Increment. A MIDI
+// field with no list matches nothing at all, which is how an exported profile imports
+// cleanly and never fires. A fader needs RANGE on both sides.
+export const OBS_VALUE_RANGE = 2
+// The matching order the plugin appends: 0 group, 1 channel, 2 control/note, 3 value.
+export const OBS_REFERENCE_VALUE = 3
+
 // The plugin matches on the name Windows enumerates, which is the firmware's USB
 // product string — the config's `usb_product_name`, not its product name. A profile
 // that names a port the host does not have imports cleanly and never fires.
@@ -33,6 +41,42 @@ export type ObsMessage = {
  *
  * `savedate` is injectable so a test can produce a byte-stable file.
  */
+/**
+ * Refuse to write a profile that can only fail quietly.
+ *
+ * The two faults that cost an evening of the owner's time, and neither was visible in the
+ * file: a field left in "a list of accepted values" mode with an empty list, which matches
+ * nothing, and an action referencing the group field instead of the value, which the plugin
+ * rejects once per message with "A volume could not be selected". Both are shapes, so both
+ * are checkable before the file leaves the app.
+ */
+export function assertProfileIsLive(profile: Record<string, unknown>): void {
+  const collections = (profile.collections ?? []) as Array<{ bindings?: Array<Record<string, any>> }>
+  for (const collection of collections) {
+    for (const binding of collection.bindings ?? []) {
+      for (const message of binding.messages ?? []) {
+        for (const field of ['value', 'velocity'] as const) {
+          const value = message[field]
+          if (!value) continue
+          if (value.state === 1 && !(Array.isArray(value.values) && value.values.length > 0)) {
+            throw new Error(`${binding.name}: ${field} is in list mode with no values, so it never matches`)
+          }
+        }
+      }
+      for (const action of binding.actions ?? []) {
+        if (action.id !== OBS_ACTION_SET_VOLUME) continue
+        const volume = action.volume
+        if (!volume || volume.state !== OBS_VALUE_RANGE) continue
+        // 3 is the value field (0 group, 1 channel, 2 controller, 3 value). Anything else
+        // is a different field, and the plugin answers "A volume could not be selected".
+        if (volume.index !== OBS_REFERENCE_VALUE) {
+          throw new Error(`${binding.name}: the volume action references field ${volume.index}, not the value field`)
+        }
+      }
+    }
+  }
+}
+
 export function buildObsProfile(config: Config, savedate?: string): Record<string, unknown> {
   const device = config.midi?.usb_product_name || OBS_DEVICE_NAME
   const placeholder = () => ({
@@ -43,15 +87,16 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     visible: { state: 0, value: false },
   })
 
-  // Volume follows the incoming value (`state: 1`). The plugin's own default is
-  // `state: 0`, which pins the level to whatever `value` holds — an export that left
-  // it at zero muted the source on the first touch of the fader.
+  // Volume maps the message's value onto 0-100 percent. The reference index counts the
+  // fields the plugin appends while matching a message: group, channel, control/note,
+  // value — so a CC message's value is index 3, not 0. A wrong index is the plugin's
+  // "A volume could not be selected" failure in the OBS log, once per message.
   const volume = () => ({
     format: { state: 0, value: '%' },
     id: OBS_ACTION_SET_VOLUME,
     name: 'Untitled Action',
     source: { state: 0, value: '' },
-    volume: { state: 1, value: 0 },
+    volume: { state: OBS_VALUE_RANGE, min: 0, max: 100, index: OBS_REFERENCE_VALUE },
   })
 
   const base = (action: Record<string, unknown> = placeholder()) => ({
@@ -61,17 +106,20 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     type: 0,
   })
 
+  // A continuous control matches any value in its travel (`state: 2`, 0..127) and hands
+  // that value to the action through the reference below.
   const cc = (ch: number, control: number, name: string): ObsMessage => ({
-    // state 1 = MIDI: the incoming value is used rather than matched against a fixed one
     channel: { state: 0, value: ch },
     control: { state: 0, value: control },
     device,
     group: { state: 0, value: 1 },
     id: OBS_MSG_CC,
     name,
-    value: { state: 1, value: 0 },
+    value: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: -1 },
   })
 
+  // A button is a note-on, and its velocity is whatever the firmware sends (127 for a
+  // press). Matched as a range so any velocity is accepted.
   const note = (ch: number, number: number, name: string): ObsMessage => ({
     channel: { state: 0, value: ch },
     device,
@@ -79,8 +127,8 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     id: OBS_MSG_NOTE_ON,
     name,
     note: { state: 0, value: number },
-    velocity: { state: 1, value: 0 },
-    value: { state: 1, value: 0 },
+    velocity: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: -1 },
+    value: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: -1 },
   })
 
   const bindings: Record<string, unknown>[] = []
@@ -147,7 +195,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     }
   }
 
-  return {
+  const profile = {
     collections: [{ name: 'RebellDeck', bindings }],
     devices: [
       { active: 0, name: 'Microsoft GS Wavetable Synth', thru: '' },
@@ -158,4 +206,6 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     preferences: { api: 5, message_mode: 0 },
     savedate: savedate ?? new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-') + '-000',
   }
+  assertProfileIsLive(profile)
+  return profile
 }

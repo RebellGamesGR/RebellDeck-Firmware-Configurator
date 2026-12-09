@@ -35,7 +35,7 @@ const EXAMPLES = path.join(ROOT, 'examples')
 const read = (name) => JSON.parse(fs.readFileSync(path.join(EXAMPLES, name), 'utf8'))
 
 async function main() {
-  const { buildObsProfile, OBS_MSG_CC, OBS_MSG_NOTE_ON, OBS_ACTION_PLACEHOLDER, OBS_ACTION_SET_VOLUME } =
+  const { buildObsProfile, OBS_MSG_CC, OBS_MSG_NOTE_ON, OBS_ACTION_PLACEHOLDER, OBS_ACTION_SET_VOLUME, OBS_VALUE_RANGE, OBS_REFERENCE_VALUE, assertProfileIsLive } =
     await loadProfileBuilder()
 
   const dual = read('dual_pico2.json')
@@ -71,7 +71,15 @@ async function main() {
   for (const binding of faderBindings) {
     const [action] = binding.actions
     assert.strictEqual(action.id, OBS_ACTION_SET_VOLUME, `${binding.name} must drive volume, not a placeholder`)
-    assert.strictEqual(action.volume.state, 1, `${binding.name} must follow the incoming value, not pin a level`)
+    // state 2 is RANGE: map the message's value onto 0..100. state 1 (MIDI) needs a list of
+    // accepted values, and an empty one matches nothing at all.
+    assert.strictEqual(action.volume.state, OBS_VALUE_RANGE, `${binding.name} must map the incoming value, not pin a level`)
+    assert.strictEqual(action.volume.min, 0)
+    assert.strictEqual(action.volume.max, 100)
+    // The reference counts the fields the plugin appends while matching: group, channel,
+    // control, value. Zero is the group, and referencing it fails at runtime with "A volume
+    // could not be selected".
+    assert.strictEqual(action.volume.index, OBS_REFERENCE_VALUE, 'the volume references the message value field')
   }
   const buttonBindings = bindings.filter((binding) => /button|keypad/i.test(binding.name))
   for (const binding of buttonBindings) {
@@ -87,6 +95,9 @@ async function main() {
     const [message] = binding.messages
     assert.strictEqual(message.device, dual.midi.usb_product_name, 'every message names the port the host exposes')
     assert.ok([OBS_MSG_CC, OBS_MSG_NOTE_ON].includes(message.id), `${binding.name} has an unknown message class`)
+    // Whatever carries the value must be a range: a MIDI field with no list never matches.
+    const valueField = message.velocity ?? message.value
+    assert.strictEqual(valueField.state, OBS_VALUE_RANGE, `${binding.name} matches any value in its travel`)
     assert.ok(message.channel.value >= 1 && message.channel.value <= 16, `${binding.name} channel out of range`)
     // One action each: a fader drives volume, everything else stays a placeholder the user
     // points at their own scene or source.
@@ -148,6 +159,23 @@ async function main() {
   assert.ok(encoder, 'the encoder binding is missing')
   assert.strictEqual(encoder.messages[0].channel.value, dual.midi.mappings.encoder.channel + 1)
   assert.strictEqual(encoder.messages[0].control.value, dual.midi.mappings.encoder.cc)
+
+  // 5. The guard that makes this class of fault impossible to ship ---------------------------
+  // Both shapes that failed silently on the bench: a list-mode field with no list, and an
+  // action whose reference index points at the group instead of the value.
+  const deadList = buildObsProfile(dual, 'x')
+  deadList.collections[0].bindings[0].messages[0].value = { state: 1, value: 0 }
+  assert.throws(() => assertProfileIsLive(deadList), /list mode with no values/, 'a list-mode field with no values must be refused')
+
+  const wrongIndex = buildObsProfile(dual, 'x')
+  const fader = wrongIndex.collections[0].bindings.find((binding) => /fader/i.test(binding.name))
+  fader.actions[0].volume.index = 0
+  assert.throws(() => assertProfileIsLive(wrongIndex), /references field 0/, 'a volume aimed at the group must be refused')
+
+  // A single-value list is acceptable: that is the plugin's "match this exact value" mode.
+  const oneShot = buildObsProfile(dual, 'x')
+  oneShot.collections[0].bindings[0].messages[0].value = { state: 1, values: [60], index: 0 }
+  assert.doesNotThrow(() => assertProfileIsLive(oneShot), 'a populated list is a legitimate field')
 
   console.log('OBS-PROFILE TEST: PASS')
 }
