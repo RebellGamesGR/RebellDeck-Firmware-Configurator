@@ -1,6 +1,27 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.29
+# RebellDeck Firmware Configurator v2.0.0-beta.30
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.30
+
+One out-of-range field used to make the slave throw away the whole command packet — and
+since the mode, the brightness and the key mask all travel in that same packet, a speed
+the master allowed froze every one of them at once. That is why the strip could get
+brighter and still ignore the effect you picked.
+
+- **The slave clamps instead of dropping.** A power ceiling above 100, a speed below 1 or
+  above 40, an unknown mode: each is clamped, and the rest of the command arrives. The
+  mode is no longer held hostage by a speed.
+- **The app offers the range the deck animates.** Effect speed is 1 to 40 in Deck
+  Settings, the same as the on-device menu, so the app cannot send a value the effect
+  code treats as out of range.
+- Verified: 17 slave cases, one new and one rewritten — a command with a speed of 100
+  must still deliver its mode, its brightness and the clamp; the boundary case now walks
+  all four byte-valued fields over 0-255 and requires each to be clamped rather than
+  fatal — plus 63 master cases and a clean ARM compile of both environments.
+
+**Flash both boards.** The clamping is on the slave, so the slave is the board that
+matters here.
 
 ## What's New in v2.0.0-beta.29
 

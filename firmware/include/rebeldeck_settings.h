@@ -88,7 +88,9 @@ inline bool valid(const uint8_t *payload)
 	// percent the deck would look broken rather than dim.
 	if (power < 10 || power > 100) return false;
 	if (mode > 4) return false;
-	if (speed > 127) return false;
+	// The slave clamps its own copy, but the app should not offer a speed the effect code
+	// treats as out of range: 1 to 40 is what the menu offers and what it animates.
+	if (speed < 1 || speed > 40) return false;
 	return true;
 }
 

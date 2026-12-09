@@ -228,6 +228,24 @@ void sendCommand(SlaveApp &app, const SlaveCommandPacket &packet) {
     app.onCommandReceived(sizeof(packet));
 }
 
+
+void command_clamps_rather_than_dropping_everything() {
+    // A speed outside the effect range used to make the slave ignore the whole packet,
+    // so the mode and the brightness froze with it. The mode must arrive regardless.
+    SlaveApp app;
+    sendCommand(app, command(0x00ff0000, 240));
+    SlaveCommandPacket fast {200, 100, uint8_t(RgbMode::Effects), 100, 0, 0x00204060};
+    sendCommand(app, fast);
+    Host::require(g_command.effectSpeed == 40, "an out-of-range speed must be clamped, not fatal");
+    Host::require(g_command.rgbMode == uint8_t(RgbMode::Effects), "and the mode must still arrive");
+    Host::require(g_command.brightness == 200, "along with the brightness");
+
+    SlaveCommandPacket slow {120, 100, uint8_t(RgbMode::Ripple), 0, 0, 0};
+    sendCommand(app, slow);
+    Host::require(g_command.effectSpeed == 1, "zero speed is clamped to the slowest effect");
+    Host::require(g_command.rgbMode == uint8_t(RgbMode::Ripple), "and the ripple still arrives");
+}
+
 void command_staged_until_complete() {
     SlaveApp app;
     const auto old = command(0x00ff0000, 240);
@@ -290,10 +308,19 @@ void command_field_validation_and_legal_boundaries() {
             app.lastMasterSeenAt_ = 7;
             Host::now = 100;
             sendCommand(app, candidate);
-            Host::require(sameCommand(g_command, valid ? candidate : old), "invalid fields must reject the WHOLE command; legal boundaries must be accepted");
-            Host::require(app.masterLinked_ == valid, "only accepted commands may establish the link");
-            Host::require(app.lastMasterSeenAt_ == (valid ? 100U : 7U), "invalid fields must not refresh link timestamp");
+            // A field this build cannot use is clamped, and the rest of the command still
+            // arrives. Dropping the whole packet for one out-of-range speed froze the mode
+            // and the brightness with it - the strip stopped responding to everything.
+            SlaveCommandPacket expected = candidate;
+            if (expected.rgbMode > uint8_t(RgbMode::ObsStatus)) expected.rgbMode = uint8_t(RgbMode::StaticColor);
+            if (expected.powerLimitPercent > 100) expected.powerLimitPercent = 100;
+            if (expected.effectSpeed < 1) expected.effectSpeed = 1;
+            if (expected.effectSpeed > 40) expected.effectSpeed = 40;
+            Host::require(sameCommand(g_command, expected), "an out-of-range field must be clamped, never fatal");
+            Host::require(app.masterLinked_, "and the master counts as linked either way");
+            Host::require(app.lastMasterSeenAt_ == 100U, "a consumable command refreshes the link timestamp");
             Host::require(Wire.received.empty(), "validated or rejected packet must be fully consumed");
+            (void)old;
         }
     }
 }
@@ -599,7 +626,7 @@ int main(int argc, char **argv) {
         {"pins_packet_is_refused_when_it_cannot_be_driven", pins_packet_is_refused_when_it_cannot_be_driven},
         {"state_reports_the_pin_signature_in_use", state_reports_the_pin_signature_in_use},
         {"keypad_map_comes_from_generated_header", keypad_map_comes_from_generated_header},
-        {"command_staged_until_complete", command_staged_until_complete},
+        {"command_staged_until_complete", command_staged_until_complete}, {"command_clamps_rather_than_dropping_everything", command_clamps_rather_than_dropping_everything},
         {"command_rejects_incomplete_and_extra_bytes", command_rejects_incomplete_and_extra_bytes},
         {"command_field_validation_and_legal_boundaries", command_field_validation_and_legal_boundaries},
         {"rgb_frame_uses_one_immutable_command", rgb_frame_uses_one_immutable_command},

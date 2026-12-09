@@ -332,7 +332,13 @@ void SlaveApp::onCommandReceived(int length)
 		while (Wire.available()) Wire.read();
 		return;
 	}
-	if (!isValidSlaveCommand(candidate)) return;
+	// A field this build cannot use must not bin the whole command: the mode, the
+	// brightness and the mask arrive in the same packet, so rejecting it for a speed the
+	// master allowed froze every one of them at once. Clamp instead.
+	if (candidate.powerLimitPercent > 100) candidate.powerLimitPercent = 100;
+	if (candidate.effectSpeed < 1) candidate.effectSpeed = 1;
+	if (candidate.effectSpeed > 40) candidate.effectSpeed = 40;
+	if (candidate.rgbMode > uint8_t(RgbMode::ObsStatus)) candidate.rgbMode = uint8_t(RgbMode::StaticColor);
 
 	const uint32_t irqState = save_and_disable_interrupts();
 	g_command = candidate;

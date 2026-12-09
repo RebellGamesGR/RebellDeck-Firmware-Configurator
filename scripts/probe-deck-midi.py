@@ -116,6 +116,14 @@ def pin_write_frame(revision, pins=None):
 # Live telemetry (contract 2), same channel-message transport, different controls:
 #   host -> deck  BF 3C 7F start/refresh      deck -> host  BF 3D 7F marker
 #                                                        BF 41 <v> x15
+SETTINGS_START_CC = 0x60
+SETTINGS_DATA_CC = 0x61
+SETTINGS_READ_CC = 0x62
+SETTINGS_BYTE_CC = 0x63
+SETTINGS_BYTES = 8
+SETTINGS_FIELDS = ("midiChannel", "startupView", "displayPercent", "rgbPercent",
+                   "powerPercent", "rgbMode", "effectSpeed", "checksum")
+
 TELEMETRY_START = 0x3C
 TELEMETRY_MARKER = 0x3D
 TELEMETRY_DATA = 0x41
@@ -196,6 +204,8 @@ class Probe:
         self.longs = []
         self.acks = []
         self.pin_table = None
+        self.settings = None
+        self._settings_bytes = None
         self.pin_revision = None
         self._pin_bytes = None
         self.nibbles = []
@@ -244,6 +254,14 @@ class Probe:
                         if decoded:
                             self.pin_revision, self.pin_table = decoded
                             self.log("PIN-TABLE revision 0x%08X" % self.pin_revision)
+                elif control == SETTINGS_READ_CC and value == 0x7F:
+                    # The marker restarts the buffer, exactly like the pin table.
+                    self._settings_bytes = []
+                elif control == SETTINGS_BYTE_CC and self._settings_bytes is not None:
+                    self._settings_bytes.append(value & 0x7F)
+                    if len(self._settings_bytes) == SETTINGS_BYTES:
+                        self.settings = list(self._settings_bytes)
+                        self._settings_bytes = None
                 elif control == TELEMETRY_MARKER and value == 0x7F:
                     # A marker always starts a fresh buffer: one lost message costs
                     # one snapshot, never a shift into the wrong fields.
@@ -291,6 +309,10 @@ def main():
                         help="the revision to put in the self-test frame (hex)")
     parser.add_argument("--pin-write-bad-pin", action="store_true",
                         help="also put GP30 in the table, so a correct revision must be refused as a bad pin")
+    parser.add_argument("--settings-set", default=None,
+                        help="write settings: channel,view,display%%,led%%,power%%,mode,speed")
+    parser.add_argument("--read-settings", action="store_true",
+                        help="ask the deck for its preset settings (MIDI channel, brightness, mode, speed)")
     parser.add_argument("--read-pins", action="store_true",
                         help="ask the deck which pins it is driving, and print them")
     parser.add_argument("--pin-write-table", default=None,
@@ -348,6 +370,25 @@ def main():
         probe.log("sent pin write as %d control messages (start %02X %02X %02X, end %02X %02X %02X)"
                   % (len(messages), *messages[0], *messages[-1]))
 
+    if args.settings_set and deck_out is not None and hmo.value:
+        values = [int(part, 0) for part in args.settings_set.replace(" ", "").split(",")]
+        assert len(values) == 7, "settings are channel,view,display,leds,power,mode,speed"
+        payload = values + [0]
+        checksum_value = 0
+        for byte in payload[:7]:
+            checksum_value ^= byte & 0x7F
+        payload[7] = checksum_value & 0x7F
+        winmm.midiOutShortMsg(hmo, (0x7F << 16) | (SETTINGS_START_CC << 8) | 0xBF)
+        for byte in payload:
+            winmm.midiOutShortMsg(hmo, ((byte & 0x7F) << 16) | (SETTINGS_DATA_CC << 8) | 0xBF)
+            time.sleep(0.003)
+        winmm.midiOutShortMsg(hmo, (0x00 << 16) | (SETTINGS_START_CC << 8) | 0xBF)
+        probe.log("sent settings %s" % payload[:7])
+
+    if args.read_settings and deck_out is not None and hmo.value:
+        winmm.midiOutShortMsg(hmo, (0x7F << 16) | (SETTINGS_READ_CC << 8) | 0xBF)
+        probe.log("asked for the settings (BF %02X 7F)" % SETTINGS_READ_CC)
+
     if args.read_pins and deck_out is not None and hmo.value:
         winmm.midiOutShortMsg(hmo, (0x7F << 16) | (PIN_READ_CC << 8) | 0xBF)
         probe.log("asked for the pin table (BF %02X 7F)" % PIN_READ_CC)
@@ -375,6 +416,13 @@ def main():
             for name, pin in zip(PIN_FIELD_NAMES, probe.pin_table):
                 if pin != 255:
                     print("  %-14s GP%d" % (name, pin))
+    if args.read_settings:
+        if probe.settings is None:
+            print("settings: no answer (firmware older than beta.27?)")
+        else:
+            print("settings:")
+            for name, value in zip(SETTINGS_FIELDS, probe.settings):
+                print("  %-16s %d" % (name, value))
     if args.pin_write_selftest:
         if probe.acks:
             print("pin-write selftest: the deck answered %s" %

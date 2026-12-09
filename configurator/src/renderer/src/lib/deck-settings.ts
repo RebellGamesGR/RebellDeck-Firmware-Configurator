@@ -77,7 +77,10 @@ export function settingsProblems(settings: DeckSettings): string[] {
     'The RGB power ceiling must be 10-100 percent: below ten the strip looks broken rather than dim.',
   )
   add(settings.rgbMode >= 0 && settings.rgbMode <= 4, 'RGB mode must be one of the five modes.')
-  add(settings.effectSpeed >= 0 && settings.effectSpeed <= 127, 'Effect speed must be 0-127.')
+  add(
+    settings.effectSpeed >= 1 && settings.effectSpeed <= 40,
+    'Effect speed must be 1-40 — the range the deck animates.',
+  )
   return problems
 }
 

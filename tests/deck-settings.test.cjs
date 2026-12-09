@@ -112,7 +112,8 @@ assert.equal(problems({ startupView: 4 }).length, 1, 'a fifth view is refused')
 assert.equal(problems({ displayBrightnessPercent: 101 }).length, 1, 'brightness above 100 is refused')
 assert.equal(problems({ rgbPowerLimitPercent: 9 }).length, 1, 'a ceiling below ten is refused')
 assert.equal(problems({ rgbMode: 5 }).length, 1, 'a sixth mode is refused')
-assert.equal(problems({ effectSpeed: 128 }).length, 1, 'speed above 127 is refused')
+assert.equal(problems({ effectSpeed: 41 }).length, 1, 'a speed above 40 is refused: the deck animates 1-40')
+assert.equal(problems({ effectSpeed: 0 }).length, 1, 'and zero is refused too')
 
 // --- the percentages the panel shows ------------------------------------------------
 assert.equal(lib.levelToPercent(255), 100, 'full scale reads 100 percent')
