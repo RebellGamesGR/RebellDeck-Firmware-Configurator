@@ -1449,6 +1449,16 @@ void MasterApp::paintBar(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t 
 	if (filled > 0) g_tft.fillRect(x + 1, int16_t(y + h - filled), int16_t(w - 2), filled, colour);
 }
 
+void MasterApp::paintMeter(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint8_t value, uint16_t colour)
+{
+	if (slot >= kCellSlots) return;
+	if (cellValues_[slot] == int16_t(value)) return;
+	cellValues_[slot] = int16_t(value);
+	g_tft.fillRect(x, y, w, h, ST77XX_BLACK);
+	const int16_t filled = int16_t((int32_t(w) * value) / 127);
+	if (filled > 0) g_tft.fillRect(x, int16_t(y + 1), filled, int16_t(h - 2), colour);
+}
+
 void MasterApp::invalidateCells()
 {
 	memset(cells_, 0, sizeof(cells_));
@@ -1547,79 +1557,110 @@ void MasterApp::renderMixerView()
 
 void MasterApp::renderStatusView()
 {
+	const int16_t width = int16_t(Config::kDisplayWidth);
 	char buffer[40];
-	g_tft.setTextSize(1);
-	snprintf(buffer, sizeof(buffer), "View 2  OBS Status");
-	paintCell(25, 8, 8, Config::kDisplayWidth, 12, ST77XX_WHITE, buffer);
 
 	g_tft.setTextSize(2);
-	snprintf(buffer, sizeof(buffer), "Scene");
-	paintCell(26, 8, 36, 120, 20, ST77XX_YELLOW, buffer);
+	paintCell(0, 6, 12, int16_t(width - 90), 18, 0x2DE7, "STATUS");
 	g_tft.setTextSize(1);
+	paintCell(64, int16_t(width - 96), 14, 90, 10, 0x8410, "OBS · PRESET · MIDI");
+	if (cellValues_[61] != 1) {
+		cellValues_[61] = 1;
+		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
+	}
 
+	paintCell(1, 8, 38, 60, 9, 0x8410, "SCENE");
+	g_tft.setTextSize(2);
 	snprintf(buffer, sizeof(buffer), "%s",
 		 sceneFeedbackKnown_ ? Config::kSceneLabels[state_.activeScene] : "Waiting...");
-	paintCell(27, 8, 62, 264, 20, ST77XX_WHITE, buffer);
+	paintCell(2, 8, 50, int16_t(width - 16), 18, 0xFFE0 /* amber */, buffer);
+	g_tft.setTextSize(1);
 
-	// A badge is one cell: its rounded frame and its word are drawn together, and only
-	// when the word or the state behind it changed.
-	const auto badge = [&](uint8_t slot, int16_t x, int16_t y, const char *label,
-			       bool known, bool on, uint16_t onColour) {
-		snprintf(buffer, sizeof(buffer), "%s%c%c", label, known ? '1' : '0', on ? '1' : '0');
+	// Three badges, wide enough to read at arm's length: a title, then the state.
+	const auto badge = [&](uint8_t slot, int16_t x, const char *label, bool known, bool on) {
+		const int16_t badgeW = int16_t((width - 24) / 3);
+		snprintf(buffer, sizeof(buffer), "%c%c", known ? '1' : '0', on ? '1' : '0');
 		if (!cellChanged(slot, buffer)) return;
-		// An unknown state is shown with a question mark, which is the honest label.
-		char shown[8];
+		const uint16_t colour = !known ? 0xB5A2 : (on ? 0x5D0A : 0x39E7);
+		g_tft.fillRect(x, 80, badgeW, 44, ST77XX_BLACK);
+		g_tft.drawRoundRect(x, 80, badgeW, 44, 4, colour);
+		g_tft.setTextColor(colour);
+		g_tft.setCursor(int16_t(x + 6), 86);
+		// An unknown state is labelled with a question mark: the honest word, and the one
+		// a person reads faster than an empty box.
+		char shown[10];
 		snprintf(shown, sizeof(shown), "%s%s", label, known ? "" : "?");
-		g_tft.fillRect(x, y, 66, 44, ST77XX_BLACK);
-		drawStatusBadge(x, y, shown, known && on, onColour);
+		g_tft.print(shown);
+		g_tft.setTextSize(2);
+		g_tft.setCursor(int16_t(x + 6), 100);
+		g_tft.print(known ? (on ? "ON" : "OFF") : "--");
+		g_tft.setTextSize(1);
 	};
-	badge(28, 8, 112, "LIVE", liveFeedbackKnown_, state_.live, ST77XX_RED);
-	badge(29, 86, 112, "REC", recordingFeedbackKnown_, state_.recording, ST77XX_RED);
-	badge(30, 164, 112, "MIC", micFeedbackKnown_, !state_.micMuted, ST77XX_GREEN);
+	const int16_t badgeW = int16_t((width - 24) / 3);
+	badge(3, 8, "LIVE", liveFeedbackKnown_, state_.live);
+	badge(4, int16_t(8 + badgeW + 4), "REC", recordingFeedbackKnown_, state_.recording);
+	badge(5, int16_t(8 + 2 * (badgeW + 4)), "MIC", micFeedbackKnown_, !state_.micMuted);
 
-	// The name is configuration, so it comes from the generated header rather than
-	// the preset image.
+	// The bottom block answers "which preset am I on, and what is it doing".
 	snprintf(buffer, sizeof(buffer), "%s", ::kPresetNames[presetStore_.data().lastPreset]);
-	paintCell(31, 8, 182, 180, 12, ST77XX_CYAN, buffer);
-
-	snprintf(buffer, sizeof(buffer), "RGB %s", rgbModeName(presetStore_.currentPreset().rgbMode));
-	paintCell(32, 8, 198, 180, 12, ST77XX_CYAN, buffer);
-
-	snprintf(buffer, sizeof(buffer), "MIDI Ch %u", unsigned(presetStore_.currentPreset().midiMap.channel));
-	paintCell(33, 8, 214, 180, 12, ST77XX_CYAN, buffer);
+	paintCell(6, 8, 136, int16_t(width - 16), 10, 0x2DE7, buffer);
+	snprintf(buffer, sizeof(buffer), "RGB %s · MIDI ch %u",
+		 rgbModeName(presetStore_.currentPreset().rgbMode),
+		 unsigned(presetStore_.currentPreset().midiMap.channel));
+	paintCell(7, 8, 152, int16_t(width - 16), 10, 0x8410, buffer);
+	if (cellValues_[60] != 1) {
+		cellValues_[60] = 1;
+		g_tft.drawFastHLine(8, 170, int16_t(width - 16), 0x2104);
+	}
+	paintCell(8, 8, 176, int16_t(width - 16), 10, 0x6B4D, "VIEW 2 / 4");
 }
 
 void MasterApp::renderDetailView()
 {
 	const uint8_t channel = std::min<uint8_t>(state_.selectedChannel, 5);
+	const int16_t width = int16_t(Config::kDisplayWidth);
 	char buffer[40];
 
-	g_tft.setTextSize(1);
-	snprintf(buffer, sizeof(buffer), "View 3  Channel Detail");
-	paintCell(34, 8, 8, Config::kDisplayWidth, 12, ST77XX_WHITE, buffer);
-
-	g_tft.setTextSize(3);
-	snprintf(buffer, sizeof(buffer), "Fader %u", unsigned(channel + 1));
-	paintCell(35, 8, 34, 220, 32, ST77XX_CYAN, buffer);
-
 	g_tft.setTextSize(2);
-	if (faderValid_[channel]) {
-		snprintf(buffer, sizeof(buffer), "Level %u", unsigned(state_.faders[channel]));
-	} else {
-		snprintf(buffer, sizeof(buffer), "Level ---");
-	}
-	paintCell(36, 8, 86, 220, 24, ST77XX_WHITE, buffer);
+	snprintf(buffer, sizeof(buffer), "FADER %u", unsigned(channel + 1));
+	paintCell(0, 6, 12, int16_t(width - 120), 18, 0x2DE7, buffer);
 	g_tft.setTextSize(1);
+	snprintf(buffer, sizeof(buffer), "CH %u · CC %u", unsigned(presetStore_.currentPreset().midiMap.channel),
+		 unsigned(presetStore_.currentPreset().midiMap.faderCc[channel]));
+	paintCell(64, int16_t(width - 126), 14, 120, 10, 0x8410, buffer);
+	if (cellValues_[61] != 1) {
+		cellValues_[61] = 1;
+		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
+	}
+
+	// The number is the point of this page, so it is the biggest thing on it.
+	if (faderValid_[channel]) {
+		snprintf(buffer, sizeof(buffer), "%u", unsigned(state_.faders[channel]));
+	} else {
+		snprintf(buffer, sizeof(buffer), "---");
+	}
+	g_tft.setTextSize(3);
+	paintCell(2, 8, 44, 80, 24, ST77XX_WHITE, buffer);
+	g_tft.setTextSize(1);
+
+	// A meter beside it, filled to the same value, so the number has a shape.
+	if (cellValues_[59] != 1) {
+		cellValues_[59] = 1;
+		g_tft.drawRect(96, 48, int16_t(width - 108), 18, 0x4208);
+		g_tft.fillRect(97, 49, int16_t(width - 110), 16, ST77XX_BLACK);
+	}
+	paintMeter(3, 97, 49, int16_t(width - 110), 16, faderValid_[channel] ? state_.faders[channel] : 0, 0x2DE7);
 
 	snprintf(buffer, sizeof(buffer), "%s",
 		 !muteFeedbackKnown_[channel] ? "Unknown" : (state_.mute[channel] ? "Muted" : "Unmuted"));
-	paintCell(37, 8, 116, 220, 24, colorFromBool(state_.mute[channel]), buffer);
+	const uint16_t stateColour = !muteFeedbackKnown_[channel] ? 0xB5A2 : (state_.mute[channel] ? 0xF8A5 : 0x5D0A);
+	paintCell(4, 8, 76, int16_t(width - 16), 10, stateColour, buffer);
 
-	snprintf(buffer, sizeof(buffer), "CC %u", unsigned(presetStore_.currentPreset().midiMap.faderCc[channel]));
-	paintCell(38, 8, 156, 220, 20, ST77XX_WHITE, buffer);
+	snprintf(buffer, sizeof(buffer), "%s", pickupArmed_[channel] ? "PICKUP — move the fader to it" : "Following");
+	paintCell(5, 8, 96, int16_t(width - 16), 10, pickupArmed_[channel] ? 0xFFE0 : 0x8410, buffer);
 
-	snprintf(buffer, sizeof(buffer), "%s", pickupArmed_[channel] ? "Pickup" : "");
-	paintCell(39, 8, 182, 220, 16, ST77XX_YELLOW, buffer);
+	g_tft.setTextSize(1);
+	paintCell(6, 8, 200, int16_t(width - 16), 10, 0x6B4D, "VIEW 3 / 4");
 }
 
 void MasterApp::renderDiagnosticsView()

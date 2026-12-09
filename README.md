@@ -1,6 +1,25 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.35
+# RebellDeck Firmware Configurator v2.0.0-beta.36
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.36
+
+The last two screens take the theme: OBS status and channel detail.
+
+- **Status** leads with the scene in amber at double size, then three wide badges — LIVE,
+  REC and MIC — each a titled box with its state in large letters, so it reads across a
+  desk. An unknown state says LIVE? and shows dashes rather than pretending. The preset,
+  RGB mode and MIDI channel sit under them.
+- **Detail** puts the level number at triple size with a meter beside it filled to the same
+  value, then the mute state in its colour and a line that says whether the fader is
+  following or waiting for pickup.
+- **Every value is still a cached cell.** Moving a fader repaints its number and its meter
+  and nothing else.
+- Verified: 66 master cases, both screens drawing through the same row cache, a clean ARM
+  compile, and the version stamp now 2.0.36.
+
+Flash the master. That completes the visual pass; next I would take the strip and the I2C
+link into the re-init path, and then cut 2.0.0.
 
 ## What's New in v2.0.0-beta.35
 

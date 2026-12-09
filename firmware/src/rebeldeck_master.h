@@ -173,6 +173,8 @@ private:
 	void paintCell(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t colour, const char *text);
 	/** Repaint a bar's column, only if its value changed. */
 	void paintBar(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint8_t value, uint16_t colour);
+	/** The same idea, filled left to right, for a level meter. */
+	void paintMeter(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint8_t value, uint16_t colour);
 	void invalidateCells();
 
 	/** The diagnostics page compares each row with what is already on the glass and
