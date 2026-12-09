@@ -21,7 +21,7 @@ inline bool isValidMidiMap(const MidiMap &map)
 inline bool isValidPreset(const PresetImage &preset)
 {
 	return preset.rgbPowerLimitPercent <= 100 && preset.effectSpeed >= 1 && preset.effectSpeed <= 40 &&
-	       static_cast<uint8_t>(preset.rgbMode) <= static_cast<uint8_t>(RgbMode::ObsStatus) &&
+	       static_cast<uint8_t>(preset.rgbMode) <= kRgbModeMax &&
 	       static_cast<uint8_t>(preset.startupView) <= static_cast<uint8_t>(ViewId::Diagnostics) &&
 	       isValidMidiMap(preset.midiMap);
 }

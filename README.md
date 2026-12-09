@@ -1,6 +1,22 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.39
+# RebellDeck Firmware Configurator v2.0.0-beta.40
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.40
+
+The new effects work, but they could not be saved — and the red message was telling the
+truth. The preset store validates an image before writing it, and that validator still
+capped the mode at OBS: choosing Wipe, Chase, Sparkle or Breath made the image invalid the
+instant it changed, so the store refused to write it.
+
+- **One bound, read everywhere.** `kRgbModeMax` is now the only limit the preset validator,
+  the command validator, the slave's clamp, the menu and the app all use.
+- **Proved by a case that walks every offered mode** and requires each to save, then sends a
+  settings frame with the last mode and requires the deck to acknowledge it as saved rather
+  than accepted-but-not-stored.
+- Verified: 67 master cases, both ARM environments, and the version stamp at 2.0.40.
+
+Flash the master; the settings themselves were always applied, so nothing needs re-entering.
 
 ## What's New in v2.0.0-beta.39
 
