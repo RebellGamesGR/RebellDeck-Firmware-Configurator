@@ -1,6 +1,25 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.37
+# RebellDeck Firmware Configurator v2.0.0-beta.38
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.38
+
+The ARGB strip joins the pin table: move it in the Pin Editor and it lights up on the new
+pin without a reflash.
+
+- **The slave is told where the strip is.** The pin packet that already carries faders,
+  buttons and the keypad now carries the strip pin as its last byte — last on purpose, so
+  a slave that predates it simply never reads it.
+- **The driver is re-pointed, not rebuilt.** `setPin` followed by `begin` moves the
+  output and re-arms the pin, so there is no second strip object and no heap churn.
+- **The I2C link stays a reflash.** That link is how the slave hears the table at all;
+  moving it live would cut the wire you are talking over, so the editor keeps that honest
+  rather than pretending.
+- Verified: 18 slave cases (one new, which moves the strip to GP21 and requires the
+  driver to follow and the table to be adopted), 66 master, 17 preset, both ARM
+  environments, and the version stamp at 2.0.38.
+
+**Flash both boards** — the packet grew a byte, so master and slave must agree.
 
 ## What's New in v2.0.0-beta.37
 

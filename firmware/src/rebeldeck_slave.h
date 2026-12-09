@@ -48,6 +48,8 @@ private:
 	 *  master's table as soon as one arrives. */
 	uint8_t pins_[kSlavePinsCount] = {0};
 	uint16_t pinsRevision_ = 0;
+	/** The pin the strip is currently built on, so a moved one is rebuilt once. */
+	uint8_t stripPin_ = 255;
 	uint8_t heartbeat_ = 0;
 	bool masterLinked_ = false;
 	uint32_t lastMasterSeenAt_ = 0;

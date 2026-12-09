@@ -234,12 +234,14 @@ inline void packSlavePins(const PinTable &table, uint8_t *out)
 	for (size_t i = 0; i < 6; ++i) out[at++] = table.slaveButtons[i];
 	for (size_t i = 0; i < 4; ++i) out[at++] = table.keypadRows[i];
 	for (size_t i = 0; i < 4; ++i) out[at++] = table.keypadCols[i];
+	// The strip is last so a slave that predates it simply never sees the byte.
+	out[at++] = table.slaveWs2812;
 }
 
 /** The same validation the master applies, for the slave's own copy. */
 inline Result validateSlavePins(const uint8_t *pins)
 {
-	for (size_t i = 0; i < 17; ++i) {
+	for (size_t i = 0; i < 18; ++i) {
 		const uint8_t pin = pins[i];
 		if (assigned(pin) && pin > kPinMax) return Result::BadPin;
 	}
@@ -247,7 +249,7 @@ inline Result validateSlavePins(const uint8_t *pins)
 		const uint8_t pin = pins[i];
 		if (assigned(pin) && (pin < kAdcPinMin || pin > kAdcPinMax)) return Result::BadPin;
 	}
-	return collides(pins, 17) ? Result::BadPin : Result::Ok;
+	return collides(pins, 18) ? Result::BadPin : Result::Ok;
 }
 
 /** Encode a table for the wire, in the shape decode() expects. */

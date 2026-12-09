@@ -125,7 +125,7 @@ struct SlaveCommandPacket {
  * because re-pointing it means rebuilding the strip around a new pin.
  */
 inline constexpr uint8_t kSlavePinsTag = 0x02;
-inline constexpr uint8_t kSlavePinsCount = 17; // 3 faders, 6 buttons, 4 rows, 4 cols
+inline constexpr uint8_t kSlavePinsCount = 18; // 3 faders, 6 buttons, 4 rows, 4 cols, strip
 
 struct SlavePinsPacket {
 	uint8_t tag;

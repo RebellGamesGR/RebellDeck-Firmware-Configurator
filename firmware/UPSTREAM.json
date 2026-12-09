@@ -32,6 +32,7 @@
       "tests/host/stubs/Adafruit_TinyUSB.h",
     "tests/host/stubs/Adafruit_ST7789.h",
     "tests/host/stubs/Arduino.h",
+    "tests/slave/stubs/Adafruit_NeoPixel.h",
       "tests/host/test_master.cpp",
       "tests/preset/preset_tests.cpp",
       "tests/slave/test_slave.cpp"

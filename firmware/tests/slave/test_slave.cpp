@@ -246,6 +246,28 @@ void command_clamps_rather_than_dropping_everything() {
     Host::require(g_command.rgbMode == uint8_t(RgbMode::Ripple), "and the ripple still arrives");
 }
 
+
+void a_moved_strip_is_rebuilt_on_its_new_pin() {
+    // The strip is an output the table can move: setPin re-points the driver, so a
+    // rewired strip lights up on the next frame instead of demanding a reflash.
+    SlaveApp app;
+    SlavePinsPacket packet {};
+    packet.tag = kSlavePinsTag;
+    packet.revision = 0x1234;
+    packet.pins[0] = 26; packet.pins[1] = 27; packet.pins[2] = 28;      // faders
+    for (uint8_t i = 0; i < 6; ++i) packet.pins[3 + i] = uint8_t(10 + i); // buttons
+    for (uint8_t i = 0; i < 4; ++i) packet.pins[9 + i] = uint8_t(2 + i);  // rows
+    for (uint8_t i = 0; i < 4; ++i) packet.pins[13 + i] = uint8_t(6 + i); // cols
+    packet.pins[17] = 21;                                                 // the strip, moved
+    Wire.received.assign(reinterpret_cast<const uint8_t *>(&packet),
+                         reinterpret_cast<const uint8_t *>(&packet) + sizeof(packet));
+    const unsigned beginsBefore = g_strip.begins;
+    app.onPinsReceived(sizeof(packet));
+    Host::require(g_strip.pin == 21, "the strip must move to the pin the table names");
+    Host::require(g_strip.begins > beginsBefore, "and the output must be re-armed");
+    Host::require(app.pinsRevision_ == 0x1234, "the table must be adopted");
+}
+
 void command_staged_until_complete() {
     SlaveApp app;
     const auto old = command(0x00ff0000, 240);
@@ -619,14 +641,14 @@ int main(int argc, char **argv) {
     // slave is driving, and a length the slave can tell apart from a command keeps the
     // dispatch honest.
     static_assert(sizeof(SlaveStatePacket) == 12, "state packet ABI is twelve bytes");
-    static_assert(sizeof(SlavePinsPacket) == 20, "the pin packet is twenty bytes: tag, revision, 17 pins");
+    static_assert(sizeof(SlavePinsPacket) == 21, "the pin packet is 21 bytes: tag, revision, 18 pins");
     std::vector<std::pair<std::string, std::function<void()>>> tests {
         {"adc_before_initial_sample", adc_before_initial_sample},
         {"pins_from_the_master_repoint_the_buttons", pins_from_the_master_repoint_the_buttons},
         {"pins_packet_is_refused_when_it_cannot_be_driven", pins_packet_is_refused_when_it_cannot_be_driven},
         {"state_reports_the_pin_signature_in_use", state_reports_the_pin_signature_in_use},
         {"keypad_map_comes_from_generated_header", keypad_map_comes_from_generated_header},
-        {"command_staged_until_complete", command_staged_until_complete}, {"command_clamps_rather_than_dropping_everything", command_clamps_rather_than_dropping_everything},
+        {"command_staged_until_complete", command_staged_until_complete}, {"command_clamps_rather_than_dropping_everything", command_clamps_rather_than_dropping_everything}, {"a_moved_strip_is_rebuilt_on_its_new_pin", a_moved_strip_is_rebuilt_on_its_new_pin},
         {"command_rejects_incomplete_and_extra_bytes", command_rejects_incomplete_and_extra_bytes},
         {"command_field_validation_and_legal_boundaries", command_field_validation_and_legal_boundaries},
         {"rgb_frame_uses_one_immutable_command", rgb_frame_uses_one_immutable_command},

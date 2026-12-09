@@ -77,6 +77,8 @@ void SlaveApp::setupInputs()
 	// table on the first poll, so this is a fallback that only survives a master that
 	// never speaks.
 	PinTable seed {};
+	seed.slaveWs2812 = uint8_t(Config::kWs2812Pin);
+	stripPin_ = uint8_t(Config::kWs2812Pin);
 	for (uint8_t i = 0; i < 3; ++i) seed.slaveFaders[i] = Config::kSlaveFaderPins[i];
 	for (uint8_t i = 0; i < 6; ++i) seed.slaveButtons[i] = Config::kButtonPins[i];
 	for (uint8_t i = 0; i < 4; ++i) seed.keypadRows[i] = Config::kKeypadRowPins[i];
@@ -103,6 +105,19 @@ void SlaveApp::applyPins()
 
 	for (uint8_t i = 0; i < 4; ++i)
 		if (RebelDeckPins::assigned(pins_[13 + i])) pinMode(pins_[13 + i], INPUT_PULLUP);
+
+	// The strip is the one output the table can move without a rebuild: setPin re-points
+	// the driver and begin() re-arms the output, so a rewired strip lights up on the next
+	// frame instead of demanding a reflash.
+	const uint8_t stripPin = pins_[17];
+	if (RebelDeckPins::assigned(stripPin) && stripPin != stripPin_) {
+		stripPin_ = stripPin;
+		g_strip.setPin(stripPin);
+		g_strip.begin();
+		g_strip.clear();
+		g_strip.setPixelColor(Config::kSacrificialLedIndex, 0);
+		g_strip.show();
+	}
 }
 
 void SlaveApp::updateDebouncedState(bool reading, bool &rawState, bool &stableState, uint32_t &changedAt, uint16_t debounceMs)

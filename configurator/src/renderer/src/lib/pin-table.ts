@@ -77,7 +77,7 @@ export const PIN_FIELDS: PinField[] = [
   { index: 32, key: 'slaveLed3', label: 'L4', board: 1, group: 'White LEDs (slave)', kind: 'gpio', live: false, unused: true },
   { index: 33, key: 'slaveLed4', label: 'L5', board: 1, group: 'White LEDs (slave)', kind: 'gpio', live: false, unused: true },
   { index: 34, key: 'slaveLed5', label: 'L6', board: 1, group: 'White LEDs (slave)', kind: 'gpio', live: false, unused: true },
-  { index: 35, key: 'slaveWs2812', label: 'Strip', board: 1, group: 'WS2812 (slave)', kind: 'gpio', live: false },
+  { index: 35, key: 'slaveWs2812', label: 'Strip', board: 1, group: 'WS2812 (slave)', kind: 'gpio', live: true },
   { index: 36, key: 'keypadRow0', label: 'R1', board: 1, group: 'Keypad rows', kind: 'gpio', live: true },
   { index: 37, key: 'keypadRow1', label: 'R2', board: 1, group: 'Keypad rows', kind: 'gpio', live: true },
   { index: 38, key: 'keypadRow2', label: 'R3', board: 1, group: 'Keypad rows', kind: 'gpio', live: true },
