@@ -1,6 +1,29 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.27
+# RebellDeck Firmware Configurator v2.0.0-beta.28
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.28
+
+The slave faders' invert checkboxes were reading the master's array, so the two boards
+looked like one setting: ticking a slave fader showed the master's state, and there was
+no way to tell them apart.
+
+- **Each section reads its own board.** The slave block now reads the slave board's
+  counts and flags, so F1 on the slave is F1 on the slave.
+- **The decoder was never shared.** A generated header with only the master's first fader
+  inverted produces `{true, false, false}` for board 0 and `{false, false, false}` for
+  board 1, and the host suite was run against both that configuration and the mirror of
+  it — all 62 cases green in each — so what reached the deck was always per board. The
+  bug was the panel reporting the wrong board's state.
+- The three fader cases that assumed a particular wiring now assert the end of travel
+  rather than MIDI 127, so the suite can be run against an inverted configuration and
+  prove it.
+- Verified: 62 firmware cases against the default configuration, against a master-only
+  inversion and against a slave-only inversion; a new app test that fails on the old
+  panel and passes on this one; a clean ARM compile and the whole app suite.
+
+No firmware behaviour changed, so a reflash is optional — but the app must be updated to
+see the fix.
 
 ## What's New in v2.0.0-beta.27
 

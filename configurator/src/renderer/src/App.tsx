@@ -1523,14 +1523,14 @@ export default function App() {
               <div className="sm:col-span-2 space-y-2">
                 <Label className="text-xs font-medium">Invert direction</Label>
                 <div className="flex flex-wrap gap-4">
-                  {Array.from({ length: Math.max(m.faders.count, 1) }).map((_, i) => {
-                    const invert: boolean[] = Array.isArray((m.faders as any).invert) ? ((m.faders as any).invert as boolean[]) : []
+                  {Array.from({ length: Math.max(s.faders.count, 1) }).map((_, i) => {
+                    const invert: boolean[] = Array.isArray((s.faders as any).invert) ? ((s.faders as any).invert as boolean[]) : []
                     return (
                       <label key={i} className="flex items-center gap-2 text-sm">
                         <Checkbox
                           checked={!!invert[i]}
                           onCheckedChange={(c) => {
-                            const next = Array.from({ length: Math.max(m.faders.count, invert.length) }, (_, k) => !!invert[k])
+                            const next = Array.from({ length: Math.max(s.faders.count, invert.length) }, (_, k) => !!invert[k])
                             next[i] = !!c
                             updateConfig('slave.faders.invert', next)
                           }}

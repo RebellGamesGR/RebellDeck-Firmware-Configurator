@@ -13,7 +13,7 @@ void require(bool ok,const char*message){if(!ok)throw std::runtime_error(message
 void reset(){fakeNow=6000;fakeReadBits=10;fakeDigital.fill(HIGH);fakeAnalog.fill(4095);Wire=FakeWire{};EEPROM=FakeEEPROM{};TinyUSBDevice.online=true;g_usbMidi.rx.clear();g_usbMidi.tx.clear();g_usbMidi.attempts=0;g_usbMidi.acceptWrites=true;g_tft.prints.clear();}
 void sync(MasterApp&a){fakeNow+=Config::kFaderSendIntervalMs;a.syncMidi();}
 void init(MasterApp&a){g_master=&a;a.presetStore_.begin();a.setupState();a.setupUsb();a.lastIdentityAnnounceAt_=fakeNow;g_usbMidi.tx.clear();}
-void adc(){MasterApp a;a.presetStore_.begin();a.setupInputs();require(fakeReadBits==12,"master must set ADC to 12 bits before reading");a.presetStore_.begin();a.setupState();a.updateLocalFaders();for(int i=0;i<3;++i)require(a.state_.faders[i]==127,"full travel must reach MIDI127");}
+void adc(){MasterApp a;a.presetStore_.begin();a.setupInputs();require(fakeReadBits==12,"master must set ADC to 12 bits before reading");a.presetStore_.begin();a.setupState();a.updateLocalFaders();for(int i=0;i<3;++i)require(a.state_.faders[i]==(::kBoard0FaderInvert[i]?0:127),"full travel must reach the end of its travel");}
 void midi_silence(){MasterApp a;init(a);a.selfTestMode_=true;g_usbMidi.rx={0x91,60,127};for(int i=0;i<8&&!g_usbMidi.rx.empty();++i){fakeNow+=2;a.readMidi();}require(g_usbMidi.rx.empty(),"receive path must process input");require(g_usbMidi.tx.empty(),"incoming MIDI must never echo, including self-test/wrong channel");}
 void usb_recovery(){MasterApp a;init(a);a.state_.faders[0]=42;TinyUSBDevice.online=false;sync(a);require(g_usbMidi.attempts==0,"unmounted sync must not attempt writes");TinyUSBDevice.online=true;sync(a);require(g_usbMidi.tx.size()==9&&g_usbMidi.tx[2]==42,"mount must send all valid fader state");g_usbMidi.tx.clear();g_usbMidi.acceptWrites=false;a.state_.faders[0]=43;sync(a);require(a.lastSentFaders_[0]==42,"failed enqueue must not advance sent cache");g_usbMidi.acceptWrites=true;sync(a);require(g_usbMidi.tx==std::vector<uint8_t>({0xB0,21,43}),"failed message must retry unchanged");g_usbMidi.tx.clear();TinyUSBDevice.online=false;sync(a);TinyUSBDevice.online=true;sync(a);require(g_usbMidi.tx.size()==9,"new USB session must resynchronise unchanged faders");}
 bool has(const std::vector<uint8_t>&v,uint8_t status,uint8_t n,uint8_t value){for(size_t i=0;i+2<v.size();i+=3)if(v[i]==status&&v[i+1]==n&&v[i+2]==value)return true;return false;}
@@ -21,7 +21,20 @@ void note_ownership(){MasterApp a;init(a);a.slaveOnline_=true;sync(a);g_usbMidi.
 void packet(uint8_t buttons,uint16_t keys){SlaveStatePacket p{};for(unsigned i=0;i<3;++i)p.faders[i]=2000;p.buttonsMask=buttons;p.keypadMask=keys;p.heartbeat=1;Wire.incoming.assign(reinterpret_cast<uint8_t*>(&p),reinterpret_cast<uint8_t*>(&p)+sizeof(p));}
 void slave_recovery(){MasterApp a;init(a);sync(a);packet(1,1);a.pollSlave();sync(a);require(a.slaveOnline_&&has(g_usbMidi.tx,0x90,60,127),"valid slave press must work");g_usbMidi.tx.clear();a.needsFullRedraw_=false;Wire.txStatus=4;fakeNow+=300;a.pollSlave();require(!a.slaveOnline_&&!a.buttonPressed_[0]&&!a.keypadPressed_[0],"timeout must neutralise pressed inputs");require(!a.faderValid_[3]&&a.needsFullRedraw_,"timeout must invalidate slave faders and display");sync(a);require(has(g_usbMidi.tx,0x80,60,0)&&has(g_usbMidi.tx,0x80,36,0),"timeout must release outstanding notes");Wire.txStatus=0;fakeNow+=8;packet(1,1);a.pollSlave();g_usbMidi.tx.clear();sync(a);require(!has(g_usbMidi.tx,0x90,60,127),"reconnected held key must wait for physical release");fakeNow+=8;packet(0,0);a.pollSlave();sync(a);fakeNow+=8;packet(1,1);a.pollSlave();sync(a);require(has(g_usbMidi.tx,0x90,60,127),"fresh press after reconnect must work");}
 void feedback_validity(){MasterApp a;init(a);a.handleNote(true,1,99,127);require(!a.obsStateKnown_,"unmapped note must not claim OBS feedback");a.handleControl(1,99,127);require(!a.obsStateKnown_,"unmapped CC must not claim OBS feedback");a.handleNote(true,2,60,127);require(!a.obsStateKnown_,"wrong channel must not change validity");a.handleNote(true,1,60,127);require(a.obsStateKnown_&&a.state_.mute[0],"configured mute feedback must work");a.syncWhiteLeds();require(fakeDigital[Config::kWhiteLedPins[0]]==HIGH&&fakeDigital[Config::kWhiteLedPins[1]]==LOW,"only known mute LED may activate");g_tft.prints.clear();a.renderStatusView();require(std::find(g_tft.prints.begin(),g_tft.prints.end(),"Waiting...")!=g_tft.prints.end(),"mute feedback must not invent a known scene");require(std::find(g_tft.prints.begin(),g_tft.prints.end(),"MIC?")!=g_tft.prints.end(),"unreported microphone status must remain unknown");a.physicalFaders_[0]=50;a.handleControl(1,21,50);sync(a);require(!has(g_usbMidi.tx,0xB0,21,50),"incoming level feedback must not immediately echo");}
-void pickup_crossing(){MasterApp a;init(a);a.physicalFaders_[0]=60;a.handleControl(1,21,64);a.processPhysicalFader(0,68,0,127);require(!a.pickupArmed_[0]&&a.state_.faders[0]==68,"upward sampled target crossing must release pickup");a.handleControl(1,21,64);a.processPhysicalFader(0,60,0,127);require(!a.pickupArmed_[0]&&a.state_.faders[0]==60,"downward sampled target crossing must release pickup");a.faderValid_[3]=false;a.physicalFaders_[3]=0;a.handleControl(1,24,64);a.processPhysicalFader(3,100,0,127);require(a.pickupArmed_[3],"first remote sample must not invent a crossing from uninitialised state");}
+void pickup_crossing(){
+ MasterApp a;init(a);
+ // A fader may be wired either way; the sample is normalised into the direction the
+ // hand moves, so the case means the same thing on an inverted board.
+ const bool invert0=::kBoard0FaderInvert[0];
+ auto sample=[&](int midi){return uint16_t(invert0?127-midi:midi);};
+ a.physicalFaders_[0]=60;a.handleControl(1,21,64);a.processPhysicalFader(0,sample(68),0,127);
+ require(!a.pickupArmed_[0]&&a.state_.faders[0]==68,"upward sampled target crossing must release pickup");
+ a.handleControl(1,21,64);a.processPhysicalFader(0,sample(60),0,127);
+ require(!a.pickupArmed_[0]&&a.state_.faders[0]==60,"downward sampled target crossing must release pickup");
+ a.faderValid_[3]=false;a.physicalFaders_[3]=0;a.handleControl(1,24,64);
+ a.processPhysicalFader(3,uint16_t(::kBoard1FaderInvert[0]?0:100),0,127);
+ require(a.pickupArmed_[3],"first remote sample must not invent a crossing from uninitialised state");
+}
 void midi_budget(){MasterApp a;init(a);for(int i=0;i<300;++i){g_usbMidi.rx.push_back(0xB0);g_usbMidi.rx.push_back(21);g_usbMidi.rx.push_back(uint8_t(i%128));}fakeNow+=2;a.readMidi();require(g_usbMidi.rx.size()>=600&&g_usbMidi.rx.size()<900,"one intake slice must make bounded progress");for(int i=0;i<499;++i){fakeNow+=2;a.readMidi();}require(g_usbMidi.rx.empty()&&a.state_.faders[0]==43,"burst feedback must converge without the old one-byte bottleneck");require(g_usbMidi.tx.empty(),"feedback burst must not echo");}
 void status_preset(){MasterApp a;init(a);a.renderStatusIcons();require(g_tft.prints.back().find("P:1")!=std::string::npos,"status must include the full preset index");a.presetStore_.setLastPreset(3);a.renderStatusIcons();require(g_tft.prints.back().find("P:4")!=std::string::npos,"last preset index must remain visible");}
 void note_off_retry(){MasterApp a;init(a);a.slaveOnline_=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=false;g_usbMidi.acceptWrites=false;sync(a);a.buttonPressed_[0]=true;g_usbMidi.acceptWrites=true;sync(a);require(has(g_usbMidi.tx,0x80,60,0),"failed note-off must remain pending even after a rapid new press");g_usbMidi.tx.clear();sync(a);require(has(g_usbMidi.tx,0x90,60,127),"new press must be delivered after pending release");}
@@ -437,12 +450,14 @@ void faders_follow_the_table(){
  a.applyPins();
  // The scan is IIR-filtered, so it takes a few passes to settle: the point of the test
  // is which pin it reads, not how fast the filter converges.
+ const uint8_t top=::kBoard0FaderInvert[0]?0:127;
+ const uint8_t bottom=uint8_t(127-top);
  fakeAnalog[26]=0;fakeAnalog[25]=4095;
  for(int i=0;i<24;++i) a.updateLocalFaders();
- require(a.state_.faders[0]>110,"the fader must follow the table, not the compiled pin");
+ require(a.state_.faders[0]==top,"the fader must follow the table, not the compiled pin");
  fakeAnalog[25]=0;fakeAnalog[26]=4095;
  for(int i=0;i<40;++i) a.updateLocalFaders();
- require(a.state_.faders[0]<20,"and must ignore the pin it used to be on");
+ require(a.state_.faders[0]==bottom,"and must ignore the pin it used to be on");
 }
 
 void encoder_follows_the_table(){
@@ -663,6 +678,12 @@ void fader_invert_follows_the_config(){
  for(int i=0;i<40;++i)a.updateLocalFaders();
  const uint8_t atBottom=::kBoard0FaderInvert[0]?127:0;
  require(a.state_.faders[0]==atBottom,"and the other end must follow it too");
+
+ // The slave board has its own table: inverting a master fader must not touch it.
+ a.processPhysicalFader(3,4095,Config::kSlaveFaderMin[0],Config::kSlaveFaderMax[0]);
+ require(a.state_.faders[3]==(::kBoard1FaderInvert[0]?0:127),"a slave fader must follow the slave's own flag");
+ a.processPhysicalFader(3,0,Config::kSlaveFaderMin[0],Config::kSlaveFaderMax[0]);
+ require(a.state_.faders[3]==(::kBoard1FaderInvert[0]?127:0),"at the other end too");
 }
 
 

@@ -139,6 +139,23 @@ assert.equal(lib.parseSettingsAck([0xbf, lib.SETTINGS_ACK_CONTROL, 3]), 3, 'a re
 assert.equal(lib.parseSettingsAck([0xbf, 0x3c, 0x7f]), null, 'the telemetry lease is not an acknowledgement')
 assert.equal(lib.parseSettingsAck([0x90, 60, 127]), null, 'nor is a note')
 
+
+// --- the invert checkboxes belong to the right board ---------------------------------
+// The slave section was written with the master's array, so ticking a slave fader showed
+// the master's state and the two boards looked shared. Check the source of the block:
+// no rendering, just the fact that each section reads its own board.
+{
+  const app = readFileSync(join(root, 'configurator/src/renderer/src/App.tsx'), 'utf8')
+  const slaveAt = app.indexOf("updateConfig('slave.faders.invert'")
+  const masterAt = app.indexOf("updateConfig('master.faders.invert'")
+  assert.ok(slaveAt > 0 && masterAt > 0, 'both fader sections must offer invert')
+  const slaveBlock = app.slice(Math.max(0, slaveAt - 900), slaveAt + 200)
+  assert.ok(/s\.faders/.test(slaveBlock), 'the slave section must read the slave board')
+  assert.ok(!/m\.faders/.test(slaveBlock), 'and must not read the master board')
+  const masterBlock = app.slice(Math.max(0, masterAt - 900), masterAt + 200)
+  assert.ok(/m\.faders/.test(masterBlock), 'the master section must read the master board')
+}
+
 console.log('DECK-SETTINGS TEST: PASS')
 }
 
