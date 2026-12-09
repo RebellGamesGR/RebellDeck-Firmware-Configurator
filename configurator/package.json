@@ -1,6 +1,6 @@
 {
   "name": "rebelldeck-configurator",
-  "version": "2.0.0-beta.36",
+  "version": "2.0.0-beta.37",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
   "main": "out/main/index.js",
   "author": "RebellDeck",

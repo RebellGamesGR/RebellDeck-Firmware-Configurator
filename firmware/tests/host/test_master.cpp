@@ -591,8 +591,8 @@ void diagnostics_draws_only_what_changed(){
  a.lastDiagnosticsRepaintAt_=0;a.lastUiRefreshAt_=0;
  a.requestDiagnosticsRepaint();
  a.render();
- require(g_tft.prints.size()==1,"only one row may be redrawn");
- require(g_tft.prints[0]=="I2C Err 7","and it must be the row that changed");
+ require(g_tft.prints.size()==1,"only the value that changed may be redrawn");
+ require(g_tft.prints[0]=="7","and it must be that value");
 }
 
 

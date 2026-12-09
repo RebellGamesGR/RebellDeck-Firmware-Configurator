@@ -1,6 +1,21 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.36
+# RebellDeck Firmware Configurator v2.0.0-beta.37
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.37
+
+Diagnostics was the one screen I had left in the old style — you were right to notice. It
+now belongs to the same family.
+
+- **Labelled values in a column.** Slave state in its colour, age, I2C error count, worst
+  loop time and frame count, each with its label in grey and its value in white.
+- **The six fader readings side by side**, raw and mapped, which is where a wiring fault
+  actually shows. Buttons as a compact word, then the sixteen keys as a grid.
+- **It is still the live page**, so it keeps its pacing and its cached cells: only the
+  values that change repaint, and the case still fails if one counter redraws another.
+- Verified: 66 master cases and a clean ARM compile, version stamp 2.0.37.
+
+Flash the master. That closes the visual pass on all four screens and the menu.
 
 ## What's New in v2.0.0-beta.36
 

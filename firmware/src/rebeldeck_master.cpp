@@ -1377,7 +1377,6 @@ void MasterApp::render()
 	const bool menuChanged = !hasRenderedMainUi_ || lastRenderedMenuOpen_ != menuOpen_;
 	if (viewChanged) {
 		g_tft.fillScreen(ST77XX_BLACK);
-		diagCacheInvalid_ = true; // the glass is blank: every cached row is stale
 		statusLineCache_[0] = 0;
 		lastSelfTestBadge_ = !selfTestMode_;
 		invalidateCells();
@@ -1665,92 +1664,89 @@ void MasterApp::renderDetailView()
 
 void MasterApp::renderDiagnosticsView()
 {
+	// The bring-up page in the same language as the rest: a titled header, labelled values
+	// in a column, and the raw readings where a person testing a board wants them. It is
+	// still the only page that repaints while it is being watched, so it is paced and every
+	// region is a cached cell.
 	lastDiagnosticsRepaintAt_ = millis();
-	if (diagCacheInvalid_) {
-		memset(diagRowCache_, 0, sizeof(diagRowCache_));
-		diagKeypadMask_ = 0xFFFF;
-		diagCacheInvalid_ = false;
+	const int16_t width = int16_t(Config::kDisplayWidth);
+	char buffer[40];
+	char value[24];
+
+	g_tft.setTextSize(2);
+	paintCell(0, 6, 12, int16_t(width - 120), 18, 0x2DE7, "DIAGNOSTICS");
+	g_tft.setTextSize(1);
+	paintCell(64, int16_t(width - 66), 14, 60, 10, 0x8410, "BRING-UP");
+	if (cellValues_[61] != 1) {
+		cellValues_[61] = 1;
+		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
 	}
 
-	constexpr int16_t kWidth = int16_t(Config::kDisplayWidth);
-	char buffer[40];
+	const uint16_t dim = 0x8410;
+	const uint16_t white = 0xE71C;
 
-	// Draw a row only when its text differs from what is already on the glass. Clearing
-	// and redrawing the whole page four times a second still flickered, because every
-	// band went black before its text arrived - and most of these values never change.
-	const auto row = [&](uint8_t index, int16_t x, int16_t y, int16_t w, uint16_t colour) {
-		if (strcmp(diagRowCache_[index], buffer) == 0) return;
-		strncpy(diagRowCache_[index], buffer, sizeof(diagRowCache_[0]) - 1);
-		diagRowCache_[index][sizeof(diagRowCache_[0]) - 1] = '\0';
-		g_tft.fillRect(x, int16_t(y - 2), w, 13, ST77XX_BLACK);
-		g_tft.setTextColor(colour);
-		g_tft.setCursor(x, y);
-		g_tft.print(buffer);
-	};
+	// Left: the link, in a column of labelled values.
+	paintCell(1, 8, 40, 44, 9, dim, "SLAVE");
+	paintCell(2, 60, 40, 70, 9, slaveOnline_ ? 0x5D0A : 0xF8A5, slaveOnline_ ? "ONLINE" : "OFFLINE");
 
-	g_tft.setTextSize(1);
-
-	snprintf(buffer, sizeof(buffer), "View 4  Bring-up Diagnostics");
-	row(0, 8, 8, kWidth, ST77XX_WHITE);
-
-	snprintf(buffer, sizeof(buffer), "%s", slaveOnline_ ? "Slave ONLINE" : "Slave OFFLINE");
-	row(1, 8, 28, 108, slaveOnline_ ? ST77XX_GREEN : ST77XX_RED);
-
-	snprintf(buffer, sizeof(buffer), "HB %u", unsigned(lastSlaveHeartbeat_));
-	row(2, 120, 28, 116, ST77XX_WHITE);
-
-	snprintf(buffer, sizeof(buffer), "Age %lu ms",
+	snprintf(buffer, sizeof(buffer), "%lu ms",
 		 slaveOnline_ ? (unsigned long)(millis() - lastSlaveSeenAt_) : 0UL);
-	row(3, 8, 44, 108, ST77XX_WHITE);
+	paintCell(3, 8, 58, 44, 9, dim, "AGE");
+	paintCell(4, 60, 58, 80, 9, white, buffer);
 
-	snprintf(buffer, sizeof(buffer), "I2C Err %u", unsigned(slavePollErrors_));
-	row(4, 120, 44, 116, ST77XX_WHITE);
+	snprintf(buffer, sizeof(buffer), "%u", unsigned(slavePollErrors_));
+	paintCell(5, 8, 76, 44, 9, dim, "I2C ERR");
+	paintCell(6, 60, 76, 60, 9, slavePollErrors_ ? 0xF8A5 : white, buffer);
 
+	snprintf(buffer, sizeof(buffer), "%lu us", (unsigned long)loopMaxUs_);
+	paintCell(7, 8, 94, 44, 9, dim, "LOOP MAX");
+	paintCell(8, 60, 94, 80, 9, white, buffer);
+
+	snprintf(buffer, sizeof(buffer), "%lu", (unsigned long)frames_);
+	paintCell(9, 8, 112, 44, 9, dim, "FRAMES");
+	paintCell(10, 60, 112, 80, 9, white, buffer);
+
+	// Right: the six fader readings, raw and mapped, which is what a wiring fault shows in.
 	for (uint8_t i = 0; i < 3; ++i) {
-		snprintf(buffer, sizeof(buffer), "M%u %u -> %u  %u-%u", unsigned(i + 1),
-			 unsigned(localFaderFiltered_[i]), unsigned(state_.faders[i]),
-			 unsigned(faderMin_[i]), unsigned(faderMax_[i]));
-		row(uint8_t(5 + i), 8, int16_t(68 + i * 14), 112, ST77XX_WHITE);
+		snprintf(buffer, sizeof(buffer), "M%u %u>%u", unsigned(i + 1),
+			 unsigned(localFaderFiltered_[i]), unsigned(state_.faders[i]));
+		paintCell(uint8_t(11 + i), 8, int16_t(136 + i * 14), 120, 9, dim, buffer);
 
 		if (faderValid_[i + 3]) {
-			snprintf(buffer, sizeof(buffer), "S%u %u -> %u", unsigned(i + 4),
+			snprintf(buffer, sizeof(buffer), "S%u %u>%u", unsigned(i + 4),
 				 unsigned(slaveState_.faders[i]), unsigned(state_.faders[i + 3]));
 		} else {
 			snprintf(buffer, sizeof(buffer), "S%u ---", unsigned(i + 4));
 		}
-		row(uint8_t(8 + i), 120, int16_t(68 + i * 14), 116, ST77XX_WHITE);
+		paintCell(uint8_t(14 + i), 146, int16_t(136 + i * 14), 120, 9, dim, buffer);
 	}
 
-	snprintf(buffer, sizeof(buffer), "Buttons %c%c%c%c%c%c",
+	// Buttons as a compact word, then the sixteen keys as a grid.
+	snprintf(buffer, sizeof(buffer), "BTN %c%c%c%c%c%c",
 		 buttonPressed_[0] ? '1' : '0', buttonPressed_[1] ? '1' : '0',
 		 buttonPressed_[2] ? '1' : '0', buttonPressed_[3] ? '1' : '0',
 		 buttonPressed_[4] ? '1' : '0', buttonPressed_[5] ? '1' : '0');
-	row(11, 8, 118, kWidth, ST77XX_WHITE);
+	paintCell(17, 8, 190, int16_t(width - 16), 9, white, buffer);
 
-	snprintf(buffer, sizeof(buffer), "Keys");
-	row(12, 8, 136, 36, ST77XX_WHITE);
-
-	// The grid is sixteen filled cells, so it only needs redrawing when the mask moves.
+	paintCell(18, 8, 206, 30, 9, dim, "KEY");
+	const int16_t gridX = 40;
+	const int16_t gridY = 204;
 	uint16_t mask = 0;
 	for (uint8_t i = 0; i < 16; ++i)
 		if (keypadPressed_[i]) mask |= uint16_t(1U << i);
 	if (mask != diagKeypadMask_) {
 		diagKeypadMask_ = mask;
 		for (uint8_t i = 0; i < 16; ++i) {
-			const int16_t x = 48 + (i % 4) * 20;
-			const int16_t y = 130 + (i / 4) * 20;
-			g_tft.fillRect(x, y, 14, 14, keypadPressed_[i] ? ST77XX_GREEN : 0x3186);
+			const int16_t x = int16_t(gridX + (i % 8) * 16);
+			const int16_t y = int16_t(gridY + (i / 8) * 15);
+			g_tft.fillRect(x, y, 13, 12, keypadPressed_[i] ? 0x5D0A : 0x2104);
 		}
 	}
 
-	snprintf(buffer, sizeof(buffer), "Loop max %lu us  %lu frames",
-		 (unsigned long)loopMaxUs_, (unsigned long)frames_);
-	row(13, 8, 200, kWidth, ST77XX_YELLOW);
-
-	snprintf(buffer, sizeof(buffer), "Use to verify faders/buttons/keypad/I2C");
-	row(14, 8, 222, kWidth, ST77XX_CYAN);
-
-	g_tft.setTextColor(ST77XX_WHITE);
+	if (cellValues_[63] != 1) {
+		cellValues_[63] = 1;
+		g_tft.drawFastHLine(8, 224, int16_t(width - 16), 0x2104);
+	}
 }
 
 void MasterApp::renderStatusIcons()

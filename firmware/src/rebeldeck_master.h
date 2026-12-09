@@ -180,9 +180,7 @@ private:
 	/** The diagnostics page compares each row with what is already on the glass and
 	 *  draws only the rows that changed: a full repaint of a live page always flickers,
 	 *  however fast the bus is. Invalidated whenever the screen is cleared. */
-	char diagRowCache_[15][40] = {};
 	uint16_t diagKeypadMask_ = 0xFFFF;
-	bool diagCacheInvalid_ = true;
 	/** The top status strip is drawn on every render too, so it is cached for the same
 	 *  reason: comparing text is cheaper than flashing a band of the panel. */
 	char statusLineCache_[32] = {};
