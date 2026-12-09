@@ -1,6 +1,19 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.32
+# RebellDeck Firmware Configurator v2.0.0-beta.33
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.33
+
+The mixer is laid out for the panel you actually have — 280 by 240 in landscape, not the
+square 240 I designed against. Every position is now derived from the reported width, so
+the six channels fill the screen instead of crowding its left side.
+
+- **No fixed width anywhere in the layout.** Columns divide whatever width the panel
+  reports, the rule under the header spans it, and the footer sits at its right edge.
+- Verified: 65 master cases and a clean ARM compile; the installer carries the change.
+
+Flash the master and look again. Config menu, status and detail follow, each measured
+against the same landscape.
 
 ## What's New in v2.0.0-beta.32
 

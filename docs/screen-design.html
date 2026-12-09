@@ -16,7 +16,7 @@
 
   /* The deck's panel: 240x240, doubled for the chat. */
   .screen {
-    width: 480px; height: 480px;
+    width: 560px; height: 480px;
     background: #000;
     border-radius: 6px;
     border: 1px solid #24262b;
@@ -24,7 +24,7 @@
     overflow: hidden;
     font-family: "Consolas", ui-monospace, monospace;
   }
-  .screen > .inner { position: absolute; inset: 0; transform: scale(2); transform-origin: top left; width: 240px; height: 240px; }
+  .screen > .inner { position: absolute; inset: 0; transform: scale(2); transform-origin: top left; width: 280px; height: 240px; }
 
   /* --- status strip, 10px, drawn on every view ---------------------------- */
   .status { height: 10px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 6px; color: #9aa0a6; letter-spacing: .04em; }
@@ -76,7 +76,7 @@
 <body>
 <div class="wrap">
   <div class="item">
-    <div class="caption">Mixer — levels</div>
+    <div class="caption">Mixer — 280 × 240, as the panel draws it</div>
     <div class="screen"><div class="inner">
       <div class="status">
         <span>USB <b class="dot">Y</b> &nbsp;OBS <b class="warn">?</b> &nbsp;SLV <b class="dot">Y</b></span>

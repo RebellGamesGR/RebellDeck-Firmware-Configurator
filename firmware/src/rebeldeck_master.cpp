@@ -1488,35 +1488,40 @@ void MasterApp::renderSplash()
 void MasterApp::renderMixerView()
 {
 	// A monitor, not a diagnostic: six troughs, their channel numbers, their levels and
-	// a word for the mute state, laid out so the eye can find a channel without reading.
+	// a word for the mute state, laid out across whatever width the panel reports. The
+	// panel is 280x240 in landscape, not square, so nothing may assume a fixed width.
+	const int16_t width = int16_t(Config::kDisplayWidth);
+	const int16_t columnW = int16_t((width - 8) / 6);
 	char buffer[40];
 
 	g_tft.setTextSize(2);
-	paintCell(0, 6, 12, 170, 18, 0x2DE7 /* cyan */, "LEVELS");
+	paintCell(0, 6, 12, int16_t(width - 80), 18, 0x2DE7 /* cyan */, "LEVELS");
 	g_tft.setTextSize(1);
-	paintCell(64, 168, 14, 68, 10, 0x8410, "6 CHANNELS");
+	paintCell(64, int16_t(width - 66), 14, 60, 10, 0x8410, "6 CHANNELS");
 
 	// The rule under the header is drawn once and belongs to the frame, not to a value.
 	if (cellValues_[61] != 1) {
 		cellValues_[61] = 1;
-		g_tft.drawFastHLine(6, 32, 228, 0x0A7A);
+		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
 	}
 
 	for (uint8_t i = 0; i < 6; ++i) {
-		const int16_t x = int16_t(4 + i * 39);
+		const int16_t x = int16_t(4 + i * columnW);
+		const int16_t troughX = int16_t(x + (columnW - 22) / 2);
+
 		snprintf(buffer, sizeof(buffer), "F%u", unsigned(i + 1));
-		paintCell(uint8_t(1 + i), int16_t(x + 12), 36, 22, 9, 0x8410, buffer);
+		paintCell(uint8_t(1 + i), int16_t(troughX + 4), 36, 22, 9, 0x8410, buffer);
 
 		const uint8_t troughSlot = uint8_t(7 + i);
 		if (cellValues_[troughSlot] != 1) {
 			cellValues_[troughSlot] = 1;
-			g_tft.drawRect(int16_t(x + 8), 46, 22, 104, 0x4208);
-			g_tft.fillRect(int16_t(x + 9), 47, 20, 102, ST77XX_BLACK);
+			g_tft.drawRect(troughX, 46, 22, 104, 0x4208);
+			g_tft.fillRect(int16_t(troughX + 1), 47, 20, 102, ST77XX_BLACK);
 		}
-		paintBar(uint8_t(13 + i), int16_t(x + 10), 48, 18, 100, state_.faders[i], 0x2DE7);
+		paintBar(uint8_t(13 + i), int16_t(troughX + 2), 48, 18, 100, state_.faders[i], 0x2DE7);
 
 		snprintf(buffer, sizeof(buffer), "%u", unsigned(state_.faders[i]));
-		paintCell(uint8_t(19 + i), int16_t(x + 10), 152, 22, 9, ST77XX_WHITE, buffer);
+		paintCell(uint8_t(19 + i), int16_t(troughX + 2), 152, 22, 9, ST77XX_WHITE, buffer);
 
 		// One word for the mute state, in a box, so the colour alone is not the only cue.
 		const bool known = muteFeedbackKnown_[i];
@@ -1525,20 +1530,19 @@ void MasterApp::renderMixerView()
 		snprintf(buffer, sizeof(buffer), "%s", !known ? "?" : (muted ? "MUTE" : "LIVE"));
 		const uint8_t chipSlot = uint8_t(25 + i);
 		if (cellChanged(chipSlot, buffer)) {
-			const int16_t chipY = 166;
-			const int16_t chipW = int16_t(!known ? 10 : 26);
-			const int16_t chipX = int16_t(x + 20 - chipW / 2);
-			g_tft.fillRect(chipX, chipY, chipW, 11, ST77XX_BLACK);
-			g_tft.drawRect(chipX, chipY, chipW, 11, colour);
+			const int16_t chipW = int16_t(!known ? 10 : 28);
+			const int16_t chipX = int16_t(x + (columnW - chipW) / 2);
+			g_tft.fillRect(chipX, 166, chipW, 11, ST77XX_BLACK);
+			g_tft.drawRect(chipX, 166, chipW, 11, colour);
 			g_tft.setTextColor(colour);
-			g_tft.setCursor(int16_t(chipX + 2), int16_t(chipY + 2));
+			g_tft.setCursor(int16_t(chipX + 2), 168);
 			g_tft.print(buffer);
 		}
 	}
 
 	g_tft.setTextSize(1);
-	paintCell(62, 6, 222, 110, 10, 0x6B4D, "VIEW 1 / 4");
-	paintCell(63, 168, 222, 68, 10, 0x6B4D, "HOLD: MENU");
+	paintCell(62, 6, 222, 80, 10, 0x6B4D, "VIEW 1 / 4");
+	paintCell(63, int16_t(width - 66), 222, 60, 10, 0x6B4D, "HOLD: MENU");
 }
 
 void MasterApp::renderStatusView()
