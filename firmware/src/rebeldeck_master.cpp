@@ -1279,7 +1279,10 @@ void MasterApp::syncSlaveCommand()
 	slaveCommand_.effectSpeed = preset.effectSpeed;
 	slaveCommand_.staticColor = preset.staticColor;
 
-	if (!obsStateKnown_) {
+	// Only the OBS mode depends on OBS. Overriding every mode when no feedback has
+	// arrived made the wheel, the ripple and a chosen static colour do nothing at all —
+	// which is exactly what a deck with no OBS running looked like.
+	if (!obsStateKnown_ && preset.rgbMode == RgbMode::ObsStatus) {
 		slaveCommand_.rgbMode = uint8_t(RgbMode::StaticColor);
 		slaveCommand_.staticColor = 0x00040410UL;
 		return;

@@ -1,6 +1,25 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.28
+# RebellDeck Firmware Configurator v2.0.0-beta.29
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.29
+
+The aRGB strip now does what you ask it to. With no OBS running, the master was forcing
+every preset onto a quiet static colour, so the wheel, the ripple, a chosen static
+colour and the effect speed all did nothing — the mode you picked never reached the
+slave.
+
+- **Only the OBS mode depends on OBS.** That one mode still degrades to a quiet static
+  colour when no feedback has arrived, which is honest: it has nothing to show. Every
+  other mode is yours, and its speed travels with it.
+- **If the effect looks dim, that is the power ceiling, not the effect.** The ceiling
+  defaults to thirty percent of full brightness to keep a seventeen-pixel strip inside
+  the USB budget; raise it in Deck Settings and the wheel brightens.
+- Verified: 63 master cases, one new, which requires all four modes and the speed to
+  reach the slave with no OBS, the OBS mode to fall back without feedback and to be
+  obeyed with it, plus a clean ARM compile.
+
+Flash both boards: the firmware changed.
 
 ## What's New in v2.0.0-beta.28
 
