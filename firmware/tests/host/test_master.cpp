@@ -702,18 +702,19 @@ static bool hasCc(const std::vector<uint8_t> &v, uint8_t control, uint8_t value)
 
 // The settings the on-device menu edits, arriving from the host on channel 16.
 static uint8_t settingsChecksum(const uint8_t *payload){
- uint8_t v=0;for(int i=0;i<7;++i)v^=payload[i]&0x7F;return v&0x7F;
+ uint8_t v=0;for(size_t i=0;i<RebelDeckSettings::kPayloadBytes-1;++i)v^=payload[i]&0x7F;return v&0x7F;
 }
 static void sendSettingsFrame(MasterApp&a,const uint8_t *values){
+ const size_t payload = RebelDeckSettings::kPayloadBytes;
  a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
- for(int i=0;i<7;++i)a.handleControl(16,RebelDeckSettings::kDataControl,values[i]);
+ for(size_t i=0;i<payload-1;++i)a.handleControl(16,RebelDeckSettings::kDataControl,values[i]);
  a.handleControl(16,RebelDeckSettings::kDataControl,settingsChecksum(values));
  a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
 }
 
 void settings_write_applies_and_saves(){
  MasterApp a;init(a);
- const uint8_t values[8]={5,2,50,40,60,1,20,0};
+ const uint8_t values[11]={5,2,50,40,60,1,20,127,0,64,0};
  sendSettingsFrame(a,values);
  PresetImage &p=a.presetStore_.currentPreset();
  require(p.midiMap.channel==5,"the MIDI channel must follow the host");
@@ -723,6 +724,8 @@ void settings_write_applies_and_saves(){
  require(p.rgbPowerLimitPercent==60,"the power ceiling must be stored as given");
  require(p.rgbMode==RgbMode(1),"the RGB mode must follow the host");
  require(p.effectSpeed==20,"the effect speed must follow the host");
+ // A data byte holds seven bits, so 127 red stretches to 255 and 64 blue to 128.
+ require(p.staticColor==0xFF0080UL,"the static colour must arrive, stretched to eight bits");
  // and the deck answers so the host is not guessing
  require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,0),"an accepted frame must be acknowledged");
 }
@@ -731,15 +734,15 @@ void settings_write_refuses_what_it_cannot_hold(){
  MasterApp a;init(a);
  const uint8_t before=a.presetStore_.currentPreset().midiMap.channel;
  // a corrupted checksum
- uint8_t values[8]={9,1,50,40,60,1,20,0};
+ uint8_t values[11]={9,1,50,40,60,1,20,10,20,30,0};
  sendSettingsFrame(a,values);
- uint8_t bad[8]={9,1,50,40,60,1,20,0};bad[7]=(settingsChecksum(bad)+1)&0x7F;
+ uint8_t bad[11]={9,1,50,40,60,1,20,10,20,30,0};bad[10]=(settingsChecksum(bad)+1)&0x7F;
  a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
- for(int i=0;i<8;++i)a.handleControl(16,RebelDeckSettings::kDataControl,bad[i]);
+ for(size_t i=0;i<RebelDeckSettings::kPayloadBytes;++i)a.handleControl(16,RebelDeckSettings::kDataControl,bad[i]);
  a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
  require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,2),"a bad checksum must be refused");
  // an out-of-range channel
- const uint8_t nonsense[8]={0,1,50,40,60,1,20,0};
+ const uint8_t nonsense[11]={0,1,50,40,60,1,20,10,20,30,0};
  sendSettingsFrame(a,nonsense);
  require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,3),"channel zero must be refused as out of range");
  // neither reached the preset beyond the one good frame
@@ -751,16 +754,17 @@ void settings_read_returns_the_current_values(){
  MasterApp a;init(a);
  PresetImage &p=a.presetStore_.currentPreset();
  p.midiMap.channel=7;p.startupView=ViewId(3);p.displayBrightness=255;p.rgbBrightness=51;
- p.rgbPowerLimitPercent=80;p.rgbMode=RgbMode(4);p.effectSpeed=99;
+ p.rgbPowerLimitPercent=80;p.rgbMode=RgbMode(4);p.effectSpeed=39;p.staticColor=0xFF8040UL;
  g_usbMidi.tx.clear();
  a.handleControl(16,RebelDeckSettings::kReadControl,0x7F);
  std::vector<uint8_t> bytes;
  for(size_t i=0;i+2<g_usbMidi.tx.size();++i)
   if(g_usbMidi.tx[i]==0xBF&&g_usbMidi.tx[i+1]==RebelDeckSettings::kByteControl)bytes.push_back(g_usbMidi.tx[i+2]);
- require(bytes.size()==8,"the deck must answer with a whole payload");
+ require(bytes.size()>=RebelDeckSettings::kPayloadBytes,"the deck must answer with a whole payload");
  require(bytes[0]==7&&bytes[1]==3&&bytes[2]==100&&bytes[3]==20,"the reply must describe what it holds");
- require(bytes[4]==80&&bytes[5]==4&&bytes[6]==99,"and the rest of it");
- require(bytes[7]==settingsChecksum(bytes.data()),"with a checksum the host can check");
+ require(bytes[4]==80&&bytes[5]==4&&bytes[6]==39,"and the rest of it");
+ require(bytes[7]==127&&bytes[8]==63&&bytes[9]==31,"the static colour, back to seven bits");
+ require(bytes[10]==settingsChecksum(bytes.data()),"with a checksum the host can check");
 }
 
 

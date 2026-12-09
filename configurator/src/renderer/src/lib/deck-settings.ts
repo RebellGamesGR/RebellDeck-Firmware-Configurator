@@ -27,7 +27,7 @@ export const SETTINGS_READ_CONTROL = 0x62
 export const SETTINGS_BYTE_CONTROL = 0x63
 export const SETTINGS_ACK_CONTROL = 0x64
 export const SETTINGS_CHANNEL = 15
-export const SETTINGS_PAYLOAD_BYTES = 8
+export const SETTINGS_PAYLOAD_BYTES = 11
 
 export type DeckSettings = {
   midiChannel: number
@@ -37,9 +37,11 @@ export type DeckSettings = {
   rgbPowerLimitPercent: number
   rgbMode: number
   effectSpeed: number
+  /** The base colour: what Static shows, and what Chase, Sparkle and Breath are built from. */
+  staticColor: string
 }
 
-export const RGB_MODES = ['Off', 'Static', 'Effects', 'Ripple', 'OBS status'] as const
+export const RGB_MODES = ['Off', 'Static', 'Effects', 'Ripple', 'OBS status', 'Wipe', 'Chase', 'Sparkle', 'Breath'] as const
 export const VIEW_NAMES = ['Mixer', 'Status', 'Detail', 'Diagnostics'] as const
 
 export const ACK_MEANINGS: Record<number, string> = {
@@ -76,7 +78,8 @@ export function settingsProblems(settings: DeckSettings): string[] {
     settings.rgbPowerLimitPercent >= 10 && settings.rgbPowerLimitPercent <= 100,
     'The RGB power ceiling must be 10-100 percent: below ten the strip looks broken rather than dim.',
   )
-  add(settings.rgbMode >= 0 && settings.rgbMode <= 4, 'RGB mode must be one of the five modes.')
+  add(settings.rgbMode >= 0 && settings.rgbMode <= 8, 'RGB mode must be one of the nine modes.')
+  add(/^#[0-9a-fA-F]{6}$/.test(settings.staticColor), 'The colour must be six hex digits.')
   add(
     settings.effectSpeed >= 1 && settings.effectSpeed <= 40,
     'Effect speed must be 1-40 — the range the deck animates.',
@@ -88,7 +91,26 @@ function checksum(payload: number[]): number {
   return payload.slice(0, SETTINGS_PAYLOAD_BYTES - 1).reduce((acc, byte) => acc ^ (byte & 0x7f), 0) & 0x7f
 }
 
+/** A hex colour to the three 7-bit channels the wire has room for. */
+export function hexToChannels(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  const value = parseInt(clean.length === 3
+    ? clean.split('').map((c) => c + c).join('')
+    : clean, 16)
+  const r = (value >> 16) & 0xff
+  const g = (value >> 8) & 0xff
+  const b = value & 0xff
+  return [Math.round((r * 127) / 255), Math.round((g * 127) / 255), Math.round((b * 127) / 255)]
+}
+
+/** The inverse: three 7-bit channels back to #rrggbb, stretched to eight bits. */
+export function channelsToHex(r: number, g: number, b: number): string {
+  const expand = (value: number) => Math.min(255, Math.round((value * 255) / 127))
+  return `#${[expand(r), expand(g), expand(b)].map((v) => v.toString(16).padStart(2, '0')).join('')}`
+}
+
 export function buildSettingsPayload(settings: DeckSettings): number[] {
+  const [r, g, b] = hexToChannels(settings.staticColor)
   const payload = [
     settings.midiChannel & 0x7f,
     settings.startupView & 0x7f,
@@ -97,6 +119,9 @@ export function buildSettingsPayload(settings: DeckSettings): number[] {
     settings.rgbPowerLimitPercent & 0x7f,
     settings.rgbMode & 0x7f,
     settings.effectSpeed & 0x7f,
+    r & 0x7f,
+    g & 0x7f,
+    b & 0x7f,
   ]
   payload.push(checksum(payload))
   return payload
@@ -114,6 +139,7 @@ export function decodeSettingsPayload(bytes: number[]): DeckSettings | null {
     rgbPowerLimitPercent: data[4],
     rgbMode: data[5],
     effectSpeed: data[6],
+    staticColor: channelsToHex(data[7], data[8], data[9]),
   }
 }
 

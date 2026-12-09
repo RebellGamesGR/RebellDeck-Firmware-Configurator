@@ -85,6 +85,14 @@ const char *rgbModeName(RgbMode mode)
 			return "Ripple";
 		case RgbMode::ObsStatus:
 			return "OBS";
+		case RgbMode::Wipe:
+			return "Wipe";
+		case RgbMode::Chase:
+			return "Chase";
+		case RgbMode::Sparkle:
+			return "Sparkle";
+		case RgbMode::Breath:
+			return "Breath";
 		default:
 			return "Unknown";
 	}
@@ -825,6 +833,12 @@ void MasterApp::handleSettingsWrite(const uint8_t *payload, size_t size)
 	preset.rgbPowerLimitPercent = payload[uint8_t(Field::RgbPowerLimitPercent)];
 	preset.rgbMode = RgbMode(payload[uint8_t(Field::RgbMode)]);
 	preset.effectSpeed = payload[uint8_t(Field::EffectSpeed)];
+	// A data byte holds seven bits, so a channel travels 0-127 and is stretched to the
+	// 0-255 the strip uses. Without the stretch every colour would arrive at half.
+	const auto channel8 = [](uint8_t value) { return uint8_t(uint16_t(value & 0x7F) * 255U / 127U); };
+	preset.staticColor = (uint32_t(channel8(payload[uint8_t(Field::ColorR)])) << 16) |
+			     (uint32_t(channel8(payload[uint8_t(Field::ColorG)])) << 8) |
+			     uint32_t(channel8(payload[uint8_t(Field::ColorB)]));
 
 	// The LED path reads the preset every pass, so the change is visible at once; the
 	// backlight and the slave's strip values have to be pushed.
@@ -850,6 +864,10 @@ void MasterApp::sendSettings()
 	payload[uint8_t(Field::RgbPowerLimitPercent)] = preset.rgbPowerLimitPercent;
 	payload[uint8_t(Field::RgbMode)] = uint8_t(preset.rgbMode);
 	payload[uint8_t(Field::EffectSpeed)] = preset.effectSpeed;
+	const auto channel7 = [](uint32_t value) { return uint8_t(value * 127U / 255U) & 0x7F; };
+	payload[uint8_t(Field::ColorR)] = channel7((preset.staticColor >> 16) & 0xFF);
+	payload[uint8_t(Field::ColorG)] = channel7((preset.staticColor >> 8) & 0xFF);
+	payload[uint8_t(Field::ColorB)] = channel7(preset.staticColor & 0xFF);
 	payload[kPayloadBytes - 1] = checksum(payload);
 
 	// The marker restarts the host's buffer, so one lost message costs one reply.
@@ -2085,8 +2103,8 @@ void MasterApp::handleMenuRotation(int8_t delta)
 			break;
 		case 8: {
 			int mode = int(preset.rgbMode) + delta;
-			if (mode < 0) mode = int(RgbMode::ObsStatus);
-			if (mode > int(RgbMode::ObsStatus)) mode = 0;
+			if (mode < 0) mode = int(kRgbModeMax);
+			if (mode > int(kRgbModeMax)) mode = 0;
 			preset.rgbMode = RgbMode(mode);
 			slaveCommand_.rgbMode = uint8_t(preset.rgbMode);
 			break;

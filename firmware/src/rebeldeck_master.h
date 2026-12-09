@@ -44,7 +44,7 @@ private:
 	void sendSettings();
 	bool settingsWriteActive_ = false;
 	uint8_t settingsLength_ = 0;
-	uint8_t settingsBuffer_[8] = {};
+	uint8_t settingsBuffer_[11] = {};
 	/** Send the table the deck is actually driving, so the app need not guess. */
 	void sendPinTable();
 	void sendPinWriteAck(uint8_t status);

@@ -39,7 +39,7 @@ inline constexpr uint8_t kReadControl = 0x62;
 inline constexpr uint8_t kByteControl = 0x63;
 inline constexpr uint8_t kAckControl = 0x64;
 
-inline constexpr size_t kPayloadBytes = 8; // 7 values + checksum
+inline constexpr size_t kPayloadBytes = 11; // 10 values + checksum
 
 enum class Field : uint8_t {
 	MidiChannel = 0,
@@ -49,6 +49,11 @@ enum class Field : uint8_t {
 	RgbPowerLimitPercent = 4,
 	RgbMode = 5,
 	EffectSpeed = 6,
+	// The static colour, as its three channels: what the strip shows for Static, Chase,
+	// Sparkle and Breath, and the base every effect is scaled from.
+	ColorR = 7,
+	ColorG = 8,
+	ColorB = 9,
 };
 
 enum class Result : uint8_t {
@@ -87,7 +92,9 @@ inline bool valid(const uint8_t *payload)
 	// The ceiling exists to keep a 17-pixel strip inside the USB budget; below ten
 	// percent the deck would look broken rather than dim.
 	if (power < 10 || power > 100) return false;
-	if (mode > 4) return false;
+	// 8 is the last effect (kRgbModeMax in rebeldeck_types.h): Off, Static, Effects,
+	// Ripple, OBS, Wipe, Chase, Sparkle, Breath.
+	if (mode > 8) return false;
 	// The slave clamps its own copy, but the app should not offer a speed the effect code
 	// treats as out of range: 1 to 40 is what the menu offers and what it animates.
 	if (speed < 1 || speed > 40) return false;

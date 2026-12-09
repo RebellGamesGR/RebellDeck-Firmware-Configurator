@@ -50,6 +50,9 @@ private:
 	uint16_t pinsRevision_ = 0;
 	/** The pin the strip is currently built on, so a moved one is rebuilt once. */
 	uint8_t stripPin_ = 255;
+	/** Sparkle keeps its own decay counters, one per pixel, and a small generator. */
+	uint8_t sparkle_[256] = {}; // one decay counter per pixel; the strip is capped well below this
+	uint32_t sparkleRng_ = 0x1234567;
 	uint8_t heartbeat_ = 0;
 	bool masterLinked_ = false;
 	uint32_t lastMasterSeenAt_ = 0;

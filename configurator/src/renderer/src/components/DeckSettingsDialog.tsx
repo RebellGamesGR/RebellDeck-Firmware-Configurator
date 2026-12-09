@@ -30,6 +30,7 @@ const DEFAULTS: DeckSettings = {
   rgbPowerLimitPercent: 40,
   rgbMode: 3,
   effectSpeed: 20,
+  staticColor: '#4040ff',
 }
 
 type Source = 'deck' | 'sent' | 'defaults'
@@ -243,6 +244,23 @@ export function DeckSettingsDialog({
                 max={127}
                 onChange={(value) => setSettings({ ...settings, effectSpeed: value })}
               />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs font-medium">Colour</Label>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={settings.staticColor}
+                onChange={(event) => setSettings({ ...settings, staticColor: event.target.value })}
+                className="h-9 w-14 cursor-pointer rounded border border-border bg-transparent p-0.5"
+                aria-label="Base colour"
+              />
+              <span className="font-mono text-xs text-muted-foreground">{settings.staticColor.toUpperCase()}</span>
+              <span className="text-[11px] text-muted-foreground">
+                Static shows it; Chase, Sparkle and Breath are built from it.
+              </span>
             </div>
           </div>
 

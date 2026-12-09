@@ -238,6 +238,34 @@ void SlaveApp::renderRgb()
 	g_strip.clear();
 	g_strip.setPixelColor(Config::kSacrificialLedIndex, 0);
 
+	const RgbMode mode = RgbMode(command.rgbMode);
+	const uint8_t speed = std::max<uint8_t>(command.effectSpeed, 1);
+	const uint32_t tick = millis() / speed;
+	const uint8_t pixelCount = uint8_t(Config::kWs2812Count);
+
+	// Sparkle: one pixel at a time lighting up and fading out, over a dim base. The
+	// counters are per pixel so a spark lives for a few frames rather than one.
+	if (mode == RgbMode::Sparkle) {
+		for (uint8_t i = 0; i < Config::kWs2812Count; ++i)
+			if (sparkle_[i] > 0) --sparkle_[i];
+		sparkleRng_ ^= sparkleRng_ << 13;
+		sparkleRng_ ^= sparkleRng_ >> 17;
+		sparkleRng_ ^= sparkleRng_ << 5;
+		if ((sparkleRng_ & 0x03) == 0 && pixelCount > 0)
+			sparkle_[uint8_t(sparkleRng_ >> 9) % pixelCount] = 5;
+	}
+
+	// Breath: the whole strip rising and falling, one cycle every few seconds at speed 20.
+	uint8_t breathPercent = 100;
+	if (mode == RgbMode::Breath) {
+		const uint8_t phase = uint8_t(tick * 6U);
+		const uint8_t level = phase < 128 ? uint8_t(phase * 2) : uint8_t((255 - phase) * 2);
+		breathPercent = uint8_t(uint16_t(level) * 100U / 255U);
+	}
+
+	// Chase: one key lit in the chosen colour walking around the ring.
+	const uint8_t chasePos = uint8_t(tick % (Config::kKeypadLedCount ? Config::kKeypadLedCount : 1));
+
 	for (uint8_t keyIndex = 0; keyIndex < Config::kKeypadLedCount; ++keyIndex) {
 		uint32_t color = 0;
 		const uint8_t ledIndex = Config::kKeyToLedIndex[keyIndex];
@@ -250,11 +278,27 @@ void SlaveApp::renderRgb()
 				color = command.staticColor;
 				break;
 			case RgbMode::Effects: {
-				const uint8_t hue =
-					uint8_t((millis() / std::max<uint8_t>(command.effectSpeed, 1)) + ledIndex * 10);
+				const uint8_t hue = uint8_t(tick + ledIndex * 10);
 				color = g_strip.gamma32(g_strip.ColorHSV(uint16_t(hue) * 256U));
 				break;
 			}
+			case RgbMode::Wipe: {
+				// The same wheel, but every pixel shares one hue: a colour that washes
+				// across the whole strip instead of a gradient along it.
+				const uint8_t hue = uint8_t(tick);
+				color = g_strip.gamma32(g_strip.ColorHSV(uint16_t(hue) * 256U));
+				break;
+			}
+			case RgbMode::Chase:
+				color = keyIndex == chasePos ? command.staticColor : scaleColor(command.staticColor, 10);
+				break;
+			case RgbMode::Sparkle:
+				color = (sparkle_[ledIndex] > 0) ? g_strip.gamma32(0x00ffffffUL)
+								 : scaleColor(command.staticColor, 12);
+				break;
+			case RgbMode::Breath:
+				color = scaleColor(command.staticColor, breathPercent);
+				break;
 			case RgbMode::Ripple:
 				color = (rippleMask_ & uint16_t(1U << keyIndex)) ? 0x003040ffUL : 0x00000000UL;
 				break;
@@ -353,7 +397,7 @@ void SlaveApp::onCommandReceived(int length)
 	if (candidate.powerLimitPercent > 100) candidate.powerLimitPercent = 100;
 	if (candidate.effectSpeed < 1) candidate.effectSpeed = 1;
 	if (candidate.effectSpeed > 40) candidate.effectSpeed = 40;
-	if (candidate.rgbMode > uint8_t(RgbMode::ObsStatus)) candidate.rgbMode = uint8_t(RgbMode::StaticColor);
+	if (candidate.rgbMode > kRgbModeMax) candidate.rgbMode = uint8_t(RgbMode::StaticColor);
 
 	const uint32_t irqState = save_and_disable_interrupts();
 	g_command = candidate;

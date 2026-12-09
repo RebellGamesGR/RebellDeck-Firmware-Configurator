@@ -29,7 +29,7 @@ inline bool isValidPreset(const PresetImage &preset)
 inline bool isValidSlaveCommand(const SlaveCommandPacket &command)
 {
 	return command.powerLimitPercent <= 100 && command.effectSpeed >= 1 && command.effectSpeed <= 40 &&
-	       command.rgbMode <= static_cast<uint8_t>(RgbMode::ObsStatus);
+	       command.rgbMode <= kRgbModeMax;
 }
 
 } // namespace RebelDeck

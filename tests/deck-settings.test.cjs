@@ -68,23 +68,24 @@ const settings = {
   rgbPowerLimitPercent: 60,
   rgbMode: 1,
   effectSpeed: 20,
+  staticColor: '#ff0080',
 }
 
 const payload = lib.buildSettingsPayload(settings)
 assert.equal(payload.length, lib.SETTINGS_PAYLOAD_BYTES, 'a payload is eight bytes')
 assert.deepEqual(
-  payload.slice(0, 7),
-  [5, 2, 50, 40, 60, 1, 20],
-  'the payload carries the values in the firmware order',
+  payload.slice(0, 10),
+  [5, 2, 50, 40, 60, 1, 20, 127, 0, 64],
+  'the payload carries the values in the firmware order, colour channels after the speed',
 )
 assert.equal(
-  payload[7],
-  payload.slice(0, 7).reduce((acc, byte) => acc ^ byte, 0) & 0x7f,
+  payload[10],
+  payload.slice(0, 10).reduce((acc, byte) => acc ^ byte, 0) & 0x7f,
   'the checksum is the XOR of the values',
 )
 
 const messages = lib.buildSettingsControls(settings)
-assert.equal(messages.length, 10, 'start, eight payload bytes and end')
+assert.equal(messages.length, 13, 'start, eleven payload bytes and end')
 assert.deepEqual(messages[0], [0xbf, lib.SETTINGS_START_CONTROL, 0x7f], 'the frame starts with a marker')
 assert.deepEqual(messages[messages.length - 1], [0xbf, lib.SETTINGS_START_CONTROL, 0x00], 'and ends with one')
 for (const message of messages) {
@@ -93,13 +94,19 @@ for (const message of messages) {
 }
 
 // --- decode -------------------------------------------------------------------------
-assert.deepEqual(lib.decodeSettingsPayload(payload), settings, 'decode is the inverse of encode')
+// The wire has seven bits per colour channel, so the round trip is to that precision:
+// the decode must be what encoding that quantised colour produces, not the hex typed in.
+assert.deepEqual(
+  lib.decodeSettingsPayload(payload),
+  { ...settings, staticColor: lib.channelsToHex(127, 0, 64) },
+  'decode is the inverse of encode, to the precision the wire has',
+)
 
 const corrupted = payload.slice()
 corrupted[3] ^= 1
 assert.equal(lib.decodeSettingsPayload(corrupted), null, 'a bad checksum must be refused, not repaired')
 
-assert.equal(lib.decodeSettingsPayload(payload.slice(0, 7)), null, 'a short payload is refused')
+assert.equal(lib.decodeSettingsPayload(payload.slice(0, 10)), null, 'a short payload is refused')
 assert.equal(lib.decodeSettingsPayload(null), null, 'and so is nothing at all')
 
 // --- what the deck refuses, refused first here --------------------------------------
@@ -111,7 +118,9 @@ assert.equal(problems({ midiChannel: 17 }).length, 1, 'channel seventeen is refu
 assert.equal(problems({ startupView: 4 }).length, 1, 'a fifth view is refused')
 assert.equal(problems({ displayBrightnessPercent: 101 }).length, 1, 'brightness above 100 is refused')
 assert.equal(problems({ rgbPowerLimitPercent: 9 }).length, 1, 'a ceiling below ten is refused')
-assert.equal(problems({ rgbMode: 5 }).length, 1, 'a sixth mode is refused')
+assert.equal(problems({ rgbMode: 9 }).length, 1, 'a tenth mode is refused')
+assert.equal(problems({ rgbMode: 8 }).length, 0, 'but the ninth (Breath) is offered')
+assert.equal(problems({ staticColor: 'blue' }).length, 1, 'a colour that is not hex is refused')
 assert.equal(problems({ effectSpeed: 41 }).length, 1, 'a speed above 40 is refused: the deck animates 1-40')
 assert.equal(problems({ effectSpeed: 0 }).length, 1, 'and zero is refused too')
 

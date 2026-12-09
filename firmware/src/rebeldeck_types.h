@@ -18,7 +18,14 @@ enum class RgbMode : uint8_t {
 	Effects = 2,
 	Ripple = 3,
 	ObsStatus = 4,
+	// Appended, never inserted: the stored mode is a byte in every preset on every deck,
+	// so a new effect takes the next number and nothing already written moves.
+	Wipe = 5,
+	Chase = 6,
+	Sparkle = 7,
+	Breath = 8,
 };
+inline constexpr uint8_t kRgbModeMax = uint8_t(RgbMode::Breath);
 
 struct MidiMap {
 	uint8_t channel;

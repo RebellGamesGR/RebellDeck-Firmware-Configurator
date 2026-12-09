@@ -320,7 +320,7 @@ void command_field_validation_and_legal_boundaries() {
             candidate.activeMask = 0xa55a;
             bool valid = true;
             switch (field) {
-                case 0: candidate.rgbMode = uint8_t(value); valid = value <= 4; break;
+                case 0: candidate.rgbMode = uint8_t(value); valid = value <= kRgbModeMax; break;
                 case 1: candidate.powerLimitPercent = uint8_t(value); valid = value <= 100; break;
                 case 2: candidate.effectSpeed = uint8_t(value); valid = value >= 1 && value <= 40; break;
                 case 3: candidate.brightness = uint8_t(value); break;
@@ -334,7 +334,7 @@ void command_field_validation_and_legal_boundaries() {
             // arrives. Dropping the whole packet for one out-of-range speed froze the mode
             // and the brightness with it - the strip stopped responding to everything.
             SlaveCommandPacket expected = candidate;
-            if (expected.rgbMode > uint8_t(RgbMode::ObsStatus)) expected.rgbMode = uint8_t(RgbMode::StaticColor);
+            if (expected.rgbMode > kRgbModeMax) expected.rgbMode = uint8_t(RgbMode::StaticColor);
             if (expected.powerLimitPercent > 100) expected.powerLimitPercent = 100;
             if (expected.effectSpeed < 1) expected.effectSpeed = 1;
             if (expected.effectSpeed > 40) expected.effectSpeed = 40;

@@ -1,6 +1,27 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.38
+# RebellDeck Firmware Configurator v2.0.0-beta.39
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.39
+
+A colour, and four more things to do with it.
+
+- **A colour picker in Deck Settings.** The chosen colour is what Static shows, and the
+  base every other effect is built from. It travels over the wire as three seven-bit
+  channels and is stretched to the strip's eight bits at the far end.
+- **Four new effects, appended to the mode list.** Wipe washes one rotating colour across
+  the whole strip; Chase walks a single lit key around the ring; Sparkle drops white sparks
+  on a dim wash; Breath fades the whole strip up and down. They take the next numbers after
+  OBS, so every preset already stored keeps its mode.
+- **Nine modes everywhere.** The on-device menu steps through all of them, the app lists
+  all of them, and the validator and the slave's clamp follow the same last value.
+- Verified: 66 master cases, including a settings frame that carries a colour and reads it
+  back to the precision seven bits allow; 18 slave cases, with the validator boundary
+  following the new last mode; both ARM environments; the app suite with its own protocol
+  test updated for eleven payload bytes.
+
+**Flash both boards** — the settings payload grew three bytes and the slave learned four
+effects.
 
 ## What's New in v2.0.0-beta.38
 
