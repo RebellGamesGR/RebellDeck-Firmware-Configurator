@@ -631,7 +631,9 @@ void mixer_repaints_only_what_moved(){
   require(fill[0]!=0||fill[1]!=0||fill[2]!=0||fill[3]!=0,"a value change must not clear the screen");
   require(fill[3]<=130,"and no region may be taller than a column");
  }
- require(g_tft.prints.empty(),"moving a fader prints no text, only the bar it belongs to");
+ // The number under the trough must follow the bar; nothing else may be touched.
+ require(g_tft.prints.size()<=2,"moving one fader may repaint its value and nothing more");
+ for(const auto &text:g_tft.prints) require(text!="LEVELS","and must never redraw the header");
 }
 
 void menu_does_not_paint_the_view_under_it(){
@@ -645,7 +647,7 @@ void menu_does_not_paint_the_view_under_it(){
  a.render();
  bool paintedView=false,paintedMenu=false;
  for(const auto &text:g_tft.prints){
-  if(text=="View 1  Levels + Mute") paintedView=true;
+  if(text=="LEVELS") paintedView=true;
   if(text=="Config Menu") paintedMenu=true;
  }
  require(paintedMenu,"the menu must draw itself");

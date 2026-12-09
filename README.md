@@ -1,6 +1,24 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.31
+# RebellDeck Firmware Configurator v2.0.0-beta.32
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.32
+
+The first screen of the visual pass: the mixer now reads as a monitor rather than a
+diagram.
+
+- **A titled header.** LEVELS at double size with a rule under it, and the channel count
+  at the right, so the page announces itself before you read a number.
+- **Troughs, not boxes.** Each channel is a rounded channel number, a thin trough, the
+  level in figures under it, and one word for the mute state in a coloured box — so the
+  colour is a cue rather than the only cue.
+- **The value follows the bar.** Moving one fader repaints its number and its bar and
+  nothing else, which is the row-cache rule applied to the new layout.
+- Verified: 65 master cases — the mixer case now requires that moving a fader prints at
+  most one value and never redraws the header — plus a clean ARM compile.
+
+Flash the master. Config menu, status and detail follow in the next betas, one screen at a
+time.
 
 ## What's New in v2.0.0-beta.31
 

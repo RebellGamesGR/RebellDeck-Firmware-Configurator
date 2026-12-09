@@ -1,0 +1,141 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--foreground, #e8e8ea);
+  }
+  .wrap { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
+  .item { display: flex; flex-direction: column; gap: 6px; }
+  .caption { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground, #8a8f98); }
+
+  /* The deck's panel: 240x240, doubled for the chat. */
+  .screen {
+    width: 480px; height: 480px;
+    background: #000;
+    border-radius: 6px;
+    border: 1px solid #24262b;
+    position: relative;
+    overflow: hidden;
+    font-family: "Consolas", ui-monospace, monospace;
+  }
+  .screen > .inner { position: absolute; inset: 0; transform: scale(2); transform-origin: top left; width: 240px; height: 240px; }
+
+  /* --- status strip, 10px, drawn on every view ---------------------------- */
+  .status { height: 10px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 6px; color: #9aa0a6; letter-spacing: .04em; }
+  .status .dot { color: #5ad25a; }
+  .status .warn { color: #e0b341; }
+  .status .off { color: #7a4a4a; }
+
+  /* --- shared chrome ----------------------------------------------------- */
+  .title { display: flex; align-items: baseline; justify-content: space-between; padding: 3px 8px 2px; border-bottom: 1px solid #14515c; }
+  .title h1 { font-size: 9px; margin: 0; color: #57e0f0; letter-spacing: .10em; font-weight: 600; text-transform: uppercase; }
+  .title .sub { font-size: 6px; color: #6f767d; letter-spacing: .06em; }
+
+  /* --- mixer ------------------------------------------------------------- */
+  .channels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 6px 5px 0; }
+  .ch { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .ch .n { font-size: 6px; color: #6f767d; letter-spacing: .06em; }
+  .trough { position: relative; width: 22px; height: 96px; border: 1px solid #3a4046; border-radius: 3px; background: #050607; overflow: hidden; }
+  .trough .fill { position: absolute; left: 1px; right: 1px; bottom: 1px; border-radius: 2px; background: linear-gradient(180deg, #57e0f0, #1597a8); }
+  .trough .peak { position: absolute; left: 0; right: 0; height: 1px; background: #e05a5a; opacity: .9; }
+  .ch .val { font-size: 7px; color: #e8e8ea; }
+  .chip { font-size: 5.5px; letter-spacing: .06em; padding: 1px 3px; border-radius: 2px; }
+  .chip.live { color: #6ee06e; border: 1px solid #2c5c2c; }
+  .chip.mute { color: #ff7070; border: 1px solid #5c2c2c; background: #2a0e0e; }
+  .chip.unknown { color: #d8c26a; border: 1px solid #4a4222; }
+
+  /* --- menu -------------------------------------------------------------- */
+  .menu { padding: 6px 8px 0; }
+  .menu .row { display: flex; justify-content: space-between; height: 15px; align-items: center; padding: 0 4px; font-size: 7px; color: #cfd3d6; border-radius: 2px; }
+  .menu .row.sel { background: #0d6d7d; color: #eafcff; }
+  .menu .row.sel .v { color: #b6f4ff; }
+  .menu .row .k { color: #8b9198; }
+  .menu .row.sel .k { color: #cfeff5; }
+  .menu .row .v { color: #57e0f0; }
+  .scroll { position: absolute; right: 3px; top: 26px; bottom: 8px; width: 3px; background: #1b1f22; border-radius: 2px; }
+  .scroll .thumb { position: absolute; width: 3px; height: 26px; background: #3d8f9c; border-radius: 2px; }
+
+  /* --- detail ------------------------------------------------------------ */
+  .detail { padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .detail .big { font-size: 20px; color: #57e0f0; letter-spacing: .04em; }
+  .detail .level { display: flex; align-items: center; gap: 6px; }
+  .detail .level .num { font-size: 13px; color: #fff; width: 30px; text-align: right; }
+  .detail .meter { flex: 1; height: 8px; border: 1px solid #3a4046; border-radius: 2px; position: relative; overflow: hidden; }
+  .detail .meter i { position: absolute; inset: 1px; right: 55%; background: linear-gradient(90deg, #1597a8, #57e0f0); }
+  .kv { display: flex; justify-content: space-between; font-size: 7px; color: #cfd3d6; border-top: 1px solid #1b1f22; padding-top: 3px; }
+  .kv b { color: #57e0f0; font-weight: 500; }
+  .badge { align-self: flex-start; font-size: 6px; padding: 2px 6px; border-radius: 3px; letter-spacing: .08em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="item">
+    <div class="caption">Mixer — levels</div>
+    <div class="screen"><div class="inner">
+      <div class="status">
+        <span>USB <b class="dot">Y</b> &nbsp;OBS <b class="warn">?</b> &nbsp;SLV <b class="dot">Y</b></span>
+        <span>PRESET <b class="dot">3</b> · CH 1</span>
+      </div>
+      <div class="title"><h1>Levels</h1><span class="sub">6 CHANNELS</span></div>
+      <div class="channels">
+        <div class="ch"><span class="n">F1</span><div class="trough"><div class="fill" style="height:78%"></div></div><span class="val">99</span><span class="chip live">LIVE</span></div>
+        <div class="ch"><span class="n">F2</span><div class="trough"><div class="fill" style="height:44%"></div></div><span class="val">56</span><span class="chip live">LIVE</span></div>
+        <div class="ch"><span class="n">F3</span><div class="trough"><div class="fill" style="height:100%"></div><div class="peak" style="bottom:96%"></div></div><span class="val">127</span><span class="chip mute">MUTE</span></div>
+        <div class="ch"><span class="n">F4</span><div class="trough"><div class="fill" style="height:12%"></div></div><span class="val">15</span><span class="chip live">LIVE</span></div>
+        <div class="ch"><span class="n">F5</span><div class="trough"><div class="fill" style="height:63%"></div></div><span class="val">80</span><span class="chip live">LIVE</span></div>
+        <div class="ch"><span class="n">F6</span><div class="trough"><div class="fill" style="height:36%"></div></div><span class="val">46</span><span class="chip unknown">?</span></div>
+      </div>
+      <div style="position:absolute;left:8px;right:8px;bottom:6px;display:flex;justify-content:space-between;font-size:6px;color:#6f767d;">
+        <span>VIEW 1 / 4</span><span>MENU: HOLD</span>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="item">
+    <div class="caption">Config menu</div>
+    <div class="screen"><div class="inner">
+      <div class="status">
+        <span>USB <b class="dot">Y</b> &nbsp;OBS <b class="dot">Y</b> &nbsp;SLV <b class="dot">Y</b></span>
+        <span>MENU</span>
+      </div>
+      <div class="title"><h1>Config</h1><span class="sub">TURN · PRESS · HOLD</span></div>
+      <div class="menu">
+        <div class="row"><span class="k">  MIDI Learn</span><span class="v"></span></div>
+        <div class="row sel"><span class="k">&gt; RGB Mode</span><span class="v">Effects</span></div>
+        <div class="row"><span class="k">  FX Speed</span><span class="v">20</span></div>
+        <div class="row"><span class="k">  Disp Bright</span><span class="v">64</span></div>
+        <div class="row"><span class="k">  LED Bright</span><span class="v">100</span></div>
+        <div class="row"><span class="k">  Power</span><span class="v">100%</span></div>
+        <div class="row"><span class="k">  Startup View</span><span class="v">Mixer</span></div>
+        <div class="row"><span class="k">  Save Preset</span><span class="v">3</span></div>
+      </div>
+      <div class="scroll"><div class="thumb" style="top:0"></div></div>
+    </div></div>
+  </div>
+
+  <div class="item">
+    <div class="caption">Channel detail</div>
+    <div class="screen"><div class="inner">
+      <div class="status">
+        <span>USB <b class="dot">Y</b> &nbsp;OBS <b class="dot">Y</b> &nbsp;SLV <b class="dot">Y</b></span>
+        <span>DETAIL 3</span>
+      </div>
+      <div class="title"><h1>Fader 3</h1><span class="sub">CH 1 · CC 23</span></div>
+      <div class="detail">
+        <div class="big">127</div>
+        <div class="level"><span class="num">127</span><div class="meter"><i></i></div></div>
+        <div class="kv"><span>State</span><b style="color:#ff7070">Muted</b></div>
+        <div class="kv"><span>Ratio</span><b>—</b></div>
+        <div class="badge" style="color:#e0b341;border:1px solid #4a4222;">PICKUP</div>
+      </div>
+    </div></div>
+  </div>
+</div>
+</body>
+</html>

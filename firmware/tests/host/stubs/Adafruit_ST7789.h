@@ -18,6 +18,8 @@ public:
  void setTextWrap(bool){} void setTextSize(int){} void setTextColor(int){}
  void setCursor(int,int){} void fillRect(int x,int y,int w,int h,int){fills.push_back({x,y,w,h});}
  void drawRect(int,int,int,int,int){}
+ void drawFastHLine(int x,int y,int w,int){fills.push_back({x,y,w,1});}
+ void drawFastVLine(int x,int y,int h,int){fills.push_back({x,y,1,h});}
  void fillRoundRect(int,int,int,int,int,int){} void drawRoundRect(int,int,int,int,int,int){}
  void print(const char *s){prints.push_back(s);}
  void print(char *s){prints.push_back(s);}
