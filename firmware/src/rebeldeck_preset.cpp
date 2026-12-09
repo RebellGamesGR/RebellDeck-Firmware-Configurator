@@ -265,7 +265,7 @@ void PresetStore::applyDefaultPreset(PresetImage &preset) const
 	preset.displayBrightness = 180;
 	preset.rgbBrightness = 96;
 	preset.rgbPowerLimitPercent = 30;
-	preset.effectSpeed = 12;
+	preset.effectSpeed = 50; // half of kEffectSpeedMax: a visible, middling pace
 	preset.rgbMode = RgbMode::Ripple;
 	preset.startupView = ViewId::Mixer;
 	preset.staticColor = 0x00101010UL;

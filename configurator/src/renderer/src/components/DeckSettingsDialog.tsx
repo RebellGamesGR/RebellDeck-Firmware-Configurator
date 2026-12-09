@@ -238,10 +238,10 @@ export function DeckSettingsDialog({
             </div>
             <div className="flex items-end">
               <Slider
-                label="Effect speed"
+                label="Effect speed (higher is faster)"
                 value={settings.effectSpeed}
                 min={0}
-                max={127}
+                max={100}
                 onChange={(value) => setSettings({ ...settings, effectSpeed: value })}
               />
             </div>

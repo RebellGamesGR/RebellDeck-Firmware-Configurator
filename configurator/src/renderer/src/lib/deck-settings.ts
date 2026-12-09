@@ -81,7 +81,7 @@ export function settingsProblems(settings: DeckSettings): string[] {
   add(settings.rgbMode >= 0 && settings.rgbMode <= 8, 'RGB mode must be one of the nine modes.')
   add(/^#[0-9a-fA-F]{6}$/.test(settings.staticColor), 'The colour must be six hex digits.')
   add(
-    settings.effectSpeed >= 1 && settings.effectSpeed <= 40,
+    settings.effectSpeed >= 0 && settings.effectSpeed <= 100,
     'Effect speed must be 1-40 — the range the deck animates.',
   )
   return problems

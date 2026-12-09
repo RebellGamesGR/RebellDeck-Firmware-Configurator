@@ -20,7 +20,7 @@ inline bool isValidMidiMap(const MidiMap &map)
 
 inline bool isValidPreset(const PresetImage &preset)
 {
-	return preset.rgbPowerLimitPercent <= 100 && preset.effectSpeed >= 1 && preset.effectSpeed <= 40 &&
+	return preset.rgbPowerLimitPercent <= 100 && preset.effectSpeed <= kEffectSpeedMax &&
 	       static_cast<uint8_t>(preset.rgbMode) <= kRgbModeMax &&
 	       static_cast<uint8_t>(preset.startupView) <= static_cast<uint8_t>(ViewId::Diagnostics) &&
 	       isValidMidiMap(preset.midiMap);
@@ -28,7 +28,7 @@ inline bool isValidPreset(const PresetImage &preset)
 
 inline bool isValidSlaveCommand(const SlaveCommandPacket &command)
 {
-	return command.powerLimitPercent <= 100 && command.effectSpeed >= 1 && command.effectSpeed <= 40 &&
+	return command.powerLimitPercent <= 100 && command.effectSpeed <= kEffectSpeedMax &&
 	       command.rgbMode <= kRgbModeMax;
 }
 

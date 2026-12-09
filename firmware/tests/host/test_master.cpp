@@ -65,7 +65,13 @@ void encoder_detents(){MasterApp a;init(a);a.setupInputs();require(fakeInterrupt
 // Every case asserts that the firmware's behaviour matches the constant the
 // configurator generated, so each one holds both in the default build and in the
 // build compiled with that single feature flipped (scripts/test_features.py).
-void feature_boot_anim(){MasterApp a;init(a);a.splashStartedAt_=millis();g_tft.prints.clear();a.render();bool splashed=std::find(g_tft.prints.begin(),g_tft.prints.end(),std::string(Config::kSplashText))!=g_tft.prints.end();require(splashed==bool(::kFeatureBootAnim),"boot animation must follow kFeatureBootAnim");}
+void feature_boot_anim(){
+ // The splash is the wordmark now, not a scrolling line: hold the clock at boot and the
+ // first frame must paint REBELLDECK instead of the mixer.
+ MasterApp a;init(a);a.splashStartedAt_=millis();g_tft.prints.clear();a.render();
+ const bool splashed=std::find(g_tft.prints.begin(),g_tft.prints.end(),std::string("REBELLDECK"))!=g_tft.prints.end();
+ require(splashed==bool(::kFeatureBootAnim),"boot animation must follow kFeatureBootAnim");
+}
 void feature_midi_output(){MasterApp a;init(a);a.state_.faders[0]=40;g_usbMidi.tx.clear();sync(a);require((!g_usbMidi.tx.empty())==bool(::kFeatureMidiOutput),"MIDI output must follow kFeatureMidiOutput");}
 void feature_midi_input(){
  // The byte pump is transport and always runs, so the identity handshake stays
@@ -141,7 +147,18 @@ void identity_request_is_answered(){
  require(g_usbMidi.tx[8]==::kContractVersion,"contract version byte must match the generated contract");
  const uint32_t revision=uint32_t(g_usbMidi.tx[9])|(uint32_t(g_usbMidi.tx[10])<<8)|(uint32_t(g_usbMidi.tx[11])<<16)|(uint32_t(g_usbMidi.tx[12])<<24);
  require(revision==::kConfigRevision,"reply carries a different config revision");
-require(g_usbMidi.tx[13]==0xFF,"the default build must report the eight low flags");
+// The low byte is exactly the eight features this build compiled in, so the expectation
+ // is derived rather than a constant: turning one off must move the byte.
+ uint8_t expectedFlags=0;
+ if constexpr(::kFeatureBootAnim) expectedFlags|=RebelDeckIdentity::kFlagBootAnim;
+ if constexpr(::kFeatureDisplayMenu) expectedFlags|=RebelDeckIdentity::kFlagDisplayMenu;
+ if constexpr(::kFeatureEepromPersist) expectedFlags|=RebelDeckIdentity::kFlagEepromPersist;
+ if constexpr(::kFeatureEncoderNav) expectedFlags|=RebelDeckIdentity::kFlagEncoderNav;
+ if constexpr(::kFeatureIdleScreensaver) expectedFlags|=RebelDeckIdentity::kFlagIdleScreensaver;
+ if constexpr(::kFeatureLedFeedback) expectedFlags|=RebelDeckIdentity::kFlagLedFeedback;
+ if constexpr(::kFeatureMidiInput) expectedFlags|=RebelDeckIdentity::kFlagMidiInput;
+ if constexpr(::kFeatureMidiOutput) expectedFlags|=RebelDeckIdentity::kFlagMidiOutput;
+ require(g_usbMidi.tx[13]==expectedFlags,"the low flag byte must describe this build's features");
  require(g_usbMidi.tx[14]==0x01,"the default build must report OBS integration");
 }
 void identity_request_ignores_other_sysex(){

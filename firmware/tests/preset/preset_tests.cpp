@@ -87,7 +87,7 @@ void malformedLegacyRecovers() {
         for (uint8_t invalid : {uint8_t(101), uint8_t(255)}) {
             auto image = validLegacy(); image.presets[slot].rgbPowerLimitPercent = invalid; check(image);
         }
-        for (uint8_t invalid : {uint8_t(0), uint8_t(41), uint8_t(255)}) {
+        for (uint8_t invalid : {uint8_t(kEffectSpeedMax + 1), uint8_t(255)}) {
             auto image = validLegacy(); image.presets[slot].effectSpeed = invalid; check(image);
         }
         for (uint8_t invalid : {uint8_t(kRgbModeMax + 1), uint8_t(255)}) {
@@ -120,7 +120,7 @@ void sharedValidationBoundaries() {
         p = preset; p.rgbPowerLimitPercent = static_cast<uint8_t>(value);
         require(isValidPreset(p) == (value <= 100), "preset power range");
         p = preset; p.effectSpeed = static_cast<uint8_t>(value);
-        require(isValidPreset(p) == (value >= 1 && value <= 40), "preset speed range");
+        require(isValidPreset(p) == (value <= kEffectSpeedMax), "preset speed range");
         p = preset; p.rgbMode = static_cast<RgbMode>(value);
         require(isValidPreset(p) == (value <= kRgbModeMax), "preset RGB mode range");
         p = preset; p.startupView = static_cast<ViewId>(value);
@@ -135,7 +135,7 @@ void sharedValidationBoundaries() {
         c = command; c.powerLimitPercent = static_cast<uint8_t>(value);
         require(isValidSlaveCommand(c) == (value <= 100), "command power range");
         c = command; c.effectSpeed = static_cast<uint8_t>(value);
-        require(isValidSlaveCommand(c) == (value >= 1 && value <= 40), "command speed range");
+        require(isValidSlaveCommand(c) == (value <= kEffectSpeedMax), "command speed range");
         c = command; c.rgbMode = static_cast<uint8_t>(value);
         require(isValidSlaveCommand(c) == (value <= kRgbModeMax), "command RGB mode range");
     }
@@ -311,7 +311,7 @@ void requireDefaults(const PresetStore &store) {
     for (const auto &p : store.data().presets) {
         require(isValidPreset(p), "recovered default payload must be valid");
         require(p.displayBrightness == 180 && p.rgbBrightness == 96 &&
-                p.rgbPowerLimitPercent == 30 && p.effectSpeed == 12 &&
+                p.rgbPowerLimitPercent == 30 && p.effectSpeed == 50 &&
                 p.rgbMode == RgbMode::Ripple && p.startupView == ViewId::Mixer &&
                 p.staticColor == 0x00101010U, "recovery must restore every default setting");
         const auto &map = p.midiMap;
@@ -381,8 +381,7 @@ void invalidSaveDoesNotWrite() {
         invalid = valid; invalid.presets[slot].midiMap.channel = 0; check(invalid);
         invalid = valid; invalid.presets[slot].midiMap.channel = 17; check(invalid);
         invalid = valid; invalid.presets[slot].rgbPowerLimitPercent = 101; check(invalid);
-        invalid = valid; invalid.presets[slot].effectSpeed = 0; check(invalid);
-        invalid = valid; invalid.presets[slot].effectSpeed = 41; check(invalid);
+        invalid = valid; invalid.presets[slot].effectSpeed = kEffectSpeedMax + 1; check(invalid);
         invalid = valid; invalid.presets[slot].rgbMode = static_cast<RgbMode>(kRgbModeMax + 1); check(invalid);
         invalid = valid; invalid.presets[slot].startupView = static_cast<ViewId>(4); check(invalid);
         for (unsigned id = 0; id < 35; ++id) {
@@ -462,8 +461,7 @@ void checksumValidMalformedPayloadRecovers() {
         p = valid; p.presets[slot].midiMap.channel = 0; check(p);
         p = valid; p.presets[slot].midiMap.channel = 17; check(p);
         p = valid; p.presets[slot].rgbPowerLimitPercent = 101; check(p);
-        p = valid; p.presets[slot].effectSpeed = 0; check(p);
-        p = valid; p.presets[slot].effectSpeed = 41; check(p);
+        p = valid; p.presets[slot].effectSpeed = kEffectSpeedMax + 1; check(p);
         p = valid; p.presets[slot].rgbMode = static_cast<RgbMode>(kRgbModeMax + 1); check(p);
         p = valid; p.presets[slot].startupView = static_cast<ViewId>(4); check(p);
         for (unsigned id = 0; id < 35; ++id) {

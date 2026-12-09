@@ -236,13 +236,13 @@ void command_clamps_rather_than_dropping_everything() {
     sendCommand(app, command(0x00ff0000, 240));
     SlaveCommandPacket fast {200, 100, uint8_t(RgbMode::Effects), 100, 0, 0x00204060};
     sendCommand(app, fast);
-    Host::require(g_command.effectSpeed == 40, "an out-of-range speed must be clamped, not fatal");
+    Host::require(g_command.effectSpeed == kEffectSpeedMax, "an out-of-range speed must be clamped, not fatal");
     Host::require(g_command.rgbMode == uint8_t(RgbMode::Effects), "and the mode must still arrive");
     Host::require(g_command.brightness == 200, "along with the brightness");
 
     SlaveCommandPacket slow {120, 100, uint8_t(RgbMode::Ripple), 0, 0, 0};
     sendCommand(app, slow);
-    Host::require(g_command.effectSpeed == 1, "zero speed is clamped to the slowest effect");
+    Host::require(g_command.effectSpeed == 0, "zero is a speed: the slowest effect, not an error");
     Host::require(g_command.rgbMode == uint8_t(RgbMode::Ripple), "and the ripple still arrives");
 }
 
@@ -322,7 +322,7 @@ void command_field_validation_and_legal_boundaries() {
             switch (field) {
                 case 0: candidate.rgbMode = uint8_t(value); valid = value <= kRgbModeMax; break;
                 case 1: candidate.powerLimitPercent = uint8_t(value); valid = value <= 100; break;
-                case 2: candidate.effectSpeed = uint8_t(value); valid = value >= 1 && value <= 40; break;
+                case 2: candidate.effectSpeed = uint8_t(value); valid = value <= kEffectSpeedMax; break;
                 case 3: candidate.brightness = uint8_t(value); break;
             }
             Host::require(isValidSlaveCommand(candidate) == valid, "shared validator must honor every byte-valued field boundary");
@@ -336,8 +336,7 @@ void command_field_validation_and_legal_boundaries() {
             SlaveCommandPacket expected = candidate;
             if (expected.rgbMode > kRgbModeMax) expected.rgbMode = uint8_t(RgbMode::StaticColor);
             if (expected.powerLimitPercent > 100) expected.powerLimitPercent = 100;
-            if (expected.effectSpeed < 1) expected.effectSpeed = 1;
-            if (expected.effectSpeed > 40) expected.effectSpeed = 40;
+            if (expected.effectSpeed > kEffectSpeedMax) expected.effectSpeed = kEffectSpeedMax;
             Host::require(sameCommand(g_command, expected), "an out-of-range field must be clamped, never fatal");
             Host::require(app.masterLinked_, "and the master counts as linked either way");
             Host::require(app.lastMasterSeenAt_ == 100U, "a consumable command refreshes the link timestamp");
@@ -635,6 +634,26 @@ void state_reports_the_pin_signature_in_use() {
                   "the slave must echo the table signature so the master stops re-sending it");
 }
 
+
+void speed_reads_as_speed_not_as_delay() {
+    // Reported from the bench: 0 was an error, 1 worked and anything past 40 stopped, and
+    // the numbers ran backwards - a higher number meant a slower effect. The scale is now
+    // a percentage of speed, and every consumer reads the same mapping.
+    using RebelDeck::effectPeriodMs;
+    using RebelDeck::kEffectSlowestMs;
+    using RebelDeck::kEffectFastestMs;
+    Host::require(effectPeriodMs(0) == kEffectSlowestMs, "zero must be the slowest effect, not an error");
+    Host::require(effectPeriodMs(100) == kEffectFastestMs, "a hundred must be the fastest");
+    uint32_t previous = effectPeriodMs(0);
+    for (uint8_t speed = 1; speed <= 100; ++speed) {
+        const uint32_t period = effectPeriodMs(speed);
+        Host::require(period <= previous, "a higher speed must never be a longer period");
+        previous = period;
+    }
+    // Out of range is clamped by the same function the setter uses.
+    Host::require(effectPeriodMs(200) == kEffectFastestMs, "a speed past the range clamps to the fastest");
+}
+
 int main(int argc, char **argv) {
     static_assert(sizeof(SlaveCommandPacket) == 10, "command packet ABI must remain ten bytes");
     // Twelve since the pin signature joined it: the master has to know which table the
@@ -655,6 +674,7 @@ int main(int argc, char **argv) {
         {"command_snapshot_preserves_irq_state", command_snapshot_preserves_irq_state},
         {"request_snapshot_preserves_irq_state", request_snapshot_preserves_irq_state},
         {"command_read_faults_do_not_publish", command_read_faults_do_not_publish},
+        {"speed_reads_as_speed_not_as_delay", speed_reads_as_speed_not_as_delay},
     };
     // A build without a keypad has no matrix to read, so the cases that drive one
     // only exist where it does. The one case that runs instead proves the gate.

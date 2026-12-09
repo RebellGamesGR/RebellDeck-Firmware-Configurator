@@ -121,8 +121,9 @@ assert.equal(problems({ rgbPowerLimitPercent: 9 }).length, 1, 'a ceiling below t
 assert.equal(problems({ rgbMode: 9 }).length, 1, 'a tenth mode is refused')
 assert.equal(problems({ rgbMode: 8 }).length, 0, 'but the ninth (Breath) is offered')
 assert.equal(problems({ staticColor: 'blue' }).length, 1, 'a colour that is not hex is refused')
-assert.equal(problems({ effectSpeed: 41 }).length, 1, 'a speed above 40 is refused: the deck animates 1-40')
-assert.equal(problems({ effectSpeed: 0 }).length, 1, 'and zero is refused too')
+assert.equal(problems({ effectSpeed: 101 }).length, 1, 'a speed above 100 percent is refused')
+assert.equal(problems({ effectSpeed: 0 }).length, 0, 'zero is legal: it is the slowest the effect goes')
+assert.equal(problems({ effectSpeed: 100 }).length, 0, 'and a hundred is the fastest')
 
 // --- the percentages the panel shows ------------------------------------------------
 assert.equal(lib.levelToPercent(255), 100, 'full scale reads 100 percent')

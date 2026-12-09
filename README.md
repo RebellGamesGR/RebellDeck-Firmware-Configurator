@@ -1,6 +1,30 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.41
+# RebellDeck Firmware Configurator v2.0.0-beta.42
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.42
+
+Four things from the bench, three of them defects.
+
+- **A proper boot screen.** The wordmark, a hairline frame, the firmware version and a
+  progress bar that reports what it is doing — display, USB, presets, ready. Everything
+  static is painted once and only the bar and the status word are rewritten, because a
+  boot screen that redraws itself is a boot screen that flickers.
+- **The effect speed now reads as a speed.** It was a divisor, so a bigger number meant a
+  slower effect; zero divided by zero and was rejected, and anything past 40 was refused
+  while the app offered all the way to 127. It is now a percentage, 0 to 100, where zero is
+  the slowest the strip goes and a hundred is the fastest — one mapping, `effectPeriodMs`,
+  used by the app, the menu, the validator and the strip.
+- **The screen stays on.** The idle screensaver is off in every shipped configuration. A
+  blanked panel is a burn-in precaution, not a default; re-enable `idle_screensaver` in the
+  configurator's features if you want it back.
+- **Leaving the menu no longer blends.** The wipe on the way out was inset, so the header
+  row and both margins kept their menu pixels under the view. It now clears the panel's
+  whole footprint and lets the view's cells repaint into it.
+- Verified: 67 master cases, 19 slave (including one that walks every speed and requires the
+  period to fall as the number rises), 17 preset, both ARM environments.
+
+**Flash both boards.**
 
 ## What's New in v2.0.0-beta.41
 

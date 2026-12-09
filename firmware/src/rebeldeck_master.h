@@ -130,6 +130,9 @@ private:
 	uint8_t menuIndex_ = 0;
 	uint8_t selectedPresetSlot_ = 0;
 	uint32_t splashStartedAt_ = 0;
+	/** What the splash last drew, so a frame repaints only what moved. -1 means nothing yet. */
+	int8_t splashPct_ = -1;
+	int8_t splashStage_ = -1;
 	uint32_t lastUiRefreshAt_ = 0;
 	uint32_t lastSlavePollAt_ = 0;
 	uint32_t lastMidiReadAt_ = 0;

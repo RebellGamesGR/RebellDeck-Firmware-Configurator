@@ -27,6 +27,19 @@ enum class RgbMode : uint8_t {
 };
 inline constexpr uint8_t kRgbModeMax = uint8_t(RgbMode::Breath);
 
+// The effect speed is a percentage of *speed*, not of delay: 0 is the slowest the strip
+// goes and 100 the fastest. Storing a period instead made the number read backwards, and
+// every consumer had to remember which way round it was.
+inline constexpr uint8_t kEffectSpeedMax = 100;
+inline constexpr uint32_t kEffectSlowestMs = 700; // one step per 700 ms at speed 0
+inline constexpr uint32_t kEffectFastestMs = 20;  // one step per 20 ms at speed 100
+
+inline uint32_t effectPeriodMs(uint8_t speed)
+{
+	const uint32_t clamped = speed > kEffectSpeedMax ? kEffectSpeedMax : speed;
+	return kEffectSlowestMs - (kEffectSlowestMs - kEffectFastestMs) * clamped / kEffectSpeedMax;
+}
+
 struct MidiMap {
 	uint8_t channel;
 	uint8_t faderCc[6];

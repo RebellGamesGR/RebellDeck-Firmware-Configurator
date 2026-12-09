@@ -1410,9 +1410,10 @@ void MasterApp::render()
 		splashDrawn_ = true;
 	}
 	if (menuChanged && !menuOpen_) {
-		// The panel covered part of the view; wipe just that area and let the view's own
-		// cells repaint into it. Clearing the whole screen here was a visible flash.
-		g_tft.fillRect(12, 24, 216, 192, ST77XX_BLACK);
+		// The panel covered the view; wipe its whole footprint and let the view's own cells
+		// repaint into it. The old rectangle was inset, so the header row and both margins
+		// kept their menu pixels and the two screens appeared blended together.
+		g_tft.fillRect(0, 0, int16_t(Config::kDisplayWidth), 184, ST77XX_BLACK);
 		invalidateCells();
 		menuPanelDrawn_ = false;
 	}
@@ -1492,32 +1493,96 @@ void MasterApp::invalidateCells()
 
 void MasterApp::renderSplash()
 {
+	// A boot screen that redraws itself is a boot screen that flickers. Everything static
+	// is painted once; afterwards only the progress bar and the status word change, and
+	// only when their value does.
 	if (splashStartedAt_ == 0) splashStartedAt_ = millis();
+
+	const int16_t width = int16_t(Config::kDisplayWidth);
+	const int16_t height = int16_t(Config::kDisplayHeight);
+	// The wordmark sets its own size: three on the 280-wide panel, two on anything smaller,
+	// so the same layout works on every display the generator can emit.
+	const uint8_t markSize = width >= 240 ? 3 : 2;
+	const int16_t markAdvance = int16_t(6 * markSize);
+	const int16_t barWidth = int16_t(width > 240 ? 200 : width - 40);
+	const int16_t barX = int16_t((width - barWidth) / 2);
+	const int16_t barY = int16_t(height - 70);
 
 	if (!splashDrawn_) {
 		g_tft.fillScreen(ST77XX_BLACK);
-		g_tft.setTextSize(1);
+
+		// A hairline frame, one shade above black: it reads as a crafted panel rather
+		// than a blank screen somebody forgot to finish.
+		g_tft.drawRect(8, 8, int16_t(width - 16), int16_t(Config::kDisplayHeight - 16), 0x0841);
+
+		const char *wordmark = "REBELLDECK";
+		const int16_t markWidth = int16_t(strlen(wordmark) * markAdvance);
+		const int16_t markX = int16_t((width - markWidth) / 2);
+		const int16_t markY = int16_t(height / 2 - 34);
+		g_tft.setTextSize(markSize);
+		g_tft.setTextColor(0x0841); // a one-pixel shadow, dark enough to be felt not seen
+		g_tft.setCursor(markX + 1, int16_t(markY + 1));
+		g_tft.print(wordmark);
 		g_tft.setTextColor(ST77XX_WHITE);
-		g_tft.setCursor(64, 140);
-		g_tft.print(F("USB MIDI + OBS"));
-		g_tft.setCursor(68, 156);
-		g_tft.print(Config::kPcbRevision);
+		g_tft.setCursor(markX, markY);
+		g_tft.print(wordmark);
+
+		g_tft.drawFastHLine(markX, int16_t(markY + 32), markWidth, 0x2DE7);
+		g_tft.setTextSize(1);
+		g_tft.setTextColor(0x8410);
+		const char *tagline = "MIDI CONTROLLER  -  OBS";
+		g_tft.setCursor(int16_t((width - int16_t(strlen(tagline) * 6)) / 2), int16_t(markY + 40));
+		g_tft.print(tagline);
+
+		char version[24];
+		snprintf(version, sizeof(version), "firmware v%u.%u.%u",
+			 unsigned(RebelDeckIdentity::kFirmwareMajor),
+			 unsigned(RebelDeckIdentity::kFirmwareMinor),
+			 unsigned(RebelDeckIdentity::kFirmwarePatch));
+		g_tft.setCursor(int16_t((width - int16_t(strlen(version) * 6)) / 2), int16_t(markY + 52));
+		g_tft.setTextColor(0x4A69);
+		g_tft.print(version);
+
+		// The bar's frame and track are static; only the fill is ever rewritten.
+		g_tft.drawRect(barX, barY, barWidth, 6, 0x2945);
+		g_tft.fillRect(int16_t(barX + 1), int16_t(barY + 1), int16_t(barWidth - 2), 4, 0x18C3);
+
 		splashDrawn_ = true;
+		splashPct_ = -1;
+		splashStage_ = -1;
 	}
 
-	// Only the band the title scrolls through is cleared. Clearing the screen every
-	// frame is what made the splash flicker.
-	g_tft.fillRect(0, 96, Config::kDisplayWidth, 22, ST77XX_BLACK);
-	g_tft.setTextSize(2);
-	g_tft.setTextColor(ST77XX_CYAN);
-	const size_t textLength = strlen(Config::kSplashText);
-	const int16_t virtualWidth = int16_t(textLength * 12);
-	const int16_t offset = virtualWidth > Config::kDisplayWidth
-			       ? int16_t((millis() / 30U) % (virtualWidth + Config::kDisplayWidth)) - Config::kDisplayWidth
-			       : 0;
-	g_tft.setCursor(12 - offset, 100);
-	g_tft.print(Config::kSplashText);
-	g_tft.setTextSize(1);
+	const uint32_t elapsed = millis() - splashStartedAt_;
+	const int8_t pct = int8_t(elapsed >= Config::kSplashDurationMs
+					  ? 100
+					  : int8_t(uint32_t(elapsed) * 100U / Config::kSplashDurationMs));
+	const int8_t stage = pct < 30 ? 0 : pct < 65 ? 1 : pct < 100 ? 2 : 3;
+
+	if (pct != splashPct_) {
+		const int16_t filled = int16_t(int16_t(barWidth - 2) * pct / 100);
+		g_tft.fillRect(int16_t(barX + 1), int16_t(barY + 1), int16_t(barWidth - 2), 4, 0x18C3);
+		if (filled > 0) g_tft.fillRect(int16_t(barX + 1), int16_t(barY + 1), filled, 4, 0x2DE7);
+		splashPct_ = pct;
+	}
+
+	if (stage != splashStage_) {
+		static const char *kStages[] = {"LINKING DISPLAY", "USB MIDI", "LOADING PRESETS", "READY"};
+		const char *text = kStages[uint8_t(stage)];
+		g_tft.fillRect(0, int16_t(barY + 16), width, 12, ST77XX_BLACK);
+		g_tft.setTextSize(1);
+		g_tft.setTextColor(stage == 3 ? 0x2DE7 : 0x8410);
+		g_tft.setCursor(int16_t((width - int16_t(strlen(text) * 6)) / 2), int16_t(barY + 18));
+		g_tft.print(text);
+		splashStage_ = stage;
+	}
+
+	// Three ticks under the bar, so the eye has something to measure the wait against.
+	if (splashStage_ == 0 && pct == 0) {
+		for (uint8_t i = 1; i < 3; ++i) {
+			const int16_t x = int16_t(barX + barWidth * i / 3);
+			g_tft.drawFastVLine(x, int16_t(barY + 8), 3, 0x2945);
+		}
+	}
 }
 
 void MasterApp::renderMixerView()

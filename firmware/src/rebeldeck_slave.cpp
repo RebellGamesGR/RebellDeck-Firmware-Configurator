@@ -239,8 +239,9 @@ void SlaveApp::renderRgb()
 	g_strip.setPixelColor(Config::kSacrificialLedIndex, 0);
 
 	const RgbMode mode = RgbMode(command.rgbMode);
-	const uint8_t speed = std::max<uint8_t>(command.effectSpeed, 1);
-	const uint32_t tick = millis() / speed;
+	// One step every effectPeriodMs(): speed 0 crawls, speed 100 is as fast as the strip
+	// can be repainted meaningfully.
+	const uint32_t tick = millis() / std::max<uint32_t>(effectPeriodMs(command.effectSpeed), 1U);
 	const uint8_t pixelCount = uint8_t(Config::kWs2812Count);
 
 	// Sparkle: one pixel at a time lighting up and fading out, over a dim base. The
@@ -395,8 +396,7 @@ void SlaveApp::onCommandReceived(int length)
 	// brightness and the mask arrive in the same packet, so rejecting it for a speed the
 	// master allowed froze every one of them at once. Clamp instead.
 	if (candidate.powerLimitPercent > 100) candidate.powerLimitPercent = 100;
-	if (candidate.effectSpeed < 1) candidate.effectSpeed = 1;
-	if (candidate.effectSpeed > 40) candidate.effectSpeed = 40;
+	if (candidate.effectSpeed > kEffectSpeedMax) candidate.effectSpeed = kEffectSpeedMax;
 	if (candidate.rgbMode > kRgbModeMax) candidate.rgbMode = uint8_t(RgbMode::StaticColor);
 
 	const uint32_t irqState = save_and_disable_interrupts();

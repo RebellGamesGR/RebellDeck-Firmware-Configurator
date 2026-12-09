@@ -29,6 +29,8 @@
 
 #include <stdint.h>
 
+#include "rebeldeck_types.h"
+
 namespace RebelDeckSettings {
 
 // Kept clear of the shipped mapping: the status feedback owns 70-72 and the scene
@@ -96,8 +98,8 @@ inline bool valid(const uint8_t *payload)
 	// Ripple, OBS, Wipe, Chase, Sparkle, Breath.
 	if (mode > 8) return false;
 	// The slave clamps its own copy, but the app should not offer a speed the effect code
-	// treats as out of range: 1 to 40 is what the menu offers and what it animates.
-	if (speed < 1 || speed > 40) return false;
+	// treats as out of range: 0 is the slowest effect, kEffectSpeedMax the fastest.
+	if (speed > RebelDeck::kEffectSpeedMax) return false;
 	return true;
 }
 

@@ -16,7 +16,7 @@ namespace RebelDeck::Config {
 inline constexpr char kUsbManufacturer[] = "RebellDeck";
 inline constexpr char kUsbProduct[] = "RebellDeck v2";
 inline constexpr char kUsbSerial[] = "RDB2-0001";
-inline constexpr char kSplashText[] = "RebellDeck v2";
+// The splash draws its own wordmark now; this stays for the boot-length comment below.
 inline constexpr char kPcbRevision[] = "PCB Rev A";
 
 inline constexpr uint8_t kDefaultMidiChannel = kMidiChannelBase + 1;  // 1-based for user
