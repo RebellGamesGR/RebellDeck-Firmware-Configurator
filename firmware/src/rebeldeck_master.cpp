@@ -1766,29 +1766,45 @@ void MasterApp::renderMenuOverlay()
 		"Factory Reset",
 	};
 	static constexpr uint8_t kItemCount = sizeof(kItems) / sizeof(kItems[0]);
-	static constexpr uint8_t kVisibleItems = 8;
-	char buffer[40];
+	static constexpr uint8_t kVisibleItems = 7;
+	static constexpr int16_t kRowHeight = 20;
+	static constexpr int16_t kFirstRowY = 40;
 
-	if (!menuPanelDrawn_) {
-		g_tft.fillRect(12, 24, 216, 192, ST77XX_BLACK);
-		g_tft.drawRect(12, 24, 216, 192, ST77XX_WHITE);
-		g_tft.setTextSize(1);
-		g_tft.setTextColor(ST77XX_MAGENTA);
-		g_tft.setCursor(20, 34);
-		g_tft.print(F("Config Menu"));
-		menuPanelDrawn_ = true;
-		invalidateCells(); // the panel is fresh, so every row must be written again
+	const int16_t width = int16_t(Config::kDisplayWidth);
+	char buffer[40];
+	char value[24];
+
+	g_tft.setTextSize(2);
+	paintCell(0, 6, 12, int16_t(width - 90), 18, 0x2DE7, "CONFIG");
+	g_tft.setTextSize(1);
+	snprintf(buffer, sizeof(buffer), "%u / %u", unsigned(menuIndex_ + 1), unsigned(kItemCount));
+	paintCell(64, int16_t(width - 6 - 6 * strlen(buffer)), 14, 60, 10, 0x8410, buffer);
+	if (cellValues_[61] != 1) {
+		cellValues_[61] = 1;
+		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
 	}
 
-	const uint8_t start = menuIndex_ < kVisibleItems ? 0 : menuIndex_ - (kVisibleItems - 1);
-	for (uint8_t line = 0; line < kVisibleItems && (start + line) < kItemCount; ++line) {
-		const uint8_t i = start + line;
-		const int16_t y = int16_t(58 + line * 18);
+	// The window follows the selection but only moves when it has to, so the list does not
+	// scroll under the eye while the highlight is still in view.
+	int16_t startIndex = int16_t(menuIndex_) - 3;
+	if (startIndex < 0) startIndex = 0;
+	if (startIndex > int16_t(kItemCount) - int16_t(kVisibleItems)) startIndex = int16_t(kItemCount) - int16_t(kVisibleItems);
 
-		buffer[0] = '\0';
-		char value[24];
+	if (startIndex != int16_t(menuStartDrawn_)) {
+		// A new window means every row is different: clear the list once and let the cells
+		// below repaint their own text.
+		g_tft.fillRect(0, kFirstRowY, width, int16_t(kVisibleItems * kRowHeight), ST77XX_BLACK);
+		for (uint8_t slot = 41; slot <= 66; ++slot) cells_[slot].text[0] = 0;
+		menuStartDrawn_ = int8_t(startIndex);
+	}
+
+	for (uint8_t line = 0; line < kVisibleItems; ++line) {
+		const uint8_t i = uint8_t(startIndex + line);
+		if (i >= kItemCount) break;
+		const int16_t y = int16_t(kFirstRowY + line * kRowHeight);
+		const bool selected = i == menuIndex_;
+
 		value[0] = '\0';
-
 		switch (i) {
 			case 1:
 				snprintf(value, sizeof(value), "%u", presetStore_.currentPreset().midiMap.channel);
@@ -1828,14 +1844,41 @@ void MasterApp::renderMenuOverlay()
 				break;
 		}
 
-		const bool selected = i == menuIndex_;
-		snprintf(buffer, sizeof(buffer), "%s%s",
+		// The selected row is a filled bar with dark ink; everything changes with it, so
+		// the selection travels in the cache key of both halves.
+		snprintf(buffer, sizeof(buffer), "%c%s%s", selected ? '1' : '0',
 			 selected ? (menuEditing_ ? "* " : "> ") : "  ", kItems[i]);
-		paintCell(uint8_t(41 + line), 20, y, 128, 16,
-			  selected ? ST77XX_GREEN : ST77XX_WHITE, buffer);
-		paintCell(uint8_t(54 + line), 150, y, 76, 16,
-			  selected ? ST77XX_GREEN : ST77XX_WHITE, value);
+		if (cellChanged(uint8_t(41 + line), buffer)) {
+			g_tft.fillRect(0, y, int16_t(width - 74), kRowHeight, selected ? 0x0E9A : ST77XX_BLACK);
+			g_tft.setTextColor(selected ? ST77XX_BLACK : 0xE71C);
+			g_tft.setCursor(8, int16_t(y + 6));
+			g_tft.print(buffer + 1); // the selection flag is not printed
+		}
+
+		snprintf(buffer, sizeof(buffer), "%c%s", selected ? '1' : '0', value);
+		if (cellChanged(uint8_t(54 + line), buffer)) {
+			const int16_t areaX = int16_t(width - 72);
+			g_tft.fillRect(areaX, y, 72, kRowHeight, selected ? 0x0E9A : ST77XX_BLACK);
+			g_tft.setTextColor(selected ? ST77XX_BLACK : 0x2DE7);
+			g_tft.setCursor(int16_t(width - 8 - int16_t(6 * strlen(value))), int16_t(y + 6));
+			g_tft.print(value);
+		}
 	}
+
+	// A scroll hint on the right edge: a track with a thumb whose size is the window.
+	if (cellValues_[67] != int16_t(startIndex)) {
+		cellValues_[67] = int16_t(startIndex);
+		const int16_t trackTop = kFirstRowY;
+		const int16_t trackHeight = int16_t(kVisibleItems * kRowHeight);
+		g_tft.drawFastVLine(int16_t(width - 3), trackTop, trackHeight, 0x2104);
+		const int16_t thumbHeight = int16_t((int32_t(trackHeight) * kVisibleItems) / kItemCount);
+		const int16_t thumbY = int16_t(trackTop + (int32_t(trackHeight - thumbHeight) * startIndex) /
+							int32_t(kItemCount - kVisibleItems));
+		g_tft.fillRect(int16_t(width - 4), thumbY, 3, thumbHeight, 0x3D8F);
+	}
+
+	g_tft.setTextSize(1);
+	paintCell(68, 6, 226, int16_t(width - 12), 10, 0x6B4D, menuEditing_ ? "TURN: CHANGE   PRESS: DONE" : "TURN: SELECT   PRESS: EDIT");
 }
 
 void MasterApp::drawStatusBadge(int16_t x, int16_t y, const char *label, bool active, uint16_t onColor)

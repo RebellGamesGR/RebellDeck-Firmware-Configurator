@@ -1,6 +1,25 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.34
+# RebellDeck Firmware Configurator v2.0.0-beta.35
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.35
+
+The config menu, redrawn for the landscape panel and for reading rather than squinting.
+
+- **A full-width list, seven rows at a time.** The selection is a filled bar with dark ink
+  across the whole row, the value sits at the right edge in cyan, and a thin scroll track
+  on the right shows where you are in the thirteen entries.
+- **The window only moves when it has to.** The highlight scrolls the list when it reaches
+  the edge, not before, so the entries stop dancing under the eye.
+- **A hint line says what the knob does.** "TURN: SELECT / PRESS: EDIT", and
+  "TURN: CHANGE / PRESS: DONE" once you are editing a value.
+- **Only the rows that changed repaint.** A detent repaints the row that lost the
+  highlight, the row that gained it, and the position counter — a case fails if a
+  selection ever redraws the list or clears the screen.
+- Verified: 66 master cases and a clean ARM compile.
+
+Flash the master. The status and detail pages are the last two screens to take the new
+theme.
 
 ## What's New in v2.0.0-beta.34
 

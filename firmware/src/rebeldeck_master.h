@@ -164,6 +164,8 @@ private:
 	CellText cells_[kCellSlots] = {};
 	int16_t cellValues_[kCellSlots] = {};
 	bool menuPanelDrawn_ = false;
+	/** The window the menu was last drawn with, so a scroll repaints the list once. */
+	int8_t menuStartDrawn_ = -1;
 	bool splashDrawn_ = false;
 	/** True when the text differs from what is on the glass (and records the new text). */
 	bool cellChanged(uint8_t slot, const char *text);
