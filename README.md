@@ -1,6 +1,24 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.33
+# RebellDeck Firmware Configurator v2.0.0-beta.34
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.34
+
+The deck can now say which build it is running — which it could not before, and that is
+why "is the version correct?" had no answer.
+
+- **The patch byte carries the beta number.** Every beta reported 2.0.0 over the wire, so
+  neither the app nor anyone holding the deck could tell twenty-six from thirty-three. It
+  now reports 2.0.34, and the app's device report shows it.
+- **A test keeps the two in step.** `tests/firmware-version.test.cjs` compares
+  `rebeldeck_identity.h` against `configurator/package.json` on every run, so a release
+  that forgets to stamp the firmware fails the suite.
+- Verified: 65 master cases (the identity case now compares against the header rather
+  than three literals, so it cannot drift either), the new version test, and a clean ARM
+  compile.
+
+After flashing the master, the device report in the app must read **2.0.34**. If it still
+reads 2.0.0, the flash did not take — and that is now a fact rather than a suspicion.
 
 ## What's New in v2.0.0-beta.33
 

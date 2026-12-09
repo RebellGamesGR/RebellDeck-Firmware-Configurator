@@ -126,7 +126,10 @@ void identity_request_is_answered(){
  require(g_usbMidi.tx[frame]==0xBF&&g_usbMidi.tx[frame+1]==0x3F&&g_usbMidi.tx[frame+2]==0x7F,"compact report must start with its marker");
  require(g_usbMidi.tx[frame+3]==0xBF&&g_usbMidi.tx[frame+4]==0x40,"compact report must carry nibbles");
  require(g_usbMidi.tx[4]==RebelDeckIdentity::kCommandReply,"reply command changed");
- require(g_usbMidi.tx[5]==2&&g_usbMidi.tx[6]==0&&g_usbMidi.tx[7]==0,"firmware version bytes changed");
+ require(g_usbMidi.tx[5]==RebelDeckIdentity::kFirmwareMajor&&
+         g_usbMidi.tx[6]==RebelDeckIdentity::kFirmwareMinor&&
+         g_usbMidi.tx[7]==RebelDeckIdentity::kFirmwarePatch,
+         "the reply must carry the firmware's own version, patch included");
  require(g_usbMidi.tx[8]==::kContractVersion,"contract version byte must match the generated contract");
  const uint32_t revision=uint32_t(g_usbMidi.tx[9])|(uint32_t(g_usbMidi.tx[10])<<8)|(uint32_t(g_usbMidi.tx[11])<<16)|(uint32_t(g_usbMidi.tx[12])<<24);
  require(revision==::kConfigRevision,"reply carries a different config revision");
