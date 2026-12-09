@@ -172,7 +172,6 @@ void MasterApp::setup()
 {
 	g_master = this;
 	setupLinkLed();
-	delay(Config::kSelfTestBootHoldMs);
 	// The store first: every pin now comes from the table it holds, so reading the
 	// inputs before it is seeded would drive and measure GP0.
 	presetStore_.begin();
@@ -180,12 +179,24 @@ void MasterApp::setup()
 	setupState();
 	// The state has just been cleared, so the input seed has to happen after it.
 	setupInputs();
-	// Self-test is entered by holding the encoder button at boot. With no encoder the
-	// pin is 255 and reads low, which used to boot every fitless deck into diagnostics.
+
+	// Self-test is entered by holding the knob at boot so a deck with no MIDI can still
+	// be exercised. It is sampled over the whole window rather than read once: the push
+	// switch blips when the shaft moves, and one blip at power-up locked the deck into
+	// diagnostics - where the strip is driven by the test pattern and ignores every
+	// effect, which is exactly how it looked on the bench.
 	selfTestMode_ = false;
-	if constexpr (Config::kEncoderPresent)
-		selfTestMode_ = RebelDeckPins::assigned(encoderButtonPin()) &&
-				digitalRead(encoderButtonPin()) == LOW;
+	if constexpr (Config::kEncoderPresent) {
+		if (RebelDeckPins::assigned(encoderButtonPin())) {
+			bool heldTheWholeTime = true;
+			const uint32_t startedAt = millis();
+			while (millis() - startedAt < Config::kSelfTestBootHoldMs) {
+				if (digitalRead(encoderButtonPin()) == HIGH) heldTheWholeTime = false;
+				delay(5);
+			}
+			selfTestMode_ = heldTheWholeTime;
+		}
+	}
 	setupDisplay();
 	setupI2c();
 	setupUsb();
@@ -504,6 +515,18 @@ void MasterApp::updateButtonHold()
 	}
 	const bool pressed = encoderButtonStable_;
 	if (pressed) lastActivityAt_ = millis();
+
+	// Leave diagnostics on a press. Without this the only way out was to power-cycle
+	// without holding the knob, which is a poor thing to ask of a user whose deck just
+	// booted into the wrong mode.
+	if (selfTestMode_) {
+		if (pressed && encoderButtonPrev_) {
+			selfTestMode_ = false;
+			encoderButtonPrev_ = false;
+			needsFullRedraw_ = true;
+		}
+		return;
+	}
 
 	if (pressed && encoderButtonPrev_) {
 		encoderPressStartedAt_ = millis();

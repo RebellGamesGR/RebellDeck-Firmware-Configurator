@@ -1,6 +1,26 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.30
+# RebellDeck Firmware Configurator v2.0.0-beta.31
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.31
+
+The deck was booting into diagnostics on its own, and that is why the strip ignored every
+effect: in that mode the LEDs are driven by the test pattern, not by the preset. The flag
+in the live stream said `self-test` and nothing on the panel said so.
+
+- **One blip is no longer enough.** Diagnostics is entered by holding the knob through
+  the boot window; the level was read once, so the first bounce of the push switch at
+  power-up was enough to lock the deck into the test pattern for the whole session. It is
+  now sampled over the entire window and any release cancels it.
+- **A press leaves diagnostics.** Previously the only way out was to power-cycle without
+  holding the knob, which is a poor thing to ask of someone whose deck just booted into
+  the wrong mode.
+- Verified: 65 master cases, two new — a released knob at boot must not enter
+  diagnostics while one held through the window must, and a press must leave it — plus
+  both ARM environments clean.
+
+Flash the master: this is a master-side decision. If the strip still ignores the effect
+after that, look at the live view's `self-test` flag before anything else.
 
 ## What's New in v2.0.0-beta.30
 
