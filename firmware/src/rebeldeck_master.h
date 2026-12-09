@@ -37,6 +37,14 @@ private:
 	void handlePinWrite(const uint8_t *payload, size_t size);
 	/** The same table, arriving as channel messages: start, one CC per byte, end. */
 	void handlePinControl(uint8_t control, uint8_t value);
+	/** The preset settings the on-device menu edits, arriving from the host. */
+	void handleSettingsControl(uint8_t control, uint8_t value);
+	void handleSettingsWrite(const uint8_t *payload, size_t size);
+	void sendSettingsAck(uint8_t status);
+	void sendSettings();
+	bool settingsWriteActive_ = false;
+	uint8_t settingsLength_ = 0;
+	uint8_t settingsBuffer_[8] = {};
 	/** Send the table the deck is actually driving, so the app need not guess. */
 	void sendPinTable();
 	void sendPinWriteAck(uint8_t status);

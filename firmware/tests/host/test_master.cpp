@@ -665,8 +665,80 @@ void fader_invert_follows_the_config(){
  require(a.state_.faders[0]==atBottom,"and the other end must follow it too");
 }
 
+
+// The stub wraps the first packet of a group in an F0 frame, so a CC can sit at any
+// offset: match it anywhere rather than by stride.
+static bool hasCc(const std::vector<uint8_t> &v, uint8_t control, uint8_t value){
+ for(size_t i=0;i+2<v.size();++i)
+  if(v[i]==0xBF&&v[i+1]==control&&v[i+2]==value)return true;
+ return false;
+}
+
+// The settings the on-device menu edits, arriving from the host on channel 16.
+static uint8_t settingsChecksum(const uint8_t *payload){
+ uint8_t v=0;for(int i=0;i<7;++i)v^=payload[i]&0x7F;return v&0x7F;
+}
+static void sendSettingsFrame(MasterApp&a,const uint8_t *values){
+ a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
+ for(int i=0;i<7;++i)a.handleControl(16,RebelDeckSettings::kDataControl,values[i]);
+ a.handleControl(16,RebelDeckSettings::kDataControl,settingsChecksum(values));
+ a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
+}
+
+void settings_write_applies_and_saves(){
+ MasterApp a;init(a);
+ const uint8_t values[8]={5,2,50,40,60,1,20,0};
+ sendSettingsFrame(a,values);
+ PresetImage &p=a.presetStore_.currentPreset();
+ require(p.midiMap.channel==5,"the MIDI channel must follow the host");
+ require(p.startupView==ViewId(2),"the startup view must follow the host");
+ require(p.displayBrightness==127,"50% must store as 127");
+ require(p.rgbBrightness==102,"40% must store as 102");
+ require(p.rgbPowerLimitPercent==60,"the power ceiling must be stored as given");
+ require(p.rgbMode==RgbMode(1),"the RGB mode must follow the host");
+ require(p.effectSpeed==20,"the effect speed must follow the host");
+ // and the deck answers so the host is not guessing
+ require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,0),"an accepted frame must be acknowledged");
+}
+
+void settings_write_refuses_what_it_cannot_hold(){
+ MasterApp a;init(a);
+ const uint8_t before=a.presetStore_.currentPreset().midiMap.channel;
+ // a corrupted checksum
+ uint8_t values[8]={9,1,50,40,60,1,20,0};
+ sendSettingsFrame(a,values);
+ uint8_t bad[8]={9,1,50,40,60,1,20,0};bad[7]=(settingsChecksum(bad)+1)&0x7F;
+ a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
+ for(int i=0;i<8;++i)a.handleControl(16,RebelDeckSettings::kDataControl,bad[i]);
+ a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
+ require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,2),"a bad checksum must be refused");
+ // an out-of-range channel
+ const uint8_t nonsense[8]={0,1,50,40,60,1,20,0};
+ sendSettingsFrame(a,nonsense);
+ require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,3),"channel zero must be refused as out of range");
+ // neither reached the preset beyond the one good frame
+ require(a.presetStore_.currentPreset().midiMap.channel==9,"a refused frame must change nothing");
+ (void)before;
+}
+
+void settings_read_returns_the_current_values(){
+ MasterApp a;init(a);
+ PresetImage &p=a.presetStore_.currentPreset();
+ p.midiMap.channel=7;p.startupView=ViewId(3);p.displayBrightness=255;p.rgbBrightness=51;
+ p.rgbPowerLimitPercent=80;p.rgbMode=RgbMode(4);p.effectSpeed=99;
+ g_usbMidi.tx.clear();
+ a.handleControl(16,RebelDeckSettings::kReadControl,0x7F);
+ std::vector<uint8_t> bytes;
+ for(size_t i=0;i+2<g_usbMidi.tx.size();++i)
+  if(g_usbMidi.tx[i]==0xBF&&g_usbMidi.tx[i+1]==RebelDeckSettings::kByteControl)bytes.push_back(g_usbMidi.tx[i+2]);
+ require(bytes.size()==8,"the deck must answer with a whole payload");
+ require(bytes[0]==7&&bytes[1]==3&&bytes[2]==100&&bytes[3]==20,"the reply must describe what it holds");
+ require(bytes[4]==80&&bytes[5]==4&&bytes[6]==99,"and the rest of it");
+ require(bytes[7]==settingsChecksum(bytes.data()),"with a checksum the host can check");
+}
+
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

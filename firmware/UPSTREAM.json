@@ -15,6 +15,7 @@
       "include/rebeldeck_contract.h",
       "include/rebeldeck_identity.h",
       "include/rebeldeck_pins.h",
+    "include/rebeldeck_settings.h",
       "include/rebeldeck_telemetry.h",
       "scripts/test_capabilities.py",
       "scripts/test_features.py",

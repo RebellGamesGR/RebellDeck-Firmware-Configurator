@@ -29,6 +29,7 @@ import type { DeviceReportState } from './components/DeviceReport'
 import { LiveView } from './components/LiveView'
 import { applyPinPatch } from './lib/pin-table'
 import { PinEditorDialog } from './components/PinEditorDialog'
+import { DeckSettingsDialog } from './components/DeckSettingsDialog'
 import { UpdateDialog } from './components/UpdateDialog'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
@@ -525,6 +526,7 @@ export default function App() {
   // Preview drawer for windows narrower than xl, where the sidebar column is hidden.
   const [showPreview, setShowPreview] = useState(false)
   const [pinEditorOpen, setPinEditorOpen] = useState(false)
+  const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
 
   const historyRef = useRef<Config[]>([])
   const redoRef = useRef<Config[]>([])
@@ -2165,6 +2167,8 @@ export default function App() {
 
       {showAbout && <UpdateDialog version={appVersion} onClose={() => setShowAbout(false)} />}
 
+      <DeckSettingsDialog open={deckSettingsOpen} onClose={() => setDeckSettingsOpen(false)} />
+
       <PinEditorDialog
         open={pinEditorOpen}
         onClose={() => setPinEditorOpen(false)}
@@ -2325,6 +2329,15 @@ export default function App() {
                 <Button variant="outline" size="sm" onClick={() => setPinEditorOpen(true)} title="Change what the deck is driving">
                   <CircuitBoard className="mr-1.5 h-3.5 w-3.5" />
                   Pin Editor
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDeckSettingsOpen(true)}
+                  title="MIDI channel, brightness, RGB mode and speed — the settings the deck's own menu edits"
+                >
+                  <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+                  Deck Settings
                 </Button>
               </div>
 

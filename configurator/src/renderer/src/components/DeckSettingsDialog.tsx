@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Check, Loader2, RefreshCw, Send, SlidersHorizontal, X } from 'lucide-react'
+import { Button } from './ui/button'
+import { Label } from './ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import {
+  RGB_MODES,
+  VIEW_NAMES,
+  readDeckSettings,
+  sendDeckSettings,
+  type DeckSettings,
+} from '../lib/deck-settings'
+
+/**
+ * The settings the deck's own menu edits, edited here instead.
+ *
+ * Three things make this more than a form. It asks the deck what it currently holds
+ * when it opens, because a panel that shows the app's idea of the values is a lie the
+ * moment someone used the knob. It checks every value with the same rules the firmware
+ * applies, so a refusal is explained before it is sent rather than after. And the
+ * values belong to the deck: sending them writes them to EEPROM, so they survive a
+ * reflash — which is exactly why they are not in the generated headers.
+ */
+
+const DEFAULTS: DeckSettings = {
+  midiChannel: 1,
+  startupView: 0,
+  displayBrightnessPercent: 50,
+  rgbBrightnessPercent: 40,
+  rgbPowerLimitPercent: 40,
+  rgbMode: 3,
+  effectSpeed: 20,
+}
+
+type Source = 'deck' | 'sent' | 'defaults'
+
+function Slider({
+  label,
+  hint,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between">
+        <Label className="text-xs font-medium">{label}</Label>
+        <span className="text-xs tabular-nums text-muted-foreground">{value}</span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted accent-primary"
+        aria-label={label}
+      />
+      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+    </div>
+  )
+}
+
+export function DeckSettingsDialog({
+  open,
+  onClose,
+}: {
+  open: boolean
+  onClose: () => void
+}) {
+  const [settings, setSettings] = useState<DeckSettings>(DEFAULTS)
+  const [source, setSource] = useState<Source>('defaults')
+  const [busy, setBusy] = useState<'reading' | 'sending' | null>(null)
+  const [status, setStatus] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null)
+
+  const read = useCallback(async () => {
+    setBusy('reading')
+    setStatus(null)
+    const result = await readDeckSettings()
+    setBusy(null)
+    // `strictNullChecks` is off here, so a boolean discriminant does not narrow:
+    // ask the union which arm it is.
+    if ('reason' in result) {
+      setStatus({ tone: 'error', text: result.reason })
+    } else {
+      setSettings(result.settings)
+      setSource('deck')
+      setStatus({ tone: 'ok', text: 'Read from the deck.' })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    void read()
+  }, [open, read])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  const send = async () => {
+    setBusy('sending')
+    setStatus(null)
+    const result = await sendDeckSettings(settings)
+    setBusy(null)
+    if ('reason' in result) {
+      setStatus({ tone: 'error', text: result.reason })
+    } else {
+      if (result.status === 0 || result.status === 5) setSource('sent')
+      setStatus({ tone: result.status === 0 ? 'ok' : 'error', text: result.message })
+    }
+  }
+
+  if (!open) return null
+
+  const tone =
+    status?.tone === 'ok' ? 'text-emerald-500' : status?.tone === 'error' ? 'text-destructive' : 'text-muted-foreground'
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Deck settings"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="w-full max-w-xl rounded-xl border border-border bg-card shadow-xl">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold">Deck settings</h2>
+            <span className="text-[11px] text-muted-foreground">
+              {source === 'deck' ? 'showing the deck' : source === 'sent' ? 'just sent' : 'not read yet'}
+            </span>
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="space-y-4 px-5 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">MIDI channel</Label>
+              <Select
+                value={String(settings.midiChannel)}
+                onValueChange={(value) => setSettings({ ...settings, midiChannel: Number(value) })}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 16 }, (_, index) => (
+                    <SelectItem key={index} value={String(index + 1)}>
+                      Channel {index + 1}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Startup view</Label>
+              <Select
+                value={String(settings.startupView)}
+                onValueChange={(value) => setSettings({ ...settings, startupView: Number(value) })}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VIEW_NAMES.map((name, index) => (
+                    <SelectItem key={name} value={String(index)}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <Slider
+            label="Display brightness"
+            value={settings.displayBrightnessPercent}
+            min={0}
+            max={100}
+            onChange={(value) => setSettings({ ...settings, displayBrightnessPercent: value })}
+          />
+          <Slider
+            label="LED brightness"
+            value={settings.rgbBrightnessPercent}
+            min={0}
+            max={100}
+            onChange={(value) => setSettings({ ...settings, rgbBrightnessPercent: value })}
+          />
+          <Slider
+            label="Power ceiling"
+            hint="Ten percent is the floor: below it the strip reads as broken rather than dim."
+            value={settings.rgbPowerLimitPercent}
+            min={10}
+            max={100}
+            onChange={(value) => setSettings({ ...settings, rgbPowerLimitPercent: value })}
+          />
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Effect</Label>
+              <Select
+                value={String(settings.rgbMode)}
+                onValueChange={(value) => setSettings({ ...settings, rgbMode: Number(value) })}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RGB_MODES.map((name, index) => (
+                    <SelectItem key={name} value={String(index)}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-end">
+              <Slider
+                label="Effect speed"
+                value={settings.effectSpeed}
+                min={0}
+                max={127}
+                onChange={(value) => setSettings({ ...settings, effectSpeed: value })}
+              />
+            </div>
+          </div>
+
+          <p className="rounded-lg border border-border/60 bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
+            These live on the deck, not in the build, so they survive a reflash — including the ones you change
+            with the knob. Sending writes them to EEPROM on the current preset.
+          </p>
+
+          {status ? <p className={`text-xs ${tone}`}>{status.text}</p> : null}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border px-5 py-3">
+          <Button variant="outline" size="sm" onClick={() => void read()} disabled={busy !== null}>
+            {busy === 'reading' ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
+            Read from deck
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Close
+            </Button>
+            <Button size="sm" onClick={() => void send()} disabled={busy !== null}>
+              {busy === 'sending' ? (
+                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="mr-2 h-3.5 w-3.5" />
+              )}
+              Send to deck
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default DeckSettingsDialog

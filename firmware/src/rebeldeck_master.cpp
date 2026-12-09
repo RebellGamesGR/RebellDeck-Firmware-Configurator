@@ -6,6 +6,7 @@
 #include <MIDI.h>
 #include "rebeldeck_identity.h"
 #include "rebeldeck_pins.h"
+#include "rebeldeck_settings.h"
 #include "rebeldeck_telemetry.h"
 #include <SPI.h>
 #include <Wire.h>
@@ -740,6 +741,113 @@ void MasterApp::handlePinControl(uint8_t control, uint8_t value)
 		return;
 	}
 	pinWriteBuffer_[pinWriteLength_++] = value & 0x7F;
+}
+
+void MasterApp::handleSettingsControl(uint8_t control, uint8_t value)
+{
+	using namespace RebelDeckSettings;
+	if (control == kReadControl) {
+		if (value >= 64) sendSettings();
+		return;
+	}
+
+	if (control == kStartControl) {
+		if (value >= 64) {
+			settingsWriteActive_ = true;
+			settingsLength_ = 0;
+			return;
+		}
+		// Nothing is applied while the bytes are still arriving; the end marker is what
+		// asks for it, and only a complete, checksummed frame is believed.
+		if (!settingsWriteActive_) return;
+		settingsWriteActive_ = false;
+		const uint8_t length = settingsLength_;
+		settingsLength_ = 0;
+		if (length == uint8_t(kPayloadBytes)) handleSettingsWrite(settingsBuffer_, length);
+		else sendSettingsAck(uint8_t(Result::BadLength));
+		return;
+	}
+
+	if (control != kDataControl || !settingsWriteActive_) return;
+	if (settingsLength_ >= kPayloadBytes) {
+		settingsWriteActive_ = false;
+		settingsLength_ = 0;
+		sendSettingsAck(uint8_t(Result::BadLength));
+		return;
+	}
+	settingsBuffer_[settingsLength_++] = value & 0x7F;
+}
+
+void MasterApp::handleSettingsWrite(const uint8_t *payload, size_t size)
+{
+	using namespace RebelDeckSettings;
+	if (size != kPayloadBytes) {
+		sendSettingsAck(uint8_t(Result::BadLength));
+		return;
+	}
+	if (checksum(payload) != payload[kPayloadBytes - 1]) {
+		sendSettingsAck(uint8_t(Result::BadChecksum));
+		return;
+	}
+	if (!valid(payload)) {
+		sendSettingsAck(uint8_t(Result::OutOfRange));
+		return;
+	}
+
+	PresetImage &preset = presetStore_.currentPreset();
+	preset.midiMap.channel = payload[uint8_t(Field::MidiChannel)];
+	preset.startupView = ViewId(payload[uint8_t(Field::StartupView)]);
+	preset.displayBrightness = percentToLevel(payload[uint8_t(Field::DisplayBrightnessPercent)]);
+	preset.rgbBrightness = percentToLevel(payload[uint8_t(Field::RgbBrightnessPercent)]);
+	preset.rgbPowerLimitPercent = payload[uint8_t(Field::RgbPowerLimitPercent)];
+	preset.rgbMode = RgbMode(payload[uint8_t(Field::RgbMode)]);
+	preset.effectSpeed = payload[uint8_t(Field::EffectSpeed)];
+
+	// The LED path reads the preset every pass, so the change is visible at once; the
+	// backlight and the slave's strip values have to be pushed.
+	analogWrite(Config::kTftBacklightPin, preset.displayBrightness);
+	slaveCommand_.brightness = preset.rgbBrightness;
+	slaveCommand_.powerLimitPercent = preset.rgbPowerLimitPercent;
+	slaveCommand_.rgbMode = uint8_t(preset.rgbMode);
+	slaveCommand_.effectSpeed = preset.effectSpeed;
+	const bool saved = presetStore_.save();
+	needsFullRedraw_ = true;
+	sendSettingsAck(uint8_t(saved ? Result::Ok : Result::SaveFailed));
+}
+
+void MasterApp::sendSettings()
+{
+	using namespace RebelDeckSettings;
+	const PresetImage &preset = presetStore_.currentPreset();
+	uint8_t payload[kPayloadBytes] = {};
+	payload[uint8_t(Field::MidiChannel)] = preset.midiMap.channel;
+	payload[uint8_t(Field::StartupView)] = uint8_t(preset.startupView);
+	payload[uint8_t(Field::DisplayBrightnessPercent)] = levelToPercent(preset.displayBrightness);
+	payload[uint8_t(Field::RgbBrightnessPercent)] = levelToPercent(preset.rgbBrightness);
+	payload[uint8_t(Field::RgbPowerLimitPercent)] = preset.rgbPowerLimitPercent;
+	payload[uint8_t(Field::RgbMode)] = uint8_t(preset.rgbMode);
+	payload[uint8_t(Field::EffectSpeed)] = preset.effectSpeed;
+	payload[kPayloadBytes - 1] = checksum(payload);
+
+	// The marker restarts the host's buffer, so one lost message costs one reply.
+	const uint8_t status = uint8_t(0xB0 | 0x0F);
+	uint8_t marker[4] = {4, status, kReadControl, 0x7F};
+	g_usbMidi.writePacket(marker);
+	for (size_t i = 0; i < kPayloadBytes; ++i) {
+		uint8_t packet[4] = {4, status, kByteControl, payload[i]};
+		if (!g_usbMidi.writePacket(packet)) break;
+	}
+}
+
+void MasterApp::sendSettingsAck(uint8_t status)
+{
+	// Sent three times, like the pin acknowledgement: one CC can be lost and the host
+	// has no way to ask again.
+	const uint8_t ctrl = uint8_t(0xB0 | 0x0F);
+	for (uint8_t i = 0; i < 3; ++i) {
+		uint8_t packet[4] = {4, ctrl, RebelDeckSettings::kAckControl, uint8_t(status & 0x7F)};
+		if (!g_usbMidi.writePacket(packet)) break;
+	}
 }
 
 void MasterApp::sendPinTable()
@@ -1699,6 +1807,11 @@ void MasterApp::handleControl(byte channel, byte control, byte value)
 	// answered before the mapping lookup that would otherwise discard it.
 	if (RebelDeckPins::isPinWriteControl(uint8_t(control))) {
 		handlePinControl(uint8_t(control), uint8_t(value));
+		return;
+	}
+	// The preset settings, on the same transport for the same reason.
+	if (RebelDeckSettings::isSettingsControl(uint8_t(control))) {
+		handleSettingsControl(uint8_t(control), uint8_t(value));
 		return;
 	}
 	const auto &map = presetStore_.currentPreset().midiMap;

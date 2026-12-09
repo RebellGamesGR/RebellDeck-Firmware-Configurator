@@ -1,6 +1,31 @@
-# RebellDeck Firmware Configurator v2.0.0-beta.26
+# RebellDeck Firmware Configurator v2.0.0-beta.27
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
+
+## What's New in v2.0.0-beta.27
+
+The settings the deck's own menu edits can now be edited from the app: MIDI channel,
+startup view, display and LED brightness, the power ceiling, the effect and its speed.
+A new **Deck Settings** button sits beside the Pin Editor and opens a panel with all
+seven.
+
+- **It reads the deck first.** The panel asks what the deck is holding when it opens and
+  says so, rather than showing the app's idea of values that someone may have changed
+  with the knob.
+- **The same rules as the firmware.** Every value is checked before it is sent — channel
+  1 to 16, brightness as a percentage, a power ceiling no lower than ten percent — so a
+  refusal is explained in the panel instead of arriving as a status code.
+- **They stay on the deck.** Sending writes them into the current preset's EEPROM image,
+  which is why they are not in the generated headers: a reflash must not undo what you
+  tuned. The wire carries brightness as a percentage because a MIDI data byte holds only
+  seven bits; the deck converts to its own 0-255.
+- Verified: 62 firmware host cases, three new — an accepted frame applies and is
+  acknowledged, a corrupted checksum and an impossible channel are refused without
+  touching the preset, and the read reply describes what the deck holds — plus a new
+  app-side test that pins every control number against `include/rebeldeck_settings.h`,
+  the frame byte for byte, the checksum, and the percentage round trip.
+
+Flash both boards: the firmware gained a protocol.
 
 ## What's New in v2.0.0-beta.26
 
