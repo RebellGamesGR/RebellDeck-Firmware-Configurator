@@ -47,6 +47,10 @@ jobs:
         working-directory: configurator
       - run: npm run build
         working-directory: configurator
+      # The bundled firmware project and the shipped default configurations are build inputs,
+      # not committed payload: the Windows pipeline stages them, so this one must too.
+      - run: node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs
+        working-directory: configurator
       # The bundled Python runtime is a Windows build; Linux uses the system python3 and must
       # not carry it, which is why it lives in win.extraResources rather than the common list.
       - run: npx electron-builder --linux --x64
