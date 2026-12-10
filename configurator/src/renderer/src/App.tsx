@@ -488,6 +488,49 @@ function StepContent({ title, icon: Icon, description, children }: { title: stri
 }
 
 // Main App
+// Windows accepts forward slashes everywhere Node does; only Windows ever accepted
+// backslashes. One separator keeps a single code path for every platform we ship on.
+const joinPath = (...parts: string[]) => parts.join('/').replace(/\/{2,}/g, '/')
+
+// Which Python runs the generator and PlatformIO. Windows has a bundled interpreter inside
+// the installer; Linux and macOS have their own python3, so they use it rather than shipping
+// a second copy of the world.
+const bundledPython = (paths: { resources: string }) => joinPath(paths.resources, 'runtime', 'python', 'python.exe')
+
+// PlatformIO itself. Windows has it inside the installer. Linux and macOS get a private
+// environment under the app's data folder on first use: it keeps pip out of the system
+// Python, needs no root, and survives reinstalling the app.
+async function resolvePlatformIO(
+  paths: { resources: string; userData: string; platform?: string },
+  say: (text: string) => void,
+): Promise<{ cmd: string; args: string[] }> {
+  if (paths.platform === 'win32') {
+    const exe = bundledPython(paths)
+    const bundled = ((await window.electron.fs.readFile(exe)) as any)?.success
+    return bundled ? { cmd: exe, args: ['-m', 'platformio'] } : { cmd: 'pio', args: [] }
+  }
+
+  const venv = joinPath(paths.userData, 'toolchain')
+  const venvPython = joinPath(venv, 'bin', 'python3')
+  const ready = ((await window.electron.fs.readFile(venvPython)) as any)?.success
+  if (!ready) {
+    say('Preparing the firmware toolchain (first run, this takes a minute)...')
+    const make = await window.electron.process.spawn(systemPython, ['-m', 'venv', venv])
+    if (make.code !== 0) {
+      throw new Error(
+        'python3 with venv support is required to build firmware. On Debian or Ubuntu: ' +
+        'sudo apt install python3 python3-venv',
+      )
+    }
+    say('Installing PlatformIO into that environment...')
+    const pip = await window.electron.process.spawn(venvPython, ['-m', 'pip', 'install', '--upgrade', 'platformio'])
+    if (pip.code !== 0) throw new Error(`Could not install PlatformIO: ${pip.stderr || pip.stdout}`)
+    say('✓ PlatformIO installed')
+  }
+  return { cmd: venvPython, args: ['-m', 'platformio'] }
+}
+const systemPython = 'python3'
+
 export default function App() {
   const [config, setConfig] = useState<Config>(() => {
     // Autosave: reopen where the user left off. A stored config of an unknown
@@ -739,7 +782,7 @@ export default function App() {
       setCapabilityStatus('No firmware folder selected yet.')
       return
     }
-    const res: any = await window.electron.fs.readFile(`${dir}\\capabilities.json`)
+    const res: any = await window.electron.fs.readFile(joinPath(dir, 'capabilities.json'))
     if (!res?.success) {
       setCapabilities(null)
       setCapabilityStatus('No capabilities.json in that folder — options cannot be verified against this firmware.')
@@ -783,16 +826,17 @@ export default function App() {
       if (busy) return
       try {
         const paths = await window.electron.app.getPaths()
-        const generatorPath = `${paths.resources}\\generator\\cli.py`
+        const generatorPath = joinPath(paths.resources, 'generator', 'cli.py')
         const hasGenerator = (await window.electron.fs.readFile(generatorPath) as any)?.success
         if (!hasGenerator) {
           setValidation({ status: 'unavailable', message: `no generator at ${generatorPath}` })
           return
         }
-        const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
+        const pythonExe = bundledPython(paths)
         const bundled = (await window.electron.fs.readFile(pythonExe) as any)?.success
+        const generatorPython = paths.platform === 'win32' ? (bundled ? pythonExe : 'python') : systemPython
         const res = await window.electron.process.spawn(
-          bundled ? pythonExe : 'python',
+          generatorPython,
           [generatorPath, '--config', '-', '--validate-only'],
           { input: JSON.stringify(config, null, 2) }
         )
@@ -846,11 +890,11 @@ export default function App() {
     setBuildProgress(10)
     try {
       const paths = await window.electron.app.getPaths()
-      const generatorPath = `${paths.resources}\\generator\\cli.py`
-      const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
+      const generatorPath = joinPath(paths.resources, 'generator', 'cli.py')
+      const pythonExe = bundledPython(paths)
       const pythonCheck = await window.electron.fs.readFile(pythonExe)
-      const pythonCmd = pythonCheck.success ? pythonExe : 'python'
-      const outDir = `${paths.userData}\\generated_headers_${Date.now()}`
+      const pythonCmd = paths.platform === 'win32' ? (pythonCheck.success ? pythonExe : 'python') : systemPython
+      const outDir = joinPath(paths.userData, `generated_headers_${Date.now()}`)
 
       const result = await window.electron.process.spawn(pythonCmd, [generatorPath, '--config', '-', '--out', outDir], {
         input: JSON.stringify(config, null, 2),
@@ -888,7 +932,7 @@ export default function App() {
     const paths = await window.electron.app.getPaths()
 
     // The firmware project must be a real PlatformIO project
-    const pioIni = await window.electron.fs.readFile(`${projectDir}\\platformio.ini`)
+    const pioIni = await window.electron.fs.readFile(joinPath(projectDir, 'platformio.ini'))
     if (!(pioIni as any).success) {
       throw new Error(`No platformio.ini in ${projectDir} — pick the RebellDeck firmware folder`)
     }
@@ -909,20 +953,16 @@ export default function App() {
     ]
     write('Copying generated headers into the firmware project...')
     for (const name of HEADER_NAMES) {
-      const src = await window.electron.fs.readFile(`${headersDir}\\${name}`)
+      const src = await window.electron.fs.readFile(joinPath(headersDir, name))
       if (!(src as any).success) throw new Error(`Missing generated header: ${name}`)
-      const dst = await window.electron.fs.writeFile(`${projectDir}\\include\\${name}`, (src as any).content)
+      const dst = await window.electron.fs.writeFile(joinPath(projectDir, 'include', name), (src as any).content)
       if (!(dst as any).success) throw new Error(`Could not write ${name}: ${(dst as any).error}`)
     }
     setProgress(15)
     write('\u2713 Headers installed')
     write('Starting PlatformIO...')
 
-    const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
-    const pythonCheck = await window.electron.fs.readFile(pythonExe)
-    const useBundled = (pythonCheck as any).success
-    const pioCmd = useBundled ? pythonExe : 'pio'
-    const pioArgs = useBundled ? ['-m', 'platformio'] : []
+    const { cmd: pioCmd, args: pioArgs } = await resolvePlatformIO(paths, write)
 
     const envs = architecture.startsWith('dual') ? ['master', 'slave'] : ['master']
     let progress = 20
@@ -979,9 +1019,9 @@ export default function App() {
     try {
       const paths = await window.electron.app.getPaths()
       const arch = config.architecture
-      const shipped = await window.electron.fs.readFile(`${paths.resources}\\contract\\default-configs\\${arch}.json`)
+      const shipped = await window.electron.fs.readFile(joinPath(paths.resources, 'contract', 'default-configs', `${arch}.json`))
       if (!(shipped as any).success || !(shipped as any).content) {
-        throw new Error(`No shipped configuration for ${arch} at contract\\default-configs\\${arch}.json`)
+        throw new Error(`No shipped configuration for ${arch} at contract/default-configs/${arch}.json`)
       }
 
       // The bundled copy when the user has never picked a firmware folder: a
@@ -997,13 +1037,13 @@ export default function App() {
       }
 
       setRecoveryOutput('Generating headers from the shipped configuration...')
-      const pythonExe = `${paths.resources}\\runtime\\python\\python.exe`
+      const pythonExe = bundledPython(paths)
       const pythonCheck = await window.electron.fs.readFile(pythonExe)
       const pythonCmd = (pythonCheck as any).success ? pythonExe : 'python'
-      const outDir = `${paths.userData}\\generated_headers_recovery_${Date.now()}`
+      const outDir = joinPath(paths.userData, `generated_headers_recovery_${Date.now()}`)
       const result = await window.electron.process.spawn(
         pythonCmd,
-        [`${paths.resources}\\generator\\cli.py`, '--config', '-', '--out', outDir],
+        [joinPath(paths.resources, 'generator', 'cli.py'), '--config', '-', '--out', outDir],
         { input: (shipped as any).content }
       )
       if (result.code !== 0) throw new Error(result.stderr || result.stdout || 'Generator failed')

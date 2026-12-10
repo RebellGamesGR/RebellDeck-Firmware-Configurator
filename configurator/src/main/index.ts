@@ -397,6 +397,7 @@ ipcMain.handle('update:install', () => {
 ipcMain.handle('app:getPaths', () => {
   return {
     portable: isPortable,
+    platform: process.platform,
     userData: app.getPath('userData'),
     temp: app.getPath('temp'),
     exe: app.getPath('exe'),

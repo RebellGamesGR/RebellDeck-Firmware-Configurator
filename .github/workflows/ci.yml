@@ -30,6 +30,35 @@ jobs:
       - name: Validate examples against the firmware contract
         run: python scripts/check_contract.py
 
+  # Linux artifacts are built on a Linux runner: electron-builder cannot produce an AppImage
+  # or a .deb from Windows without a container, and building on the target OS is the only way
+  # to know that what we ship is what we tested.
+  linux-artifacts:
+    name: Linux artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: configurator/package-lock.json
+      - run: npm ci
+        working-directory: configurator
+      - run: npm run build
+        working-directory: configurator
+      # The bundled Python runtime is a Windows build; Linux uses the system python3 and must
+      # not carry it, which is why it lives in win.extraResources rather than the common list.
+      - run: npx electron-builder --linux --x64
+        working-directory: configurator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            configurator/dist-installer/*.AppImage
+            configurator/dist-installer/*.deb
+          if-no-files-found: error
+
   renderer:
     name: Renderer build
     runs-on: ubuntu-latest

@@ -94,6 +94,9 @@ declare global {
           schema: string
           examples: string
           version: string
+          // 'win32' | 'darwin' | 'linux': the renderer chooses its Python and PlatformIO by it.
+          platform: string
+          portable: boolean
         }>
       }
       ui: {

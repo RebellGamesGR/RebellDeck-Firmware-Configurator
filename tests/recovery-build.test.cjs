@@ -46,8 +46,8 @@ for (const arch of architectures) {
 const recovery = sliceBetween(renderer, 'const handleRecovery = async () => {', '// Render Step Content')
 assert.match(
   recovery,
-  /contract\\\\default-configs\\\\\$\{arch\}\.json/,
-  'the recovery must read contract\\default-configs\\<arch>.json'
+  /joinPath\(paths\.resources, 'contract', 'default-configs', `\$\{arch\}\.json`\)/,
+  'the recovery reads contract/default-configs/<arch>.json through joinPath'
 )
 assert.match(recovery, /input: \(shipped as any\)\.content/, 'the shipped JSON must reach the generator on stdin')
 assert.ok(!/JSON\.stringify\(config/.test(recovery), 'the recovery must not generate from the configuration on screen')

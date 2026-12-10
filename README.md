@@ -77,6 +77,30 @@ change the numbers in the app's pin editor and the firmware follows.
    it never updates itself: to upgrade, replace the file with a newer download.
 4. Start it and pick the layout closest to your build, or begin from scratch.
 
+### On Linux
+
+Two packages are published: a `.deb` for Debian and Ubuntu, and an AppImage that runs anywhere.
+
+- **Debian/Ubuntu**: `sudo apt install ./RebellDeck-Configurator-<version>.deb`. The package pulls
+  in `python3` and `python3-venv`, which the firmware toolchain needs.
+- **AppImage**: `chmod +x RebellDeck-Configurator-<version>.AppImage` and run it. Newer
+  distributions need `libfuse2` installed for an AppImage to mount itself.
+
+The first flash does two things on its own: it creates a private PlatformIO environment under
+the app's data folder — no `sudo`, nothing installed system-wide — and PlatformIO then downloads
+the RP2040 compiler for your machine. That first run needs an internet connection and a minute
+of patience; later flashes are offline and immediate.
+
+If the deck is not detected when you press Build & Flash, add this rule so your user may talk to
+the board in bootloader mode without root:
+
+```
+# /etc/udev/rules.d/60-rebelldeck.rules
+SUBSYSTEM=="usb", ATTRS{idVendor}=="2e8a", MODE="0666"
+```
+
+then `sudo udevadm control --reload-rules && sudo udevadm trigger`, and replug the board.
+
 ## Flashing the deck
 
 1. Unplug the board, hold its **BOOTSEL** button, plug it back in. It appears as a USB drive.
@@ -134,6 +158,24 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
+
+## What's New in v2.0.7
+
+Linux.
+
+- **AppImage and `.deb`.** The app now builds for Linux from the same tree: the AppImage is a
+  single executable, the `.deb` installs with a menu entry. Neither carries the Windows Python —
+  that runtime moved into the Windows bundle, where it belongs.
+- **The toolchain follows the platform.** Windows keeps its bundled interpreter. Linux and macOS
+  use the system `python3` and create a private PlatformIO environment under the app's data
+  folder on the first flash — no sudo, nothing installed system-wide — which then downloads the
+  rp2040 compiler for that machine. The first flash needs a network; later ones do not.
+- **Paths joined one way.** A dozen places built paths with a backslash, which works on Windows
+  and fails everywhere else. They are all joined with `/` now, and a test refuses to let a
+  backslash separator back in.
+- **Continuous integration builds the Linux artifacts on Ubuntu**, because an AppImage cannot be
+  produced from Windows without a container and because the thing we ship has to be built where
+  it runs.
 
 ## What's New in v2.0.6
 
