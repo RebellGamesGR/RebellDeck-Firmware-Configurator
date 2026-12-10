@@ -53,7 +53,9 @@ jobs:
         working-directory: configurator
       # The bundled Python runtime is a Windows build; Linux uses the system python3 and must
       # not carry it, which is why it lives in win.extraResources rather than the common list.
-      - run: npx electron-builder --linux --x64
+      # --publish never: this job only produces artifacts for the workflow to upload. Without
+      # it electron-builder sees the release config and demands a GH_TOKEN to publish itself.
+      - run: npx electron-builder --linux --x64 --publish never
         working-directory: configurator
       - uses: actions/upload-artifact@v4
         with:
