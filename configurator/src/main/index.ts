@@ -33,6 +33,26 @@ function getExamplesPath(): string {
 // The text size is a per-user preference, not part of a configuration: it lives
 // in the user's data directory, so it survives app updates and a reinstall, and
 // two Windows accounts keep their own.
+// A portable build runs from wherever it was unzipped, so its data has to live beside it:
+// settings in one machine's user profile are not portable. electron-builder hands the launch
+// directory over in this variable; if it is missing this is an installed copy and nothing
+// changes. A directory we cannot write to falls back to the normal location rather than
+// refusing to start.
+const portableDir = process.env.PORTABLE_EXECUTABLE_DIR
+const isPortable = Boolean(portableDir)
+if (portableDir) {
+  const dataDir = join(portableDir, 'data')
+  try {
+    mkdirSync(dataDir, { recursive: true })
+    app.setPath('userData', dataDir)
+    // The bundled PlatformIO writes a cache; keep it on the stick instead of leaving a
+    // hidden folder in the profile of every machine the stick is plugged into.
+    if (!process.env.PLATFORMIO_CORE_DIR) process.env.PLATFORMIO_CORE_DIR = join(dataDir, 'platformio')
+  } catch {
+    /* read-only stick: stay on the default location */
+  }
+}
+
 const zoomSettingsPath = () => join(app.getPath('userData'), 'ui-settings.json')
 
 function readZoomPercent(): number {
@@ -317,6 +337,9 @@ function setupUpdater() {
   // A packaged app reads build.publish from its own app-update.yml; a development
   // run has neither that file nor a version anyone could update to. The env
   // override exists so the check itself can be exercised against a local feed.
+  // A portable copy updates by being replaced, never by installing over itself: an
+  // electron-updater install would write into a temporary extraction folder and vanish.
+  if (isPortable && !process.env.REBELDECK_UPDATE_URL) return
   const feedOverride = process.env.REBELDECK_UPDATE_URL
   if (!feedOverride && !app.isPackaged) return
   if (feedOverride) autoUpdater.setFeedURL({ provider: 'generic', url: feedOverride } as any)
@@ -334,6 +357,13 @@ function setupUpdater() {
 }
 
 async function checkForUpdates(): Promise<UpdateState> {
+  if (isPortable) {
+    publishUpdateState({ status: 'idle' })
+    return {
+      status: 'idle',
+      message: 'This is the portable copy: replace the folder with a newer download to update.',
+    }
+  }
   const feedOverride = process.env.REBELDECK_UPDATE_URL
   if (!feedOverride && !app.isPackaged) {
     publishUpdateState({ status: 'idle' })
@@ -366,6 +396,7 @@ ipcMain.handle('update:install', () => {
 
 ipcMain.handle('app:getPaths', () => {
   return {
+    portable: isPortable,
     userData: app.getPath('userData'),
     temp: app.getPath('temp'),
     exe: app.getPath('exe'),

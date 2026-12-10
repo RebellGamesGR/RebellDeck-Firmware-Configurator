@@ -62,12 +62,20 @@ change the numbers in the app's pin editor and the firmware follows.
 
 ## Installing the app
 
-1. Download the latest installer from the
+1. Download from the
    [Releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/latest).
-   The `.exe` suits most people; the `.msi` if you prefer a managed install.
-2. Run it. It installs like any Windows program and needs nothing else — the compiler and the
-   board tooling are inside it.
-3. Start it and pick the layout closest to your build, or begin from scratch.
+   Take whichever suits you:
+
+   - `...-Setup-<version>.exe` — the usual installer, with a Start menu entry and an uninstaller
+   - `...-Setup-<version>.msi` — the same, for managed or silent installs
+   - `...-Portable-<version>.exe` — one file, no installation: put it on a stick and run it
+
+2. If you took an installer, run it. It needs nothing else — the compiler and the board tooling
+   are inside it.
+3. If you took the portable one, put it wherever you like and run it. It keeps its settings and
+   its PlatformIO cache in a `data` folder beside itself, so the stick carries your setup, and
+   it never updates itself: to upgrade, replace the file with a newer download.
+4. Start it and pick the layout closest to your build, or begin from scratch.
 
 ## Flashing the deck
 
@@ -126,6 +134,23 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
+
+## What's New in v2.0.6
+
+A portable copy: one file, no installation.
+
+- **`RebellDeck-Configurator-Portable-2.0.6.exe`** runs from wherever it sits — a folder, a USB
+  stick, a network share. It carries the same compiler and board tooling as the installer, so it
+  flashes a deck from a machine that has never seen a toolchain.
+- **Its data lives beside it.** Settings, the zoom preference and the PlatformIO cache go into a
+  `data` folder next to the executable instead of the user profile, so the stick carries your
+  setup between machines and leaves nothing behind. A read-only location falls back to the normal
+  profile rather than refusing to start.
+- **It never updates itself.** An updater install would write into the temporary extraction
+  folder and vanish; the portable copy says so plainly and asks to be replaced by a newer
+  download instead.
+- Verified by launching the built file: it created its `data` folder beside itself, started its
+  bundled Python, and reported PlatformIO 6.2.0 from inside the package.
 
 ## What's New in v2.0.5
 
