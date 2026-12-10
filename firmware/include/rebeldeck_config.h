@@ -88,7 +88,9 @@ inline constexpr uint8_t kFaderPickupThreshold = 2;
 
 // ===== LEDs =====
 // White LEDs (Board 0) - 6 LEDs for fader feedback
-inline constexpr uint8_t kWhiteLedToFaderIndex[6] = {0, 1, 2, 0, 1, 2};  // map 6 LEDs to 3 faders
+// Lamp i follows channel i. This used to repeat three channels over six lamps ({0,1,2,0,1,2}),
+// which lit two lamps for one muted source and left the fourth channel with none of its own.
+inline constexpr uint8_t kWhiteLedToFaderIndex[6] = {0, 1, 2, 3, 4, 5};
 inline constexpr uint8_t kWhiteLedPins[6] = {kBoard0LedPins[0], kBoard0LedPins[1], kBoard0LedPins[2], kBoard0LedPins[3], kBoard0LedPins[4], kBoard0LedPins[5]};
 
 // ===== Keypad (Board 1) =====

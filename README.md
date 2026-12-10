@@ -1,4 +1,4 @@
-# RebellDeck Firmware Configurator v2.0.4
+# RebellDeck Firmware Configurator v2.0.5
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
 
@@ -37,6 +37,18 @@ when they are not:
 - the binding's condition field must be in list mode with `false` before `true`, so the boolean
   becomes the index zero or one that the velocity is mapped from. A fixed condition stores no
   value at all, the plugin falls back to velocity zero, and the lamp stays dark for ever.
+
+## What's New in v2.0.5
+
+One muted channel lit two lamps. The lamp table was written as one, two, three, one, two,
+three — six lamps sharing three channels — so muting the first channel lit lamp one and lamp
+four, and channel four never had a lamp of its own. It is now one to one: lamp one follows
+channel one, and so on.
+
+Found on the bench the moment the lamps worked at all, and guarded by a case that mutes
+channel one and asserts the mask is 0x01 rather than 0x09.
+
+**Flash the master** for this one; the slave is unchanged.
 
 ## What's New in v2.0.4
 
