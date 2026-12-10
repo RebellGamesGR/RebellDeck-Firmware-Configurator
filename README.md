@@ -63,7 +63,7 @@ change the numbers in the app's pin editor and the firmware follows.
 ## Installing the app
 
 1. Download the latest installer from the
-   [Releases page](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases/latest).
+   [Releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/latest).
    The `.exe` suits most people; the `.msi` if you prefer a managed install.
 2. Run it. It installs like any Windows program and needs nothing else — the compiler and the
    board tooling are inside it.
@@ -124,7 +124,7 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 ## Release notes
 
 The last three are below. Everything earlier is on the
-[releases page](https://github.com/agalitsas/RebellDeck-Firmware-Configurator/releases); every tag
+[releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
 ## What's New in v2.0.5
@@ -175,6 +175,6 @@ The lamps. They never lit, because two things were missing and neither announces
 **Reflash both boards** only to keep the version stamps together; the firmware is unchanged.
 ## Credits
 
-Built on the [RebellDeck](https://github.com/agalitsas/RebellDeck) firmware base, the Raspberry Pi
+Built on the [RebellDeck](https://github.com/RebellGamesGR/RebellDeck) firmware base, the Raspberry Pi
 Pico SDK, PlatformIO, Electron and React. OBS integration depends on
 [obs-midi-mg](https://github.com/nhielost/obs-midi-mg) by nhielost.

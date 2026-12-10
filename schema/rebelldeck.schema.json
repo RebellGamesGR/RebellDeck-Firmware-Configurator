@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/agalitsas/RebellDeck-Firmware-Configurator/rebelldeck.schema.json",
+  "$id": "https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/rebelldeck.schema.json",
   "title": "RebellDeck Hardware Layout Specification v2",
   "type": "object",
   "additionalProperties": false,
@@ -509,7 +509,7 @@
         },
         "plugin_repo": {
           "type": "string",
-          "const": "https://github.com/agalitsas/obs-midi-mg"
+          "const": "https://github.com/RebellGamesGR/obs-midi-mg"
         },
         "profile_name": {
           "type": "string",

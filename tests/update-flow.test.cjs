@@ -22,7 +22,7 @@ const dialog = read('src/renderer/src/components/UpdateDialog.tsx')
 const publish = (pkg.build.publish || [])[0]
 assert.ok(publish, 'build.publish must name the feed electron-updater reads')
 assert.strictEqual(publish.provider, 'github')
-assert.strictEqual(publish.owner, 'agalitsas', 'the owner the releases live under')
+assert.strictEqual(publish.owner, 'RebellGamesGR', 'the owner the releases live under')
 assert.strictEqual(publish.repo, 'RebellDeck-Firmware-Configurator')
 assert.ok(pkg.dependencies['electron-updater'], 'the updater must be a runtime dependency, not a dev one')
 

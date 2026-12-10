@@ -1,5 +1,5 @@
 {
-  "upstream": "https://github.com/agalitsas/RebellDeck-v2-Firmware.git",
+  "upstream": "https://github.com/RebellGamesGR/RebellDeck-v2-Firmware.git",
   "branch": "gen-firm",
   "commit": "d5273d1",
   "synced_at": "2026-12-03",

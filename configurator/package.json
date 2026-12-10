@@ -137,7 +137,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "agalitsas",
+        "owner": "RebellGamesGR",
         "repo": "RebellDeck-Firmware-Configurator",
         "releaseType": "prerelease"
       }
