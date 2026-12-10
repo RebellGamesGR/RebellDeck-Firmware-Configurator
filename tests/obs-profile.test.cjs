@@ -35,7 +35,7 @@ const EXAMPLES = path.join(ROOT, 'examples')
 const read = (name) => JSON.parse(fs.readFileSync(path.join(EXAMPLES, name), 'utf8'))
 
 async function main() {
-  const { buildObsProfile, OBS_MSG_CC, OBS_MSG_NOTE_ON, OBS_ACTION_PLACEHOLDER, OBS_ACTION_SET_VOLUME, OBS_VALUE_RANGE, OBS_REFERENCE_VALUE, assertProfileIsLive } =
+  const { buildObsProfile, OBS_MSG_CC, OBS_MSG_NOTE_ON, OBS_ACTION_PLACEHOLDER, OBS_ACTION_SET_VOLUME, OBS_VALUE_RANGE, OBS_REFERENCE_VALUE, OBS_ACTION_SET_MUTE, assertProfileIsLive } =
     await loadProfileBuilder()
 
   const dual = read('dual_pico2.json')
@@ -48,17 +48,22 @@ async function main() {
   assert.deepStrictEqual(profile.preferences, { api: 5, message_mode: 0 })
   assert.strictEqual(profile.savedate, '2026-01-01 00-00-00-000', 'the savedate must be reproducible')
   assert.strictEqual(profile.devices.length, 2, 'an export carries the plugin device table')
-  const active = profile.devices.find((device) => device.active === 1)
-  assert.ok(active, 'the RebellDeck device must be the active one')
+  const active = profile.devices.find((device) => device.name === dual.midi.usb_product_name)
+  assert.ok(active, 'the RebellDeck device must be in the table')
+  // 3 is both directions. An export that says 1 (input only) listens to the deck and never
+  // answers it, so every lamp binding in the file is dead and nothing on the deck lights.
+  assert.strictEqual(active.active, 3, 'the device must be enabled for input and output')
   // The port Windows enumerates is the firmware's USB product string. An earlier export
   // hardcoded 'RebellDeck v2 MIDI Interface', a port this host has never had: the profile
   // imported and then never fired.
   assert.strictEqual(active.name, dual.midi.usb_product_name, 'the plugin matches the port name Windows enumerates')
-  assert.strictEqual(active.thru, dual.midi.usb_product_name, 'feedback travels back on the same port')
+  // `thru` is the plugin's own MIDI-thru routing, not the feedback path; output is what
+  // carries feedback back to the deck, and that is the `active` mask.
+  assert.strictEqual(active.thru, '', 'no MIDI thru routing is exported')
 
   // ...and it is read from the config, not a constant: a renamed deck exports its real name.
   const renamed = buildObsProfile({ ...dual, midi: { ...dual.midi, usb_product_name: 'BenchDeck 7' } }, 'x')
-  assert.strictEqual(renamed.devices.find((device) => device.active === 1).name, 'BenchDeck 7')
+  assert.strictEqual(renamed.devices.find((device) => device.active === 3).name, 'BenchDeck 7')
 
   const [collection] = profile.collections
   assert.strictEqual(collection.name, 'RebellDeck')
@@ -81,7 +86,11 @@ async function main() {
     // could not be selected".
     assert.strictEqual(action.volume.index, OBS_REFERENCE_VALUE, 'the volume references the message value field')
   }
-  const buttonBindings = bindings.filter((binding) => /button|keypad/i.test(binding.name))
+  // The lamp companions are output bindings and carry a Mute Status condition; only the
+  // press bindings stay placeholders.
+  const buttonBindings = bindings.filter(
+    (binding) => /button|keypad/i.test(binding.name) && !/lamp$/i.test(binding.name),
+  )
   for (const binding of buttonBindings) {
     assert.strictEqual(binding.actions[0].id, OBS_ACTION_PLACEHOLDER, 'a button needs a target the user owns, so it stays a placeholder')
   }
@@ -89,7 +98,9 @@ async function main() {
   // 2. Every binding is importable ----------------------------------------------------------
 
   for (const binding of bindings) {
-    assert.strictEqual(binding.type, 0)
+    // 0 is an input binding (the deck sends, OBS acts); 1 is an output binding (OBS watches
+    // a condition and sends a message back, which is how a lamp knows anything).
+    assert.strictEqual(binding.type, /lamp$/i.test(binding.name) ? 1 : 0)
     assert.strictEqual(binding.enabled, true)
     assert.strictEqual(binding.messages.length, 1, `${binding.name} must carry exactly one message`)
     const [message] = binding.messages
@@ -102,7 +113,11 @@ async function main() {
     // One action each: a fader drives volume, everything else stays a placeholder the user
     // points at their own scene or source.
     assert.strictEqual(binding.actions.length, 1, `${binding.name} must carry exactly one action`)
-    const expectedAction = /fader/i.test(binding.name) ? OBS_ACTION_SET_VOLUME : OBS_ACTION_PLACEHOLDER
+    const expectedAction = /fader/i.test(binding.name)
+      ? OBS_ACTION_SET_VOLUME
+      : /lamp$/i.test(binding.name)
+        ? OBS_ACTION_SET_MUTE
+        : OBS_ACTION_PLACEHOLDER
     assert.strictEqual(binding.actions[0].id, expectedAction, `${binding.name} has the wrong action`)
   }
 
@@ -111,11 +126,21 @@ async function main() {
   const masterFaders = dual.master.faders.count
   const slaveButtons = dual.slave.buttons.count
   const keypad = dual.slave.keypad.rows * dual.slave.keypad.cols
+  // ...plus one lamp companion per button: the output binding that tells the deck what to
+  // light. Both directions come from the same config, so they cannot drift.
   assert.strictEqual(
     bindings.length,
-    1 + masterFaders + slaveButtons + keypad,
-    'encoder + master faders + slave buttons + keypad'
+    1 + masterFaders + slaveButtons + keypad + slaveButtons,
+    'encoder + faders + buttons + keypad, and a lamp binding for every button'
   )
+  const lamps = bindings.filter((binding) => /lamp$/i.test(binding.name))
+  assert.strictEqual(lamps.length, slaveButtons, 'one lamp binding per button')
+  for (const lamp of lamps) {
+    assert.strictEqual(lamp.type, 1, 'a lamp binding is an output binding')
+    assert.strictEqual(lamp.actions[0].id, OBS_ACTION_SET_MUTE, 'watching the mute of its source')
+    assert.deepStrictEqual(lamp.actions[0].muted.values, [false, true], 'false at 0, true at 1: that order is the velocity')
+    assert.strictEqual(lamp.messages[0].velocity.index, 0, 'the velocity takes the condition value')
+  }
 
   const byName = (name) => bindings.filter((binding) => binding.name.startsWith(name))
 

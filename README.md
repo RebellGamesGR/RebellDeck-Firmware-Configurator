@@ -1,4 +1,4 @@
-# RebellDeck Firmware Configurator v2.0.2
+# RebellDeck Firmware Configurator v2.0.3
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
 
@@ -21,6 +21,41 @@ three things before anything moves.
 
 The deck also announces its identity every two seconds as CC 63 and CC 64 on channel 16 — that
 is how the configurator finds it without being asked. Nothing needs to be bound to it.
+
+
+### Lamps
+
+Each of the six white LEDs mirrors one channel's mute state, and the deck learns that state the
+same way it sends it: a note on the button's own number, velocity above zero meaning muted. A
+button's lamp therefore needs an **output** binding — the plugin watches the source and sends
+that note back. Two things have to be true for that path to exist at all, and both are silent
+when they are not:
+
+- the device must be enabled for **output** as well as input in the plugin's Devices list. The
+  exported profile now asks for both; a device left input-only receives perfectly and never
+  answers, which looks exactly like a broken lamp;
+- the binding's condition field must be in list mode with `false` before `true`, so the boolean
+  becomes the index zero or one that the velocity is mapped from. A fixed condition stores no
+  value at all, the plugin falls back to velocity zero, and the lamp stays dark for ever.
+
+## What's New in v2.0.3
+
+The lamps. They never lit, because two things were missing and neither announces itself.
+
+- **The device was exported as input-only.** `active` is a bitmask — one input, two output,
+  three both — and the export wrote one. The plugin opened the deck's port, took every press,
+  and answered nothing. It now asks for both directions.
+- **Every button gets a lamp binding.** An output binding that watches the mute of a source and
+  sends the button's own note back, velocity zero for unmuted and one hundred twenty-seven for
+  muted. The source is left empty, like the press bindings: only you know which source a button
+  owns.
+- **The condition must be a list, ordered false then true.** A fixed condition stores no value,
+  and the plugin quietly falls back to velocity zero while logging "a velocity could not be
+  selected". The export writes the list, and the suite fails if that ordering ever changes.
+- Verified on the deck: button one toggles alerts, and the first white LED follows the source's
+  mute state, read from the board's own telemetry rather than by eye.
+
+**Reflash both boards** only to keep the version stamps together; the firmware is unchanged.
 
 ## What's New in v2.0.1
 

@@ -7,6 +7,7 @@ export const OBS_MSG_CC = 16560 // 0x40B0 MMGMessageControlChange
 export const OBS_MSG_NOTE_ON = 16528 // 0x4090 MMGMessageNoteOn
 export const OBS_ACTION_PLACEHOLDER = 4609 // the plugin's "Untitled Action"
 export const OBS_ACTION_SET_VOLUME = 4865 // "Volume": drives a source's level from the message
+export const OBS_ACTION_SET_MUTE = 4866   // "Mute Status": the condition a lamp binding watches
 
 // The plugin's value modes, from its own source (ValueState): 0 Fixed, 1 MIDI (a list of
 // accepted values), 2 RANGE (a numeric mapping), 3 Ignore, 4 Toggle, 5 Increment. A MIDI
@@ -15,6 +16,10 @@ export const OBS_ACTION_SET_VOLUME = 4865 // "Volume": drives a source's level f
 export const OBS_VALUE_RANGE = 2
 // The matching order the plugin appends: 0 group, 1 channel, 2 control/note, 3 value.
 export const OBS_REFERENCE_VALUE = 3
+// Device direction bits: an input-only device cannot drive lamps or fader motors.
+export const OBS_DEVICE_INPUT = 1
+export const OBS_DEVICE_OUTPUT = 2
+export const OBS_DEVICE_BOTH = 3
 
 // The plugin matches on the name Windows enumerates, which is the firmware's USB
 // product string — the config's `usb_product_name`, not its product name. A profile
@@ -22,16 +27,27 @@ export const OBS_REFERENCE_VALUE = 3
 export const OBS_DEVICE_NAME = 'RebellDeck v2'
 
 
+// One field of a message or an action. Fixed fields carry `value`; a range carries `min`,
+// `max` and the `index` of the field it maps from; a list carries `values` and its own index.
+export type ObsField = {
+  state: number
+  value?: number
+  min?: number
+  max?: number
+  index?: number
+  values?: unknown[]
+}
+
 export type ObsMessage = {
-  channel: { state: number; value: number }
+  channel: ObsField
   device: string
-  group: { state: number; value: number }
+  group: ObsField
   id: number
   name: string
-  control?: { state: number; value: number }
-  note?: { state: number; value: number }
-  velocity?: { state: number; value: number }
-  value: { state: number; value: number }
+  control?: ObsField
+  note?: ObsField
+  velocity?: ObsField
+  value: ObsField
 }
 
 /**
@@ -166,10 +182,42 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
   if (config.slave && mappings?.slave_buttons) {
     const count = config.slave.buttons?.count ?? 0
     for (let index = 0; index < count; index += 1) {
-      add(
-        `Slave button ${index + 1}`,
-        note(mappings.slave_buttons.channel + 1, (mappings.slave_buttons.base_note ?? 60) + index, `Slave button ${index + 1}`),
-      )
+      const label = `Slave button ${index + 1}`
+      const number = (mappings.slave_buttons.base_note ?? 60) + index
+      add(label, note(mappings.slave_buttons.channel + 1, number, label))
+
+      // Each white LED mirrors a mute state the deck is told about on the button's own note.
+      // The source is left empty: only the user knows which audio source a button owns.
+      bindings.push({
+        name: `${label} lamp`,
+        enabled: true,
+        type: 1, // TYPE_OUTPUT: the message below is what gets sent back to the deck
+        reset_mode: 0,
+        messages: [
+          {
+            channel: { state: 0, value: mappings.slave_buttons.channel + 1 },
+            device,
+            group: { state: 0, value: 1 },
+            id: OBS_MSG_NOTE_ON,
+            name: `${label} lamp`,
+            note: { state: 0, value: number },
+            // The velocity follows the measured state: index 0 is the mute value below,
+            // mapped across 0-127, so unmuted sends 0 and muted sends 127.
+            velocity: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: 0 },
+          },
+        ],
+        actions: [
+          {
+            id: OBS_ACTION_SET_MUTE,
+            name: 'Event Condition',
+            source: { state: 0, value: '' },
+            // List mode, and the order is what turns the boolean into a number: false at
+            // index 0, true at index 1. A fixed condition stores no value at all and the
+            // plugin falls back to velocity 0, which reads as unmuted for ever.
+            muted: { state: 1, values: [false, true], index: 0 },
+          },
+        ],
+      })
     }
   }
 
@@ -199,7 +247,10 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     collections: [{ name: 'RebellDeck', bindings }],
     devices: [
       { active: 0, name: 'Microsoft GS Wavetable Synth', thru: '' },
-      { active: 1, name: device, thru: device },
+      // `active` is a bitmask of directions: 1 input, 2 output, 3 both. An export that says
+      // 1 listens to the deck and never answers it, so every lamp binding in the file is
+      // dead on arrival and nothing on the deck can light.
+      { active: OBS_DEVICE_BOTH, name: device, thru: '' },
     ],
     file_version: 4,
     plugin_version: 'v3.1.5',
