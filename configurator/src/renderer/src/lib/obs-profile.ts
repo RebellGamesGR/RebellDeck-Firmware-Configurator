@@ -151,6 +151,41 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
   const add = (name: string, message: ObsMessage, action?: Record<string, unknown>) =>
     bindings.push({ ...base(action), name, messages: [message] })
 
+  // The companion that lights a lamp or a keypad pixel: an output binding whose message is
+  // sent back to the deck on the control's own channel and number, with the velocity mapped
+  // from the condition it watches. The source is deliberately empty — only the user knows
+  // which audio source or scene a control owns.
+  const addLamp = (label: string, message: ObsMessage) => {
+    bindings.push({
+      name: `${label} lamp`,
+      enabled: true,
+      type: 1, // TYPE_OUTPUT: the message below is what gets sent
+      reset_mode: 0,
+      messages: [
+        {
+          ...message,
+          name: `${label} lamp`,
+          // A controller carries its number in `value`, a note in `velocity`; whichever it
+          // is, the lamp's number comes from the condition (index 0), not the control.
+          ...(message.id === OBS_MSG_CC
+            ? { value: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: 0 } }
+            : { velocity: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: 0 } }),
+        },
+      ],
+      actions: [
+        {
+          id: OBS_ACTION_SET_MUTE,
+          name: 'Event Condition',
+          source: { state: 0, value: '' },
+          // List mode, and the order is what turns the boolean into a number: false at
+          // index 0, true at index 1. A fixed condition stores no value at all and the
+          // plugin falls back to velocity 0, which reads as unmuted for ever.
+          muted: { state: 1, values: [false, true], index: 0 },
+        },
+      ],
+    })
+  }
+
   const mappings = config.midi?.mappings
 
   if (mappings?.encoder) {
@@ -187,37 +222,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
       add(label, note(mappings.slave_buttons.channel + 1, number, label))
 
       // Each white LED mirrors a mute state the deck is told about on the button's own note.
-      // The source is left empty: only the user knows which audio source a button owns.
-      bindings.push({
-        name: `${label} lamp`,
-        enabled: true,
-        type: 1, // TYPE_OUTPUT: the message below is what gets sent back to the deck
-        reset_mode: 0,
-        messages: [
-          {
-            channel: { state: 0, value: mappings.slave_buttons.channel + 1 },
-            device,
-            group: { state: 0, value: 1 },
-            id: OBS_MSG_NOTE_ON,
-            name: `${label} lamp`,
-            note: { state: 0, value: number },
-            // The velocity follows the measured state: index 0 is the mute value below,
-            // mapped across 0-127, so unmuted sends 0 and muted sends 127.
-            velocity: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: 0 },
-          },
-        ],
-        actions: [
-          {
-            id: OBS_ACTION_SET_MUTE,
-            name: 'Event Condition',
-            source: { state: 0, value: '' },
-            // List mode, and the order is what turns the boolean into a number: false at
-            // index 0, true at index 1. A fixed condition stores no value at all and the
-            // plugin falls back to velocity 0, which reads as unmuted for ever.
-            muted: { state: 1, values: [false, true], index: 0 },
-          },
-        ],
-      })
+      addLamp(label, note(mappings.slave_buttons.channel + 1, number, label))
     }
   }
 
@@ -239,6 +244,9 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
           `${label} -> scene ${index + 1}`,
           isCc ? cc(mappings.slave_keypad.channel + 1, value, label) : note(mappings.slave_keypad.channel + 1, value, label),
         )
+        // The keypad's pixel follows the same rule as a white LED: a note (or CC) back on the
+        // key's own number. The strip only draws it in the OBS effect mode.
+        addLamp(label, isCc ? cc(mappings.slave_keypad.channel + 1, value, label) : note(mappings.slave_keypad.channel + 1, value, label))
       }
     }
   }

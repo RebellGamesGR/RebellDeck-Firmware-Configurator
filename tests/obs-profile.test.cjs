@@ -130,11 +130,11 @@ async function main() {
   // light. Both directions come from the same config, so they cannot drift.
   assert.strictEqual(
     bindings.length,
-    1 + masterFaders + slaveButtons + keypad + slaveButtons,
-    'encoder + faders + buttons + keypad, and a lamp binding for every button'
+    1 + masterFaders + slaveButtons + keypad + slaveButtons + keypad,
+    'encoder + faders + buttons + keypad, and a lamp binding for every control that has one'
   )
   const lamps = bindings.filter((binding) => /lamp$/i.test(binding.name))
-  assert.strictEqual(lamps.length, slaveButtons, 'one lamp binding per button')
+  assert.strictEqual(lamps.length, slaveButtons + keypad, 'a lamp binding for every button and key')
   for (const lamp of lamps) {
     assert.strictEqual(lamp.type, 1, 'a lamp binding is an output binding')
     assert.strictEqual(lamp.actions[0].id, OBS_ACTION_SET_MUTE, 'watching the mute of its source')
@@ -146,7 +146,8 @@ async function main() {
 
   // 4. Keypad bindings follow the Key Map ----------------------------------------------------
 
-  const keypadBindings = byName('Keypad ')
+  // Plain press bindings only: every key now has a lamp companion with the same prefix.
+  const keypadBindings = byName('Keypad ').filter((binding) => !/lamp$/i.test(binding.name))
   assert.strictEqual(keypadBindings.length, keypad)
 
   // The shipped examples predate the Key Map, so they take the base-note fallback.
@@ -162,7 +163,7 @@ async function main() {
   mapped.slave.keypad.key_notes = Array.from({ length: keypad }, (_, index) => 100 - index)
   const mappedProfile = buildObsProfile(mapped, '2026-01-01 00-00-00-000')
   const mappedNotes = mappedProfile.collections[0].bindings
-    .filter((binding) => binding.name.startsWith('Keypad '))
+    .filter((binding) => binding.name.startsWith('Keypad ') && !/lamp$/i.test(binding.name))
     .map((binding) => binding.messages[0].note.value)
   assert.deepStrictEqual(mappedNotes, mapped.slave.keypad.key_notes,
     'the exported notes must be the ones the keys send, not base_note + index')

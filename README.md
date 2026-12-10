@@ -1,4 +1,4 @@
-# RebellDeck Firmware Configurator v2.0.3
+# RebellDeck Firmware Configurator v2.0.4
 
 **Professional visual firmware configurator for RebellDeck dual-RP2040/RP2350 macro controllers** — A complete wizard-style desktop application with live hardware preview, multi-architecture support, and self-contained installer.
 
@@ -37,6 +37,22 @@ when they are not:
 - the binding's condition field must be in list mode with `false` before `true`, so the boolean
   becomes the index zero or one that the velocity is mapped from. A fixed condition stores no
   value at all, the plugin falls back to velocity zero, and the lamp stays dark for ever.
+
+## What's New in v2.0.4
+
+The keypad's sixteen pixels, wired the same way the six white lamps are.
+
+- **Every key gets a lamp companion.** An output binding that watches a source and sends the
+  key's own note (or controller, for a keypad mapped to CC) back to the deck, velocity mapped
+  from the condition's state. Sixteen extra bindings in an export, source left empty.
+- **The strip has to be in the OBS effect** for the per-key state to be drawn at all: in that
+  mode each key is green when its state is on and red when it is off. Any other effect owns
+  the strip and the state is not shown — that is the firmware's rule, not the plugin's.
+- Verified: the profile suite counts one companion per control, checks that keypad companions
+  use the Key Map's notes rather than base plus index, and that a CC-mapped keypad puts the
+  lamp value in the controller field rather than a velocity that does not exist.
+
+**Reflash both boards** only if you want them to report 2.0.4; the firmware is unchanged.
 
 ## What's New in v2.0.3
 
