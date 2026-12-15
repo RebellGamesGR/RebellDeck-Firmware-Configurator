@@ -159,6 +159,19 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.0.8
+
+The keypad in the OBS effect behaves like a scene pad: pressing a key selects it, so that key
+goes green and its neighbours go red.
+
+It could not work before. The deck waited to be told which key was active, and the plugin's
+scene-switch action fires only when the scene *matches* — it never reports a scene going away.
+So a key that switched a scene stayed red for ever, however correct the binding. The deck now
+selects the key it saw pressed, and OBS feedback still corrects it if it disagrees.
+
+**Flash the master**, and set the strip's effect to OBS in Deck Settings — that is the only mode
+that draws per-key state at all.
+
 ## What's New in v2.0.7
 
 Linux.

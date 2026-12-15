@@ -628,8 +628,19 @@ void MasterApp::pollSlave()
 		state_.buttons[i] = buttonPressed_[i];
 	}
 
-	for (uint8_t i = 0; i < 16; ++i)
-		keypadPressed_[i] = (slaveState_.keypadMask >> i) & 0x01;
+	for (uint8_t i = 0; i < 16; ++i) {
+		const bool pressed = (slaveState_.keypadMask >> i) & 0x01;
+		// In the OBS effect the pad is a scene selector: pressing a key selects it, so that
+		// key lights green and its neighbours go red. Waiting for OBS to confirm left every
+		// key red the moment a scene was chosen, because the plugin's scene action only fires
+		// when the scene *matches* — it never reports a scene going away.
+		if (pressed && !keypadPressed_[i] &&
+		    presetStore_.currentPreset().rgbMode == RgbMode::ObsStatus) {
+			for (uint8_t k = 0; k < 16; ++k) state_.keypad[k] = (k == i);
+			needsFullRedraw_ = true;
+		}
+		keypadPressed_[i] = pressed;
+	}
 
 	requestDiagnosticsRepaint();
 }
