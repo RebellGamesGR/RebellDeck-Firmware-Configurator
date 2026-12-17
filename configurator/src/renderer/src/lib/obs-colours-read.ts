@@ -14,7 +14,8 @@ export const COLOUR_READ_CONTROL = 0x50
 export const COLOUR_SELECT_CONTROL = 0x52
 export const COLOUR_NIBBLE_CONTROL = 0x53
 export const COLOUR_BYTE_CONTROL = 0x51
-export const COLOUR_READ_CHANNEL = 0x0f
+/** The reserved control channel, numbered the way MIDI numbers channels: one to sixteen. */
+export const COLOUR_READ_CHANNEL = 16
 export const COLOUR_KEYS = 16
 /** Two nibbles for each of three channels for each key. */
 export const COLOUR_HALF_MESSAGES = COLOUR_KEYS * 3 * 2

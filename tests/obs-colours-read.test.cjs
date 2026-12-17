@@ -68,9 +68,12 @@ function fakeDeck(base, active) {
   // The constants must match the firmware's, byte for byte.
   const header = fs.readFileSync(path.join(ROOT, 'firmware', 'include', 'rebeldeck_obs_colours.h'), 'utf8')
   const number = (name) => {
-    const match = header.match(new RegExp(`constexpr uint8_t ${name} = (0x[0-9a-fA-F]+)`))
+    // The header writes controls in hexadecimal and the channel in decimal, because a
+    // channel number is a number of channels and a control is a byte.
+    // [0-9] rather than \d: an unknown escape inside a template literal is silently eaten.
+    const match = header.match(new RegExp('constexpr uint8_t ' + name + ' = (0x[0-9a-fA-F]+|[0-9]+)'))
     assert.ok(match, `${name} is declared in the firmware header`)
-    return parseInt(match[1], 16)
+    return Number(match[1])
   }
   assert.strictEqual(mod.COLOUR_READ_CONTROL, number('kReadControl'), 'read control matches')
   assert.strictEqual(mod.COLOUR_BYTE_CONTROL, number('kByteControl'), 'byte control matches')
