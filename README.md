@@ -159,6 +159,20 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.4.1
+
+The colour editor has swatches.
+
+Ten ready-made colours, one row for the off colour and one for the on colour: off-black, red,
+amber, green, cyan, blue, purple, pink, warm white and white. One click sets the selected key's
+colour and writes it to the deck like any other pick — the swatch currently in use is ringed, so
+you can see at a glance what a key is set to.
+
+Nothing about the protocol changed; the swatches are six-nibble colours like the pickers.
+
+**No flash needed for the colours themselves**, but this build carries the same firmware as
+2.4.0, so a board already on 2.4.0 can stay as it is.
+
 ## What's New in v2.4.0
 
 A keypad map, because sixteen unlabelled keys are sixteen guesses.

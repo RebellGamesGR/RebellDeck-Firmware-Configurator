@@ -97,6 +97,20 @@ function fakeDeck(base, active) {
 
   assert.strictEqual(mod.decodeObsColourHalf([]), null, 'a short answer is not sixteen colours')
 
+  // The ready-made swatches: every one must be a colour the deck can actually take, and the
+  // list must not repeat itself - a duplicate looks like a button that does nothing.
+  const swatches = mod.COLOUR_SWATCHES
+  assert.ok(Array.isArray(swatches) && swatches.length >= 8, 'the picker offers a set of colours')
+  const seen = new Set()
+  for (const swatch of swatches) {
+    assert.match(swatch.hex, /^#[0-9a-f]{6}$/i, `${swatch.name} is six hexadecimal digits`)
+    assert.ok(swatch.name && swatch.name.length > 1, 'every swatch is named, for the tooltip')
+    assert.strictEqual(seen.has(swatch.hex.toLowerCase()), false, `${swatch.hex} appears once`)
+    seen.add(swatch.hex.toLowerCase())
+    assert.deepStrictEqual(mod.encodeObsColourNibbles(swatch.hex)?.length, 6, 'and encodes to six nibbles')
+  }
+  assert.ok(seen.has('#ff0000') && seen.has('#00ff00'), 'red and green- what a deck ships with')
+
   // Writing: a select, then six nibbles, per key. The deck applies and stores them.
   const sent = []
   const writer = await mod.writeObsColours(

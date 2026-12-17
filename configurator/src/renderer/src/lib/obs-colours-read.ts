@@ -19,6 +19,20 @@ export const COLOUR_KEYS = 16
 /** Two nibbles for each of three channels for each key. */
 export const COLOUR_HALF_MESSAGES = COLOUR_KEYS * 3 * 2
 
+/** Ready-made colours for the picker: the ones a streamer actually reaches for. */
+export const COLOUR_SWATCHES: Array<{ name: string; hex: string }> = [
+  { name: 'Off black', hex: '#000000' },
+  { name: 'Red', hex: '#ff0000' },
+  { name: 'Amber', hex: '#ffb000' },
+  { name: 'Green', hex: '#00ff00' },
+  { name: 'Cyan', hex: '#00ffff' },
+  { name: 'Blue', hex: '#0040ff' },
+  { name: 'Purple', hex: '#a020f0' },
+  { name: 'Pink', hex: '#ff40a0' },
+  { name: 'Warm white', hex: '#ffd8a0' },
+  { name: 'White', hex: '#ffffff' },
+]
+
 /** One key of one half, written to the deck. */
 export type ColourEntry = { key: number; active: boolean; rgb: string }
 

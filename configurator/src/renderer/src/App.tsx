@@ -18,7 +18,7 @@ import {
   Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard
 } from 'lucide-react'
 import { cn } from './lib/utils'
-import { readObsColours, writeObsColours } from './lib/obs-colours-read'
+import { readObsColours, writeObsColours, COLOUR_SWATCHES } from './lib/obs-colours-read'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT } from '../../shared/ui-zoom'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
@@ -1788,6 +1788,32 @@ export default function App() {
                         <span>On — key {obsColorKey + 1}</span>
                       </label>
                     </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {([
+                      ['base', 'Off', base[obsColorKey] ?? '#ff0000'],
+                      ['active', 'On', active[obsColorKey] ?? '#00ff00'],
+                    ] as const).map(([kind, label, current]) => (
+                      <div key={kind} className="flex items-center gap-2">
+                        <span className="w-6 shrink-0 text-[10px] text-muted-foreground">{label}</span>
+                        <div className="flex flex-wrap gap-1">
+                          {COLOUR_SWATCHES.map((swatch) => (
+                            <button
+                              key={`${kind}-${swatch.hex}`}
+                              title={`${label}: ${swatch.name}`}
+                              onClick={() => setColour(kind, obsColorKey, swatch.hex)}
+                              className={cn(
+                                'h-5 w-5 rounded border transition-transform hover:scale-110',
+                                current.toLowerCase() === swatch.hex.toLowerCase()
+                                  ? 'border-primary ring-2 ring-primary/40'
+                                  : 'border-border/70',
+                              )}
+                              style={{ background: swatch.hex }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )
