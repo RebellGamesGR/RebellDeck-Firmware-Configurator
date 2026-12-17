@@ -79,8 +79,11 @@ async function main() {
     // state 2 is RANGE: map the message's value onto 0..100. state 1 (MIDI) needs a list of
     // accepted values, and an empty one matches nothing at all.
     assert.strictEqual(action.volume.state, OBS_VALUE_RANGE, `${binding.name} must map the incoming value, not pin a level`)
-    assert.strictEqual(action.volume.min, 0)
-    assert.strictEqual(action.volume.max, 100)
+    // Decibels, not percent: percent is the fader's position mapped onto amplitude, which
+    // puts half the travel within six decibels of full and the last centimetre at silence.
+    assert.strictEqual(action.format.value, 'dB', `${binding.name} must ask for decibels`)
+    assert.ok(action.volume.min <= -60, `${binding.name} needs a silent floor`)
+    assert.strictEqual(action.volume.max, 0, `${binding.name} must reach full scale`)
     // The reference counts the fields the plugin appends while matching: group, channel,
     // control, value. Zero is the group, and referencing it fails at runtime with "A volume
     // could not be selected".

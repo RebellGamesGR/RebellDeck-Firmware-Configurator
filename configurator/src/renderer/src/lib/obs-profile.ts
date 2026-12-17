@@ -13,6 +13,8 @@ export const OBS_ACTION_SET_MUTE = 4866   // "Mute Status": the condition a lamp
 // accepted values), 2 RANGE (a numeric mapping), 3 Ignore, 4 Toggle, 5 Increment. A MIDI
 // field with no list matches nothing at all, which is how an exported profile imports
 // cleanly and never fires. A fader needs RANGE on both sides.
+/** The bottom of the fader's travel: silent in practice, and the floor the plugin allows. */
+const OBS_VOLUME_MIN_DB = -60
 export const OBS_VALUE_RANGE = 2
 // The matching order the plugin appends: 0 group, 1 channel, 2 control/note, 3 value.
 export const OBS_REFERENCE_VALUE = 3
@@ -85,6 +87,9 @@ export function assertProfileIsLive(profile: Record<string, unknown>): void {
         if (!volume || volume.state !== OBS_VALUE_RANGE) continue
         // 3 is the value field (0 group, 1 channel, 2 controller, 3 value). Anything else
         // is a different field, and the plugin answers "A volume could not be selected".
+        if (action.format?.value === '%') {
+          throw new Error(`${binding.name}: volume in percent - percent is the fader's position, not loudness. Use decibels.`)
+        }
         if (volume.index !== OBS_REFERENCE_VALUE) {
           throw new Error(`${binding.name}: the volume action references field ${volume.index}, not the value field`)
         }
@@ -103,16 +108,28 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     visible: { state: 0, value: false },
   })
 
-  // Volume maps the message's value onto 0-100 percent. The reference index counts the
-  // fields the plugin appends while matching a message: group, channel, control/note,
-  // value — so a CC message's value is index 3, not 0. A wrong index is the plugin's
-  // "A volume could not be selected" failure in the OBS log, once per message.
+  // Volume in decibels, not percent.
+  //
+  // Percent is what the plugin calls the slider *position*, and it sets the source's
+  // amplitude straight from it: half travel is half amplitude, which is only six decibels
+  // below full, and the bottom tenth of the travel falls off a cliff into silence. A
+  // fader held half way therefore sounds almost as loud as one held at the top, and the
+  // last centimetre slams to nothing - measured on a real deck, CC 69 and CC 70 became
+  // 0.543 and 0.551 of amplitude.
+  //
+  // In decibels the travel is even: sixty decibels across the whole throw, half a decibel
+  // a step, and every centimetre of the fader is the same change in loudness.
+  //
+  // The reference index counts the fields the plugin appends while matching a message:
+  // group, channel, control/note, value - so a CC message's value is index 3, not 0. A
+  // wrong index is the plugin's "A volume could not be selected" failure in the OBS log,
+  // once per message.
   const volume = () => ({
-    format: { state: 0, value: '%' },
+    format: { state: 0, value: 'dB' },
     id: OBS_ACTION_SET_VOLUME,
     name: 'Untitled Action',
     source: { state: 0, value: '' },
-    volume: { state: OBS_VALUE_RANGE, min: 0, max: 100, index: OBS_REFERENCE_VALUE },
+    volume: { state: OBS_VALUE_RANGE, min: OBS_VOLUME_MIN_DB, max: 0, index: OBS_REFERENCE_VALUE },
   })
 
   const base = (action: Record<string, unknown> = placeholder()) => ({

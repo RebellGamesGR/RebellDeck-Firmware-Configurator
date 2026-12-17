@@ -159,6 +159,24 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.7.0
+
+The faders now move loudness, not amplitude, and a resting fader is silent on the wire.
+
+- **Volume in decibels.** The export asked the plugin for percentage, and percentage there means
+  the *slider position mapped straight onto amplitude*: half the travel is only six decibels
+  below full, so the top half of the fader barely changes anything, and the bottom centimetre
+  falls into silence. Measured on a real deck: controller 69 and 70 became 0.543 and 0.551 of
+  amplitude. The export asks for decibels over a sixty decibel throw now — even loudness across
+  the whole travel, half a decibel a step.
+- **A resting fader no longer chatters.** One deck sent 358 messages in three minutes with
+  nobody touching it, because a fader resting between two steps dithers across the boundary.
+  A one-count step is ignored, except at the ends of the travel where it means silence or full
+  scale.
+
+**Re-export the OBS profile** from the app and import it again — that is where the decibel
+change lives. **Flash both boards** for the fader to stop chattering.
+
 ## What's New in v2.6.2
 
 The same loss, in the reply the app reads the firmware from.

@@ -406,8 +406,17 @@ void MasterApp::processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t 
 	// near the bottom of the travel where a linear fader feels coarse.
 	if (Config::kFaderCurve == Config::kFaderCurveAudio)
 		midi = uint8_t((uint32_t(midi) * midi + 63U) / 127U);
-	const uint8_t previous = physicalFaders_[index];
+	// A fader resting between two steps dithers across the boundary: measured on a real
+	// deck, fader three sent 358 messages in three minutes while nobody touched it, and
+	// every one of them also moved the OBS source by a thousandth. A one-count step is not
+	// a decision, so it is ignored - the ends of the travel excepted, or a fader could
+	// never reach silence or full scale.
 	const bool hadSample = faderValid_[index];
+	if (hadSample && midi != 0 && midi != 127 && midi != physicalFaders_[index] &&
+	    abs(int(midi) - int(physicalFaders_[index])) < 2)
+		midi = physicalFaders_[index];
+
+	const uint8_t previous = physicalFaders_[index];
 	physicalFaders_[index] = midi;
 	faderValid_[index] = true;
 
