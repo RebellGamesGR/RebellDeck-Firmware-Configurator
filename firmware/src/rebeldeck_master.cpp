@@ -505,6 +505,7 @@ void MasterApp::updateEncoder()
 		reversalArmed_ = false;
 	}
 	if (detents == 0) return;
+	lastEncoderDetentAt_ = millis();
 	// Telemetry reports what the knob did, including while a menu is open: the menu
 	// is UI, the knob is hardware, and the live view is about the hardware.
 	const int turns = int(telemetryTurns_) + detents;
@@ -553,6 +554,10 @@ void MasterApp::updateButtonHold()
 	}
 
 	if (pressed && encoderButtonPrev_) {
+		// A detented shaft squeezes the push switch closed in passing. If the knob has just
+		// moved, this level change is that squeeze and not a decision: the release that
+		// follows must not act on it.
+		encoderPressIgnored_ = (millis() - lastEncoderDetentAt_ < Config::kEncoderTurnQuietMs);
 		encoderPressStartedAt_ = millis();
 		encoderLongPressFired_ = false;
 		encoderButtonPrev_ = false;
@@ -562,7 +567,7 @@ void MasterApp::updateButtonHold()
 	// kFeatureDisplayMenu off: the long press opens nothing, so the knob only
 	// cycles views.
 	if constexpr (::kFeatureDisplayMenu) {
-		if (pressed && !encoderButtonPrev_ && !encoderLongPressFired_ &&
+		if (pressed && !encoderButtonPrev_ && !encoderLongPressFired_ && !encoderPressIgnored_ &&
 		    millis() - encoderPressStartedAt_ >= Config::kLongPressMs) {
 			if (diagnosticsPageOpen_ || keypadMapOpen_) {
 				diagnosticsPageOpen_ = false;
@@ -581,6 +586,16 @@ void MasterApp::updateButtonHold()
 	}
 
 	if (!pressed && !encoderButtonPrev_) {
+		if (encoderPressIgnored_) {
+			encoderPressIgnored_ = false;
+			encoderButtonPrev_ = true;
+			return;
+		}
+		if (!encoderLongPressFired_ && millis() - encoderPressStartedAt_ < Config::kEncoderClickMinMs) {
+			// Shorter than a finger: contact bounce, and it must not move a page.
+			encoderButtonPrev_ = true;
+			return;
+		}
 		if (!encoderLongPressFired_) {
 			if (diagnosticsPageOpen_ || keypadMapOpen_) {
 				diagnosticsPageOpen_ = false;

@@ -159,6 +159,27 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.4.2
+
+The knob no longer clicks by itself.
+
+A detented encoder squeezes its own push switch in passing when the shaft is turned, so a deck
+that read the switch level saw a press and a release for every rotation — pages changed while
+nobody was pressing anything.
+
+Two guards, both in software:
+
+- **A press that begins within sixty milliseconds of a detent is the turning**, not a decision.
+  Its release cannot act, and it cannot grow into a long press either.
+- **A press shorter than twelve milliseconds is contact chatter** and is refused outright,
+  whatever the shaft is doing.
+
+A deliberate click, a deliberate long press and the menu all behave exactly as before, and the
+turn itself is unchanged. If your encoders are particularly noisy, say so and I will add a
+setting to disable the push switch entirely — but try this first, because it costs nothing.
+
+**Flash both boards.**
+
 ## What's New in v2.4.1
 
 The colour editor has swatches.

@@ -168,6 +168,12 @@ inline constexpr uint16_t kKeypadDebounceMs = kBoard1KeypadDebounce;
 inline constexpr uint8_t kRippleFrames = 12;
 inline constexpr uint16_t kSelfTestBootHoldMs = 400;
 inline constexpr uint16_t kLongPressMs = 3000;
+// The knob's push switch chatters when the shaft is turned: a detented encoder squeezes it
+// closed for a few milliseconds at a time, and the firmware used to read those as clicks. A
+// press that starts within this window of a detent is the turning, not the user.
+inline constexpr uint16_t kEncoderTurnQuietMs = 60;
+// And a real click is held: anything shorter than this is contact chatter either way.
+inline constexpr uint16_t kEncoderClickMinMs = 12;
 inline constexpr uint16_t kEepromSize = 2048;
 
 } // namespace RebelDeck::Config

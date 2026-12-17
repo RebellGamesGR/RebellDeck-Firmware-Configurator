@@ -127,6 +127,10 @@ private:
 	/** The keypad map, opened the same way: what each of the sixteen keys does. */
 	bool keypadMapOpen_ = false;
 	uint8_t keypadCursor_ = 0;
+	/** When the last detent was counted: a press close behind it is the turning. */
+	uint32_t lastEncoderDetentAt_ = 0;
+	/** A press that arrived while the shaft was moving, so its release is not a click. */
+	bool encoderPressIgnored_ = false;
 	/** What the map was last drawn for, so it is only redrawn when something moved. */
 	uint32_t keypadMapSignature_ = 0;
 	/** True while the bring-up page is what the panel is showing. */
