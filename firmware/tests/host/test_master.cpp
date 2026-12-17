@@ -59,7 +59,7 @@ static void detentOn(MasterApp&a,int pinA,int pinB,int direction){
  a.updateEncoder();
 }
 
-void encoder_detents(){MasterApp a;init(a);a.setupInputs();require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");require(fakeInterruptPin==int(a.encoderPinA())||fakeInterruptPin==int(a.encoderPinB()),"the interrupt must be on one of the knob's channels");const int A=a.encoderPinA(),B=a.encoderPinB();const int start=int(a.state_.activeView);detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+1,"one detent must move exactly one view");detentOn(a,A,B,+1);require(int(a.state_.activeView)==start+2,"second detent must move one more view");detentOn(a,A,B,-1);require(int(a.state_.activeView)==start+1,"reverse detent must move back one view");postTransition(a,A,B,+1);postTransition(a,A,B,-1);a.updateEncoder();require(int(a.state_.activeView)==start+1,"a quarter-detent wobble must not move the selection");a.menuOpen_=true;a.menuIndex_=3;detentOn(a,A,B,+1);require(a.menuIndex_==4,"a menu detent must advance exactly one entry");detentOn(a,A,B,-1);require(a.menuIndex_==3,"a reverse menu detent must step back one entry");}
+void encoder_detents(){MasterApp a;init(a);a.setupInputs();require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");require(fakeInterruptPin==int(a.encoderPinA())||fakeInterruptPin==int(a.encoderPinB()),"the interrupt must be on one of the knob's channels");const int A=a.encoderPinA(),B=a.encoderPinB();const uint8_t start=a.state_.selectedChannel;detentOn(a,A,B,+1);require(a.state_.selectedChannel==uint8_t((start+1)%6),"one detent must move the selection one channel");detentOn(a,A,B,+1);require(a.state_.selectedChannel==uint8_t((start+2)%6),"second detent must move one more");detentOn(a,A,B,-1);require(a.state_.selectedChannel==uint8_t((start+1)%6),"reverse detent must move back one channel");postTransition(a,A,B,+1);postTransition(a,A,B,-1);a.updateEncoder();require(a.state_.selectedChannel==uint8_t((start+1)%6),"a quarter-detent wobble must not move the selection");require(a.state_.activeView==ViewId::Mixer,"turning the knob must not change the page any more");a.menuOpen_=true;a.menuIndex_=3;detentOn(a,A,B,+1);require(a.menuIndex_==4,"a menu detent must advance exactly one entry");detentOn(a,A,B,-1);require(a.menuIndex_==3,"a reverse menu detent must step back one entry");}
 
 // --- Feature flags -----------------------------------------------------------
 // Every case asserts that the firmware's behaviour matches the constant the
@@ -102,9 +102,9 @@ void feature_encoder_nav(){
  // edges without it sends them to whatever object the previous case left behind.
  MasterApp a;init(a);
  a.setupInputs(); // the interrupt is armed here, so the posted edges have somewhere to go
- const int start=int(a.state_.activeView);
+ const uint8_t start=a.state_.selectedChannel;
  detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);
- require((int(a.state_.activeView)!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");
+ require((a.state_.selectedChannel!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");
 }
 void feature_eeprom(){MasterApp a;init(a);require(a.presetStore_.save()==bool(::kFeatureEepromPersist),"EEPROM persistence must follow kFeatureEepromPersist");}
 void feature_screensaver(){MasterApp a;init(a);fakeNow+=Config::kScreensaverIdleMs+1000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");}
@@ -554,9 +554,9 @@ void encoder_follows_the_table(){
  a.presetStore_.pins().encoderA=20;
  a.presetStore_.pins().encoderB=21;
  a.applyPins();
- const int start=int(a.state_.activeView);
+ const uint8_t start=a.state_.selectedChannel;
  detentOn(a,20,21,+1);
- require(int(a.state_.activeView)==start+1,"a detent on the new pins must move the view");
+ require(a.state_.selectedChannel==uint8_t((start+1)%6),"a detent on the new pins must move the selection");
  require(fakeInterruptPin==20||fakeInterruptPin==21,"a moved knob must arm its new pins");
 
  // Unassigned: nothing is read, so nothing moves - pin 255 reads LOW for ever and the
@@ -581,18 +581,61 @@ void encoder_edges_between_loops_still_count(){
  a.setupInputs(); // arms the edge interrupt, as setup() does on the board
  require(fakeInterruptHandler!=nullptr,"a fitted knob must arm an edge interrupt");
  const int A=a.encoderPinA(),B=a.encoderPinB();
- const int start=int(a.state_.activeView);
+ const uint8_t start=a.state_.selectedChannel;
  for(int i=0;i<4;++i)postTransition(a,A,B,+1);
  a.updateEncoder();
- require(int(a.state_.activeView)==start+1,"a detent that happened between two passes must count");
+ require(a.state_.selectedChannel==uint8_t((start+1)%6),"a detent that happened between two passes must count");
  for(int i=0;i<4;++i)postTransition(a,A,B,+1);
  a.updateEncoder();
- require(int(a.state_.activeView)==start+2,"and so must the next one");
+ require(a.state_.selectedChannel==uint8_t((start+2)%6),"and so must the next one");
  for(int i=0;i<4;++i)postTransition(a,A,B,-1);
  a.updateEncoder();
- require(int(a.state_.activeView)==start+1,"a reverse detent between passes must count too");
+ require(a.state_.selectedChannel==uint8_t((start+1)%6),"a reverse detent between passes must count too");
 }
 
+
+void the_bring_up_page_opens_from_config(){
+ // It used to be the fourth stop on the knob, one careless turn from the mixer. A service
+ // page belongs behind the menu, and closing it must not cost a power cycle.
+ MasterApp a;init(a);a.setupInputs();
+ require(!a.showingDiagnostics(),"a deck does not start on the bring-up page");
+ a.menuOpen_=true;a.menuIndex_=13;a.handleMenuClick();
+ require(a.showingDiagnostics(),"the last CONFIG entry opens it");
+ require(!a.menuOpen_,"and the menu gets out of the way");
+ require(a.state_.activeView==ViewId::Diagnostics,"the page is what the panel shows");
+ const int btn=Config::kEncoderButtonPin;
+ const auto click=[&]{
+  fakeDigital[btn]=LOW;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();fakeNow+=30;a.updateButtonHold();
+  fakeDigital[btn]=HIGH;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();
+ };
+ click();
+ require(!a.showingDiagnostics(),"a click closes it");
+ require(a.state_.activeView==ViewId::Mixer,"and the deck is back on the mixer");
+ // The knob does not leave the page either: nothing to turn there.
+ a.menuOpen_=true;a.menuIndex_=13;a.handleMenuClick();
+ const uint8_t before=a.state_.selectedChannel;
+ detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);
+ require(a.state_.selectedChannel==before,"turning the knob on the bring-up page moves nothing");
+}
+
+void the_mixer_footer_carries_the_status_page(){
+ // The status page existed to show a scene and three flags. Both fit on the footer line,
+ // and the page is gone: one less stop on the knob, one less thing to keep in step.
+ MasterApp a;init(a);
+ a.sceneFeedbackKnown_=true;a.state_.activeScene=2;
+ char expected[40];
+ snprintf(expected,sizeof(expected),"SCENE %.13s",RebelDeck::Config::kSceneLabels[2]);
+ g_tft.prints.clear();
+ a.renderMixerView();
+ require(std::find(g_tft.prints.begin(),g_tft.prints.end(),std::string(expected))!=g_tft.prints.end(),
+         "a known scene is on the mixer's footer");
+ // Without knowing anything it must say so rather than invent a scene.
+ a.sceneFeedbackKnown_=false;a.obsStateKnown_=false;
+ g_tft.prints.clear();
+ a.renderMixerView();
+ require(std::find(g_tft.prints.begin(),g_tft.prints.end(),std::string("NO OBS FEEDBACK"))!=g_tft.prints.end(),
+         "an unreported state is stated, not guessed");
+}
 
 void encoder_button_ignores_a_blip(){
  // The bench symptom: with the knob's push switch enabled the detail channel climbed
@@ -601,6 +644,7 @@ void encoder_button_ignores_a_blip(){
  MasterApp a;init(a);a.setupInputs();
  a.state_.activeView=ViewId::Detail;
  const uint8_t before=a.state_.selectedChannel;
+ const ViewId page=a.state_.activeView;
  const int btn=Config::kEncoderButtonPin;
  // a 5 ms blip
  fakeDigital[btn]=LOW;a.updateButtonHold();
@@ -608,11 +652,13 @@ void encoder_button_ignores_a_blip(){
  fakeDigital[btn]=HIGH;a.updateButtonHold();
  fakeNow+=40;a.updateButtonHold();
  require(a.state_.selectedChannel==before,"a blip must not count as a click");
+ require(a.state_.activeView==page,"a blip must not change the page");
  require(!a.menuOpen_,"a blip must not open the menu either");
  // a real press: held, released, settled
  fakeDigital[btn]=LOW;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();fakeNow+=30;a.updateButtonHold();
  fakeDigital[btn]=HIGH;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();
- require(a.state_.selectedChannel==uint8_t((before+1)%6),"a held press must still step the detail channel once");
+ require(a.state_.activeView==ViewId::Mixer,"a held press must leave the focus page");
+ require(a.state_.selectedChannel==before,"and keep the channel it was showing");
 }
 
 
@@ -966,7 +1012,7 @@ void each_lamp_follows_its_own_channel(){
 
 
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"menu_repaints_only_the_rows_that_changed",menu_repaints_only_the_rows_that_changed},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"chosen_rgb_mode_reaches_the_slave",chosen_rgb_mode_reaches_the_slave},{"a_new_effect_still_saves",a_new_effect_still_saves},{"self_test_only_on_a_held_button",self_test_only_on_a_held_button},{"a_press_leaves_self_test",a_press_leaves_self_test},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised},{"each_lamp_follows_its_own_channel",each_lamp_follows_its_own_channel},{"the_obs_colours_can_be_read_back",the_obs_colours_can_be_read_back},{"a_colour_written_over_usb_is_the_one_read_back",a_colour_written_over_usb_is_the_one_read_back}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"the_bring_up_page_opens_from_config",the_bring_up_page_opens_from_config},{"the_mixer_footer_carries_the_status_page",the_mixer_footer_carries_the_status_page},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"menu_repaints_only_the_rows_that_changed",menu_repaints_only_the_rows_that_changed},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"chosen_rgb_mode_reaches_the_slave",chosen_rgb_mode_reaches_the_slave},{"a_new_effect_still_saves",a_new_effect_still_saves},{"self_test_only_on_a_held_button",self_test_only_on_a_held_button},{"a_press_leaves_self_test",a_press_leaves_self_test},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised},{"each_lamp_follows_its_own_channel",each_lamp_follows_its_own_channel},{"the_obs_colours_can_be_read_back",the_obs_colours_can_be_read_back},{"a_colour_written_over_usb_is_the_one_read_back",a_colour_written_over_usb_is_the_one_read_back}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

@@ -101,7 +101,6 @@ private:
 	void renderDiagnosticsView();
 	void renderMenuOverlay();
 	void drawStatusBadge(int16_t x, int16_t y, const char *label, bool active, uint16_t onColor);
-	void changeView(int8_t delta);
 	void handleMenuRotation(int8_t delta);
 	void handleMenuClick();
 
@@ -122,6 +121,17 @@ private:
 	int8_t colourWriteKey_ = -1;
 	uint8_t colourWriteNibbles_[6] = {};
 	uint8_t colourWriteCount_ = 0;
+	/** The bring-up page: opened from CONFIG, never part of the rotation. */
+	bool diagnosticsPageOpen_ = false;
+	/** True while the bring-up page is what the panel is showing. */
+	bool showingDiagnostics() const
+	{
+		return selfTestMode_ || diagnosticsPageOpen_ || state_.activeView == ViewId::Diagnostics;
+	}
+	/** Move the mixer's cursor, which is the same channel the focus page shows. */
+	void stepChannel(int8_t delta);
+	/** Mixer and focus page, the only two views there are now. */
+	void toggleFocus();
 	/** Handle a select or a nibble from the host. */
 	void handleObsColourWrite(uint8_t control, uint8_t value);
 	ControllerState state_ {};

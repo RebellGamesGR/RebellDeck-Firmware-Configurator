@@ -269,7 +269,11 @@ void MasterApp::applyCurrentPreset(bool applyStartupView)
 {
 	suppressHeldNotes();
 	const PresetImage &preset = presetStore_.currentPreset();
-	if (applyStartupView && !selfTestMode_) state_.activeView = preset.startupView;
+	if (applyStartupView && !selfTestMode_) {
+		// Two pages are gone: an old preset that remembered them starts on the mixer.
+		const ViewId wanted = preset.startupView;
+		state_.activeView = (wanted == ViewId::Detail) ? ViewId::Detail : ViewId::Mixer;
+	}
 
 	memset(state_.mute, 0, sizeof(state_.mute));
 	memset(state_.keypad, 0, sizeof(state_.keypad));
@@ -509,8 +513,11 @@ void MasterApp::updateEncoder()
 
 	if (menuOpen_) {
 		handleMenuRotation(detents);
-	} else {
-		changeView(detents);
+	} else if (!showingDiagnostics()) {
+		// The knob is a selector now: turning it walks the six channels, on either page.
+		// Flipping views with it was a poor use of the one pleasant control on the deck,
+		// and it made the bring-up page a single careless turn away.
+		stepChannel(detents);
 	}
 }
 
@@ -555,6 +562,13 @@ void MasterApp::updateButtonHold()
 	if constexpr (::kFeatureDisplayMenu) {
 		if (pressed && !encoderButtonPrev_ && !encoderLongPressFired_ &&
 		    millis() - encoderPressStartedAt_ >= Config::kLongPressMs) {
+			if (diagnosticsPageOpen_) {
+				diagnosticsPageOpen_ = false;
+				state_.activeView = ViewId::Mixer;
+				encoderLongPressFired_ = true;
+				needsFullRedraw_ = true;
+				return;
+			}
 			menuOpen_ = !menuOpen_;
 			menuEditing_ = false;
 			encoderLongPressFired_ = true;
@@ -565,9 +579,12 @@ void MasterApp::updateButtonHold()
 
 	if (!pressed && !encoderButtonPrev_) {
 		if (!encoderLongPressFired_) {
-			if (!menuOpen_ && state_.activeView == ViewId::Detail) {
-				state_.selectedChannel = (state_.selectedChannel + 1) % 6;
+			if (diagnosticsPageOpen_) {
+				diagnosticsPageOpen_ = false;
+				state_.activeView = ViewId::Mixer;
 				needsFullRedraw_ = true;
+			} else if (!menuOpen_) {
+				toggleFocus();
 			} else {
 				handleMenuClick();
 			}
@@ -645,7 +662,7 @@ void MasterApp::pollSlave()
 
 void MasterApp::requestDiagnosticsRepaint()
 {
-	if (state_.activeView != ViewId::Diagnostics) return;
+	if (!showingDiagnostics()) return;
 	// Repainting on every slave poll strobed the panel: thirty-odd text runs after a
 	// clear, over a software SPI bus, at thirty frames a second. Four times a second
 	// still reads as live and stays legible.
@@ -1527,19 +1544,25 @@ void MasterApp::render()
 			// it first was wasted work and read as a flicker between the two.
 			renderMenuOverlay();
 			renderStatusIcons();
+		} else if (showingDiagnostics()) {
+			renderDiagnosticsView();
+			renderStatusIcons();
 		} else {
 			switch (state_.activeView) {
 				case ViewId::Mixer: renderMixerView(); break;
-				case ViewId::Status: renderStatusView(); break;
+				case ViewId::Status: renderMixerView(); break; // folded into the header
 				case ViewId::Detail: renderDetailView(); break;
 				case ViewId::Diagnostics: renderDiagnosticsView(); break;
 			}
 			renderStatusIcons();
 		}
+	} else if (showingDiagnostics()) {
+		renderDiagnosticsView();
+		renderStatusIcons();
 	} else {
 		switch (state_.activeView) {
 			case ViewId::Mixer: renderMixerView(); break;
-			case ViewId::Status: renderStatusView(); break;
+			case ViewId::Status: renderMixerView(); break; // folded into the header
 			case ViewId::Detail: renderDetailView(); break;
 			case ViewId::Diagnostics: renderDiagnosticsView(); break;
 		}
@@ -1708,6 +1731,13 @@ void MasterApp::renderMixerView()
 		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
 	}
 
+	if (cellValues_[60] != int16_t(state_.selectedChannel) + 1) {
+		cellValues_[60] = int16_t(state_.selectedChannel) + 1;
+		g_tft.fillRect(0, 34, width, 2, ST77XX_BLACK);
+		const int16_t cursorX = int16_t(4 + state_.selectedChannel * columnW + 4);
+		g_tft.fillRect(cursorX, 34, int16_t(columnW - 8), 2, 0x2DE7);
+	}
+
 	for (uint8_t i = 0; i < 6; ++i) {
 		const int16_t x = int16_t(4 + i * columnW);
 		const int16_t troughX = int16_t(x + (columnW - 22) / 2);
@@ -1724,7 +1754,10 @@ void MasterApp::renderMixerView()
 		paintBar(uint8_t(13 + i), int16_t(troughX + 2), 48, 18, 100, state_.faders[i], 0x2DE7);
 
 		snprintf(buffer, sizeof(buffer), "%u", unsigned(state_.faders[i]));
-		paintCell(uint8_t(19 + i), int16_t(troughX + 2), 152, 22, 9, ST77XX_WHITE, buffer);
+		// The channel the knob is on, so turning it looks like it did something.
+		const bool selected = (i == state_.selectedChannel);
+		paintCell(uint8_t(19 + i), int16_t(troughX + 2), 152, 22, 9,
+				  selected ? 0x2DE7 : ST77XX_WHITE, buffer);
 
 		// One word for the mute state, in a box, so the colour alone is not the only cue.
 		const bool known = muteFeedbackKnown_[i];
@@ -1744,8 +1777,19 @@ void MasterApp::renderMixerView()
 	}
 
 	g_tft.setTextSize(1);
-	paintCell(62, 6, 222, 80, 10, 0x6B4D, "VIEW 1 / 4");
-	paintCell(63, int16_t(width - 66), 222, 60, 10, 0x6B4D, "HOLD: MENU");
+	// The status page is gone: what it showed is one line of the footer, and only when OBS
+	// has actually said something.
+	if (sceneFeedbackKnown_) {
+		snprintf(buffer, sizeof(buffer), "SCENE %.13s", Config::kSceneLabels[state_.activeScene]);
+		paintCell(62, 6, 222, 96, 10, 0xFFE0, buffer);
+	} else if (obsStateKnown_) {
+		snprintf(buffer, sizeof(buffer), "OBS %c%c%c", state_.live ? 'L' : '-',
+				 state_.recording ? 'R' : '-', state_.micMuted ? 'M' : '-');
+		paintCell(62, 6, 222, 96, 10, 0x8410, buffer);
+	} else {
+		paintCell(62, 6, 222, 96, 10, 0x6B4D, "NO OBS FEEDBACK");
+	}
+	paintCell(63, int16_t(width - 96), 222, 90, 10, 0x6B4D, "CLICK: FOCUS");
 }
 
 void MasterApp::renderStatusView()
@@ -1853,7 +1897,7 @@ void MasterApp::renderDetailView()
 	paintCell(5, 8, 96, int16_t(width - 16), 10, pickupArmed_[channel] ? 0xFFE0 : 0x8410, buffer);
 
 	g_tft.setTextSize(1);
-	paintCell(6, 8, 200, int16_t(width - 16), 10, 0x6B4D, "VIEW 3 / 4");
+	paintCell(6, 8, 200, int16_t(width - 16), 10, 0x6B4D, "FOCUS · TURN: CH · CLICK: BACK");
 }
 
 void MasterApp::renderDiagnosticsView()
@@ -1994,6 +2038,7 @@ void MasterApp::renderMenuOverlay()
 		"Save Preset",
 		"Load Preset",
 		"Factory Reset",
+		"Diagnostics",
 	};
 	static constexpr uint8_t kItemCount = sizeof(kItems) / sizeof(kItems[0]);
 	static constexpr uint8_t kVisibleItems = 7;
@@ -2236,21 +2281,28 @@ void MasterApp::resetFeedbackValidity()
 	lastMidiSeenAt_ = 0;
 }
 
-void MasterApp::changeView(int8_t delta)
+void MasterApp::stepChannel(int8_t delta)
 {
-	int next = int(state_.activeView) + delta;
-	if (next < 0) next = int(ViewId::Diagnostics);
-	if (next > int(ViewId::Diagnostics)) next = 0;
-	state_.activeView = ViewId(next);
+	const int next = (int(state_.selectedChannel) + int(delta) + 6) % 6;
+	if (next == int(state_.selectedChannel)) return;
+	state_.selectedChannel = uint8_t(next);
 	needsFullRedraw_ = true;
+	lastActivityAt_ = millis();
+}
+
+void MasterApp::toggleFocus()
+{
+	state_.activeView = (state_.activeView == ViewId::Detail) ? ViewId::Mixer : ViewId::Detail;
+	needsFullRedraw_ = true;
+	lastActivityAt_ = millis();
 }
 
 void MasterApp::handleMenuRotation(int8_t delta)
 {
 	if (!menuEditing_) {
 		int next = int(menuIndex_) + delta;
-		if (next < 0) next = 12;
-		if (next > 12) next = 0;
+		if (next < 0) next = 13;
+		if (next > 13) next = 0;
 		menuIndex_ = uint8_t(next);
 		needsFullRedraw_ = true;
 		return;
@@ -2346,6 +2398,15 @@ void MasterApp::handleMenuClick()
 			presetStore_.resetToDefaults();
 			applyCurrentPreset(true);
 			menuEditing_ = false;
+			break;
+		case 13:
+			// A bring-up page is a service page, not a stop on the way round. It opens
+			// from here and closes on a click or a long press.
+			menuOpen_ = false;
+			menuEditing_ = false;
+			state_.activeView = ViewId::Diagnostics;
+			diagnosticsPageOpen_ = true;
+			lastDiagnosticsRepaintAt_ = 0;
 			break;
 	}
 

@@ -159,6 +159,27 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.3.0
+
+Two of the four pages were doing very little, and the knob was doing the wrong job.
+
+- **The knob is a selector.** Turning it walks the six channels instead of flipping pages; the
+  channel it is on is marked on the mixer, and its number lights. A click opens the focus page
+  for that channel and a click closes it again. A long press still opens CONFIG.
+- **The status page is folded into the mixer.** The scene name and the streaming, recording and
+  microphone flags are one line of the footer now, and only when OBS has actually said
+  something — otherwise it says so rather than inventing a scene.
+- **Diagnostics moved into CONFIG** as the last entry, and closes on a click or a long press.
+  A bring-up page is a service page: it repainted four times a second and was one careless
+  turn away from the mixer.
+- **The focus page is the detail page with a reason to exist**: the big number, the meter, the
+  mute state and the pickup warning for the channel the knob selected.
+
+A preset saved with the old Status or Diagnostics page as its startup view now starts on the
+mixer; nothing else about presets changed.
+
+**Flash both boards.** The bring-up page is still reachable from CONFIG if you need it.
+
 ## What's New in v2.2.0
 
 The OBS colours live on the deck now.
