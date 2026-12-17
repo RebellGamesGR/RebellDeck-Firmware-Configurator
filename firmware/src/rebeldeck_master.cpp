@@ -7,6 +7,7 @@
 #include "rebeldeck_identity.h"
 #include "rebeldeck_pins.h"
 #include "rebeldeck_settings.h"
+#include "rebeldeck_obs_colours.h"
 #include "rebeldeck_telemetry.h"
 #include <SPI.h>
 #include <Wire.h>
@@ -907,6 +908,28 @@ void MasterApp::sendPinTable()
 	};
 	send(kReadControl, 0x7f); // start marker: the host throws away anything before it
 	for (uint8_t i = 0; i < kCcPayloadBytes; ++i) send(kTableByteControl, uint8_t(payload[i] & 0x7f));
+}
+
+void MasterApp::sendObsColourHalf(uint8_t half)
+{
+	using namespace RebelDeckObsColours;
+	const uint32_t *table = (half == 2) ? kObsKeyActiveColors : kObsKeyBaseColors;
+
+	auto send = [](uint8_t cc, uint8_t value) {
+		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
+		g_usbMidi.writePacket(packet);
+	};
+	send(kReadControl, half); // which half is following, and where the bytes restart
+	auto byte = [&](uint8_t value) {
+		send(kByteControl, uint8_t(value >> 4));        // high nibble
+		send(kByteControl, uint8_t(value & 0x0f));      // low nibble
+	};
+	for (uint8_t key = 0; key < kKeys; ++key) {
+		const uint32_t colour = table[key];
+		byte(uint8_t((colour >> 16) & 0xff)); // red
+		byte(uint8_t((colour >> 8) & 0xff));  // green
+		byte(uint8_t(colour & 0xff));         // blue
+	}
 }
 
 void MasterApp::sendPinWriteAck(uint8_t status)
@@ -2037,6 +2060,14 @@ void MasterApp::handleControl(byte channel, byte control, byte value)
 	// answered before the mapping lookup that would otherwise discard it.
 	if (RebelDeckPins::isPinWriteControl(uint8_t(control))) {
 		handlePinControl(uint8_t(control), uint8_t(value));
+		return;
+	}
+	// The OBS effect's colours, on the same transport for the same reason: a host that
+	// wants to show what the deck is running asks for it.
+	if (uint8_t(channel) == RebelDeckObsColours::kChannel &&
+	    RebelDeckObsColours::isReadControl(uint8_t(control))) {
+		const uint8_t half = uint8_t(value);
+		if (half == 1 || half == 2) sendObsColourHalf(half);
 		return;
 	}
 	// The preset settings, on the same transport for the same reason.

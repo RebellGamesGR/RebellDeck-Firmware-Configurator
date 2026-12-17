@@ -47,6 +47,8 @@ private:
 	uint8_t settingsBuffer_[11] = {};
 	/** Send the table the deck is actually driving, so the app need not guess. */
 	void sendPinTable();
+	// Sixteen keys of one half of the OBS effect's colours, as control changes.
+	void sendObsColourHalf(uint8_t half);
 	void sendPinWriteAck(uint8_t status);
 	/** The pin for white LED `index`, from the stored table (255 = unassigned). */
 	uint8_t ledPin(uint8_t index) const;

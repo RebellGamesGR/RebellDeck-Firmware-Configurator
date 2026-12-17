@@ -14,8 +14,9 @@
       "include/rebeldeck_config.h",
       "include/rebeldeck_contract.h",
       "include/rebeldeck_identity.h",
+      "include/rebeldeck_obs_colours.h",
       "include/rebeldeck_pins.h",
-    "include/rebeldeck_settings.h",
+      "include/rebeldeck_settings.h",
       "include/rebeldeck_telemetry.h",
       "scripts/test_capabilities.py",
       "scripts/test_features.py",
@@ -29,13 +30,13 @@
       "src/rebeldeck_slave.cpp",
       "src/rebeldeck_slave.h",
       "src/rebeldeck_types.h",
-    "src/rebeldeck_validation.h",
+      "src/rebeldeck_validation.h",
+      "tests/host/stubs/Adafruit_ST7789.h",
       "tests/host/stubs/Adafruit_TinyUSB.h",
-    "tests/host/stubs/Adafruit_ST7789.h",
-    "tests/host/stubs/Arduino.h",
-    "tests/slave/stubs/Adafruit_NeoPixel.h",
+      "tests/host/stubs/Arduino.h",
       "tests/host/test_master.cpp",
       "tests/preset/preset_tests.cpp",
+      "tests/slave/stubs/Adafruit_NeoPixel.h",
       "tests/slave/test_slave.cpp"
     ]
   }

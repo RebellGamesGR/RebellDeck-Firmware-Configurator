@@ -18,6 +18,7 @@ import {
   Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard
 } from 'lucide-react'
 import { cn } from './lib/utils'
+import { readObsColours } from './lib/obs-colours-read'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT } from '../../shared/ui-zoom'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
@@ -571,6 +572,8 @@ export default function App() {
   const [pinEditorOpen, setPinEditorOpen] = useState(false)
   // Which of the sixteen keypad pixels the OBS colour editor is currently editing.
   const [obsColorKey, setObsColorKey] = useState(0)
+  const [obsColourRead, setObsColourRead] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [obsColourReading, setObsColourReading] = useState(false)
   const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
 
   const historyRef = useRef<Config[]>([])
@@ -1701,12 +1704,41 @@ export default function App() {
                         state is off, another while it is on. Pick a key, then its two colours. Takes a flash.
                       </p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => {
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={obsColourReading}
+                        title="Ask the deck which colours it is running, and take them into the configuration"
+                        onClick={async () => {
+                          setObsColourReading(true)
+                          setObsColourRead(null)
+                          const outcome = await readObsColours()
+                          setObsColourReading(false)
+                          if ('reason' in outcome) {
+                            setObsColourRead({ tone: 'error', text: outcome.reason })
+                          } else {
+                            const next = JSON.parse(JSON.stringify(config))
+                            next.slave.ws2812.obs_colors = { base: outcome.base, active: outcome.active }
+                            commitConfig(() => next)
+                            setObsColourRead({ tone: 'ok', text: 'Read the colours the deck is running.' })
+                          }
+                        }}
+                      >
+                        {obsColourReading ? 'Reading…' : 'Read from deck'}
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => {
                       const next = JSON.parse(JSON.stringify(config))
                       next.slave.ws2812.obs_colors = { base: Array(16).fill(base[obsColorKey]), active: Array(16).fill(active[obsColorKey]) }
-                      commitConfig(() => next)
-                    }}>Apply to all keys</Button>
+                        commitConfig(() => next)
+                      }}>Apply to all keys</Button>
+                    </div>
                   </div>
+                  {obsColourRead && (
+                    <p className={cn('text-[11px]', obsColourRead.tone === 'ok' ? 'text-muted-foreground' : 'text-destructive')}>
+                      {obsColourRead.text}
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-5">
                     <div className="grid grid-cols-4 gap-1.5">
                       {Array.from({ length: 16 }).map((_, i) => (

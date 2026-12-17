@@ -159,6 +159,25 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.1.2
+
+The colour editor can now read the deck.
+
+- **A "Read from deck" button** beside the 4x4 grid asks the deck which colours it is running
+  and takes them into the configuration, so a reflash or a machine change no longer means
+  re-picking sixteen colours by hand.
+- **The deck answers over the same transport it is asked on**: two halves of sixteen keys,
+  each channel sent as two nibbles because a control change carries seven bits and a colour
+  has eight. Truncating would have drifted a little on every round trip.
+- **It is read-only.** Nothing is written to the deck; the button fills the configuration, and
+  "apply to all keys" and the pickers still decide what gets flashed.
+
+The reserved control channel keeps it clear of the plugin's record and pause feedback, which
+share the preset channel. A test drives the whole conversation against a fake port and compares
+the control numbers with the firmware's own header, so the two copies cannot drift apart.
+
+**Flash both boards** for the read to be answered.
+
 ## What's New in v2.1.1
 
 A press no longer lights a key by itself.
