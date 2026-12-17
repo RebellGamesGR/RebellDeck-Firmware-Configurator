@@ -159,6 +159,21 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.1.1
+
+A press no longer lights a key by itself.
+
+v2.0.8 made the pad select whatever key you pressed, so a key that switched a scene went green
+without waiting for OBS. It bought that scene feedback at a price: every binding whose state
+comes from somewhere else — a mute, a recording, a pause — was contradicted the instant you
+touched its key, and the lamp showed the press rather than the truth. The selection is gone; the
+lamps show only what OBS reports, which the plugin does send for mute, record, pause and scene
+when its output status is enabled.
+
+Everything from 2.0.9 and 2.1.0 is unchanged.
+
+**Flash both boards.**
+
 ## What's New in v2.1.0
 
 The OBS effect's colours are yours now.
