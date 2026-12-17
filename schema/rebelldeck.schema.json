@@ -931,6 +931,31 @@
             "BRG",
             "BGR"
           ]
+        },
+        "obs_colors": {
+          "type": "object",
+          "description": "Colours the sixteen keypad pixels show in the OBS effect: base when a key is inactive, active when it is on. 16 entries each, #RRGGBB.",
+          "properties": {
+            "base": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "active": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            }
+          },
+          "additionalProperties": false
         }
       }
     },

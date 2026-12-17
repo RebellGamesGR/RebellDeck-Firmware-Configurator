@@ -304,7 +304,11 @@ void SlaveApp::renderRgb()
 				color = (rippleMask_ & uint16_t(1U << keyIndex)) ? 0x003040ffUL : 0x00000000UL;
 				break;
 			case RgbMode::ObsStatus:
-				color = (command.activeMask & uint16_t(1U << keyIndex)) ? 0x0000ff00UL : 0x00ff0000UL;
+				// Per-key colours from the generator: the app edits them, a flash applies
+				// them. Red base and green active are only the defaults.
+				color = (command.activeMask & uint16_t(1U << keyIndex))
+						? kObsKeyActiveColors[keyIndex % 16]
+						: kObsKeyBaseColors[keyIndex % 16];
 				break;
 		}
 

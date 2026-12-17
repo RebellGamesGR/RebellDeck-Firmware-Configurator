@@ -233,7 +233,45 @@
       "voltage": "5V",
       "brightness_limit": 64,
       "led_zero_sacrificial": true,
-      "pixel_order": "GRB"
+      "pixel_order": "GRB",
+      "obs_colors": {
+        "base": [
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000",
+          "#ff0000"
+        ],
+        "active": [
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00",
+          "#00ff00"
+        ]
+      }
     },
     "keypad": {
       "enabled": true,

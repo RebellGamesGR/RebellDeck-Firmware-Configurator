@@ -159,6 +159,24 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.1.0
+
+The OBS effect's colours are yours now.
+
+- **A 4x4 editor on the strip page.** Pick a key, set the colour it shows while its state is
+  off and the one it shows while it is on, then apply to that key — or to all sixteen at once.
+  Defaults are the old red and green, so nothing changes until you change it.
+- **The colours travel with the configuration.** The generator emits two tables the slave
+  indexes by key number, and the firmware reads them in the OBS effect instead of the two
+  hardcoded values.
+- **A test proves the whole path**: schema, generator, and the fallback for a configuration
+  that predates the editor — which still produces red and green rather than black.
+
+Colours take effect on the next flash, like every other pin and colour in the configuration.
+The picker edits the configuration, not the deck's live memory.
+
+**Flash both boards** to see new colours.
+
 ## What's New in v2.0.9
 
 Three corrections to the OBS export, each one a fault that only appeared on a real deck.

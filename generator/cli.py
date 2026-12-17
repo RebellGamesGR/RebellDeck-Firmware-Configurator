@@ -771,6 +771,33 @@ def generate_obs_header(config: dict) -> str:
         lines.append("")
 
     lines.append(f"constexpr uint8_t kObsFeedbackMappingCount = {len(feedbacks)};")
+    # Per-key colours for the OBS effect. Two arrays rather than one table of pairs because
+    # the slave indexes them by key number and nothing else.
+    ws = (config.get("slave") or {}).get("ws2812") or {}
+    colours = ws.get("obs_colors") or {}
+    base = colours.get("base") or []
+    active = colours.get("active") or []
+    default_base, default_active = "FF0000", "00FF00"
+
+    def rgb(entry, fallback):
+        text = str(entry or "").lstrip("#")
+        return text.upper() if len(text) == 6 else fallback
+
+    base = [rgb(base[i] if i < len(base) else None, default_base) for i in range(16)]
+    active = [rgb(active[i] if i < len(active) else None, default_active) for i in range(16)]
+    lines.append("")
+    lines.append("// Per-key colours in the OBS effect: what each keypad pixel shows when its")
+    lines.append("// state is off (base) and on (active). Edited in the app, applied by flashing.")
+    lines.append("constexpr uint32_t kObsKeyBaseColors[16] = {")
+    for i in range(0, 16, 4):
+        lines.append("    " + ", ".join(f"0x00{c}UL" for c in base[i:i+4]) + ",")
+    lines.append("};")
+    lines.append("constexpr uint32_t kObsKeyActiveColors[16] = {")
+    for i in range(0, 16, 4):
+        lines.append("    " + ", ".join(f"0x00{c}UL" for c in active[i:i+4]) + ",")
+    lines.append("};")
+
+
     for i, (state, control_id, color) in enumerate(feedbacks):
         lines.append(f"// Feedback Mapping {i}")
         lines.append(f"constexpr uint8_t kObsFb{i}State = {state};")

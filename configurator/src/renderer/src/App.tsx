@@ -569,6 +569,8 @@ export default function App() {
   // Preview drawer for windows narrower than xl, where the sidebar column is hidden.
   const [showPreview, setShowPreview] = useState(false)
   const [pinEditorOpen, setPinEditorOpen] = useState(false)
+  // Which of the sixteen keypad pixels the OBS colour editor is currently editing.
+  const [obsColorKey, setObsColorKey] = useState(0)
   const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
 
   const historyRef = useRef<Config[]>([])
@@ -1683,6 +1685,63 @@ export default function App() {
                 <Label className="text-xs text-muted-foreground">Sacrificial LED 0</Label>
               </div>
             </FormGrid>
+
+            {(() => {
+              const colours = s.ws2812.obs_colors ?? { base: Array(16).fill('#ff0000'), active: Array(16).fill('#00ff00') }
+              const base = colours.base, active = colours.active
+              const setColour = (kind: 'base' | 'active', index: number, value: string) =>
+                updateConfig(`slave.ws2812.obs_colors.${kind}.${index}`, value)
+              return (
+                <div className="mt-4 rounded-lg border border-border/60 p-3 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-medium">OBS effect colours</p>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        What each keypad pixel shows while the strip is in the OBS effect: one colour while its
+                        state is off, another while it is on. Pick a key, then its two colours. Takes a flash.
+                      </p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => {
+                      const next = JSON.parse(JSON.stringify(config))
+                      next.slave.ws2812.obs_colors = { base: Array(16).fill(base[obsColorKey]), active: Array(16).fill(active[obsColorKey]) }
+                      commitConfig(() => next)
+                    }}>Apply to all keys</Button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-5">
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {Array.from({ length: 16 }).map((_, i) => (
+                        <button
+                          key={i}
+                          onClick={() => setObsColorKey(i)}
+                          title={`Key ${i + 1}`}
+                          className={cn(
+                            'h-10 w-10 rounded border text-[10px] font-medium text-white/90',
+                            obsColorKey === i ? 'border-primary ring-2 ring-primary/40' : 'border-border',
+                          )}
+                          style={{ background: `linear-gradient(135deg, ${base[i] ?? '#ff0000'} 50%, ${active[i] ?? '#00ff00'} 50%)` }}
+                        >
+                          {i + 1}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-2 text-xs">
+                        <input type="color" value={base[obsColorKey] ?? '#ff0000'}
+                          onChange={(e) => setColour('base', obsColorKey, e.target.value)}
+                          className="h-8 w-12 cursor-pointer rounded border border-border bg-transparent p-0.5" />
+                        <span>Off — key {obsColorKey + 1}</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-xs">
+                        <input type="color" value={active[obsColorKey] ?? '#00ff00'}
+                          onChange={(e) => setColour('active', obsColorKey, e.target.value)}
+                          className="h-8 w-12 cursor-pointer rounded border border-border bg-transparent p-0.5" />
+                        <span>On — key {obsColorKey + 1}</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
           </StepContent>
         )
       }

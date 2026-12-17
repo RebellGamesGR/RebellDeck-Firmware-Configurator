@@ -16,7 +16,12 @@ export interface BoardComponents {
   encoder: { enabled: boolean; pin_a: number; pin_b: number; pin_btn: number; pulses_per_revolution: number; quadrature_states_per_detent: number; pullup_external: boolean; voltage_supply: string }
   faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number }; curve?: string }
   leds: { enabled: boolean; count: number; pins: number[] }
-  ws2812: { enabled: boolean; pin: number; pixel_count: number; voltage: string; brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string }
+  ws2812: {
+    enabled: boolean; pin: number; pixel_count: number; voltage: string
+    brightness_limit: number; led_zero_sacrificial: boolean; pixel_order: string
+    /** Per-key colours in the OBS effect: 16 entries each, '#rrggbb'. */
+    obs_colors?: { base: string[]; active: string[] }
+  }
   keypad: { enabled: boolean; rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean; key_notes?: number[]; led_map?: number[] }
   buttons: { enabled: boolean; count: number; pins: number[] }
 }
@@ -101,7 +106,13 @@ export function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
     leds: { enabled: false, count: 0, pins: [] },
     // Slave WS2812 on GP16 with 17 pixels: 16 keypad LEDs behind a sacrificial
     // LED 0, plus one status LED. Buttons sit on GP10-15 so nothing clashes.
-    ws2812: { enabled: true, pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64, led_zero_sacrificial: true, pixel_order: 'GRB' },
+    ws2812: {
+      enabled: true, pin: 16, pixel_count: 17, voltage: '5V', brightness_limit: 64,
+      led_zero_sacrificial: true, pixel_order: 'GRB',
+      // The OBS effect is red when a key is off and green when it is on, until the user
+      // picks their own in the editor.
+      obs_colors: { base: Array(16).fill('#ff0000'), active: Array(16).fill('#00ff00') },
+    },
     keypad: {
       enabled: true, rows: 4, cols: 4, row_pins: [2, 3, 4, 5], col_pins: [6, 7, 8, 9], diodes: true,
       // Notes 36-51 and the serpentine LED order the PCB actually has: the chain
