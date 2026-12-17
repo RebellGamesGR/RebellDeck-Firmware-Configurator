@@ -236,6 +236,7 @@ void MasterApp::loop()
 	readMidi();
 	maybeAnnounceIdentity();
 	maybeEmitTelemetry();
+	pumpBurst();
 	syncMidi();
 	syncWhiteLeds();
 	syncSlaveCommand();
@@ -945,14 +946,10 @@ void MasterApp::sendSettings()
 	payload[uint8_t(Field::PresetSlot)] = uint8_t(presetStore_.data().lastPreset + 1);
 	payload[kPayloadBytes - 1] = checksum(payload);
 
-	// The marker restarts the host's buffer, so one lost message costs one reply.
-	const uint8_t status = uint8_t(0xB0 | 0x0F);
-	uint8_t marker[4] = {4, status, kReadControl, 0x7F};
-	g_usbMidi.writePacket(marker);
-	for (size_t i = 0; i < kPayloadBytes; ++i) {
-		uint8_t packet[4] = {4, status, kByteControl, payload[i]};
-		if (!g_usbMidi.writePacket(packet)) break;
-	}
+	// The marker restarts the host's buffer, so one lost message costs one reply. Queued
+	// like the other replies: a burst written straight into the FIFO loses packets.
+	queueControl(kReadControl, 0x7F);
+	for (size_t i = 0; i < kPayloadBytes; ++i) queueControl(kByteControl, uint8_t(payload[i] & 0x7F));
 }
 
 void MasterApp::sendSettingsAck(uint8_t status)
@@ -966,18 +963,41 @@ void MasterApp::sendSettingsAck(uint8_t status)
 	}
 }
 
+void MasterApp::queueControl(uint8_t control, uint8_t value)
+{
+	if (burst_.sent >= burst_.length) {
+		// Nothing outstanding: this reply becomes the burst.
+		burst_.length = 0;
+		burst_.sent = 0;
+	}
+	if (burst_.length >= OutBurst::kCapacity) return;
+	burst_.control[burst_.length] = control;
+	burst_.value[burst_.length] = value;
+	++burst_.length;
+}
+
+void MasterApp::pumpBurst()
+{
+	// Four packets a loop: at the deck's loop rate that is thousands a second, which is
+	// faster than the host drains them, and it leaves the loop doing its real work between
+	// batches instead of blocking for twenty milliseconds inside a MIDI callback.
+	uint8_t budget = 4;
+	while (burst_.sent < burst_.length && budget-- > 0) {
+		const uint8_t packet[4] = {0x0b, 0xbf, burst_.control[burst_.sent], burst_.value[burst_.sent]};
+		if (!g_usbMidi.writePacket(packet)) return; // the FIFO is full: finish next loop
+		++burst_.sent;
+	}
+}
+
 void MasterApp::sendPinTable()
 {
 	using namespace RebelDeckPins;
 	uint8_t payload[kCcPayloadBytes] = {};
 	encode(presetStore_.pins(), uint32_t(REBELDECK_CONFIG_REVISION), payload);
 
-	auto send = [](uint8_t cc, uint8_t value) {
-		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
-		g_usbMidi.writePacket(packet);
-	};
-	send(kReadControl, 0x7f); // start marker: the host throws away anything before it
-	for (uint8_t i = 0; i < kCcPayloadBytes; ++i) send(kTableByteControl, uint8_t(payload[i] & 0x7f));
+	queueControl(kReadControl, 0x7f); // start marker: the host throws away anything before it
+	for (uint8_t i = 0; i < kCcPayloadBytes; ++i)
+		queueControl(kTableByteControl, uint8_t(payload[i] & 0x7f));
 }
 
 void MasterApp::writeObsColourKey(uint8_t key, bool activeHalf, uint32_t rgb)
@@ -1050,14 +1070,10 @@ void MasterApp::sendObsColourHalf(uint8_t half)
 	using namespace RebelDeckObsColours;
 	const uint32_t *table = (half == 2) ? paletteStore_.palette().active : paletteStore_.palette().base;
 
-	auto send = [](uint8_t cc, uint8_t value) {
-		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
-		g_usbMidi.writePacket(packet);
-	};
-	send(kReadControl, half); // which half is following, and where the bytes restart
+	queueControl(kReadControl, half); // which half is following, and where the bytes restart
 	auto byte = [&](uint8_t value) {
-		send(kByteControl, uint8_t(value >> 4));        // high nibble
-		send(kByteControl, uint8_t(value & 0x0f));      // low nibble
+		queueControl(kByteControl, uint8_t(value >> 4));   // high nibble
+		queueControl(kByteControl, uint8_t(value & 0x0f)); // low nibble
 	};
 	for (uint8_t key = 0; key < kKeys; ++key) {
 		const uint32_t colour = table[key];
@@ -1535,6 +1551,16 @@ void MasterApp::render()
 			renderSplash();
 			return;
 		}
+	}
+
+	if (!bootViewSettled_) {
+		bootViewSettled_ = true;
+		// Whatever the first seconds produced - a stray press on a chattering switch, a
+		// preset that remembered the focus page - a deck that has just come up shows the
+		// six channels. Anything the user actually did already overrides this.
+		if (!selfTestMode_ && !menuOpen_ && !diagnosticsPageOpen_ && !keypadMapOpen_ &&
+			state_.activeView == ViewId::Detail)
+			state_.activeView = ViewId::Mixer;
 	}
 
 	if constexpr (::kFeatureIdleScreensaver) {
@@ -2434,7 +2460,7 @@ void MasterApp::toggleFocus()
 void MasterApp::handleMenuRotation(int8_t delta)
 {
 	if (!menuEditing_) {
-		int next = int(menuIndex_) + delta;
+			int next = int(menuIndex_) + delta;
 		if (next < 0) next = 14;
 		if (next > 14) next = 0;
 		menuIndex_ = uint8_t(next);

@@ -159,6 +159,24 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.6.1
+
+Two faults found by talking to the desk itself rather than to a simulator.
+
+- **Long replies were being half lost.** The deck wrote ninety-seven packets into the USB FIFO
+  in one burst and the transport dropped most of them: a colour read came back as forty-eight
+  bytes out of ninety-six, which the editor reads as silence. Replies are queued and pumped a
+  few packets per loop now, waiting when the FIFO is full. The pin table and the settings reply
+  use the same path, so both were affected and both are fixed.
+- **The desk could still open on one fader.** A chattering switch can squeeze a click out during
+  the first seconds after power-on. The first frame of the main UI is now the last word: if it
+  is about to draw the focus page and nothing else is open, it draws the six channels.
+
+Measured on a real deck before and after: the colour read answered with 48 of 96 bytes before
+this release.
+
+**Flash both boards.**
+
 ## What's New in v2.6.0
 
 The screen no longer sleeps unless you tell it to, and the app can now set everything the deck's

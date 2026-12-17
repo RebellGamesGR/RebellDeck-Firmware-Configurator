@@ -45,6 +45,24 @@ private:
 	void sendSettings();
 	bool settingsWriteActive_ = false;
 	uint8_t settingsLength_ = 0;
+	/**
+	 * A reply built as a list of control changes and sent a few per loop.
+	 *
+	 * Writing ninety-seven packets into the USB FIFO in one go lost most of them: the host
+	 * answered a colour read with forty-eight bytes out of ninety-six, which the editor reads
+	 * as silence. The burst is queued instead and pumped, so the transport keeps up.
+	 */
+	struct OutBurst {
+		static constexpr uint8_t kCapacity = 128;
+		uint8_t control[kCapacity] = {};
+		uint8_t value[kCapacity] = {};
+		uint8_t length = 0;
+		uint8_t sent = 0;
+	} burst_;
+	/** Append to the burst being built. Starts a new one when the old is finished. */
+	void queueControl(uint8_t control, uint8_t value);
+	/** Send a few queued packets. Called every loop; stops early if the FIFO is full. */
+	void pumpBurst();
 	uint8_t settingsBuffer_[RebelDeckSettings::kPayloadBytes] = {};
 	/** Send the table the deck is actually driving, so the app need not guess. */
 	void sendPinTable();
@@ -125,6 +143,10 @@ private:
 	uint8_t colourWriteCount_ = 0;
 	/** The bring-up page: opened from CONFIG, never part of the rotation. */
 	bool diagnosticsPageOpen_ = false;
+	/** False until the first frame of the main UI has been drawn. */
+	bool bootViewSettled_ = false;
+	/** False until the first frame of the main UI has been drawn. */
+
 	/** The keypad map, opened the same way: what each of the sixteen keys does. */
 	bool keypadMapOpen_ = false;
 	uint8_t keypadCursor_ = 0;

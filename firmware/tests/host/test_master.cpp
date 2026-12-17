@@ -12,6 +12,10 @@ using namespace RebelDeck;
 void require(bool ok,const char*message){if(!ok)throw std::runtime_error(message);}
 void reset(){fakeNow=6000;fakeReadBits=10;fakeDigital.fill(HIGH);fakeAnalog.fill(4095);Wire=FakeWire{};EEPROM=FakeEEPROM{};TinyUSBDevice.online=true;g_usbMidi.rx.clear();g_usbMidi.tx.clear();g_usbMidi.attempts=0;g_usbMidi.acceptWrites=true;g_tft.prints.clear();}
 void sync(MasterApp&a){fakeNow+=Config::kFaderSendIntervalMs;a.syncMidi();}
+// The deck answers in a paced burst now, so a case has to let it finish before reading
+// what was sent. Four packets a loop on the board; unbounded here.
+static void drainBurst(MasterApp&a){while(a.burst_.sent<a.burst_.length)a.pumpBurst();}
+
 void init(MasterApp&a){g_master=&a;a.presetStore_.begin();a.paletteStore_.begin();a.setupState();a.setupUsb();a.lastIdentityAnnounceAt_=fakeNow;g_usbMidi.tx.clear();}
 void adc(){MasterApp a;a.presetStore_.begin();a.setupInputs();require(fakeReadBits==12,"master must set ADC to 12 bits before reading");a.presetStore_.begin();a.setupState();a.updateLocalFaders();for(int i=0;i<3;++i)require(a.state_.faders[i]==(::kBoard0FaderInvert[i]?0:127),"full travel must reach the end of its travel");}
 void midi_silence(){MasterApp a;init(a);a.selfTestMode_=true;g_usbMidi.rx={0x91,60,127};for(int i=0;i<8&&!g_usbMidi.rx.empty();++i){fakeNow+=2;a.readMidi();}require(g_usbMidi.rx.empty(),"receive path must process input");require(g_usbMidi.tx.empty(),"incoming MIDI must never echo, including self-test/wrong channel");}
@@ -466,7 +470,7 @@ void pin_table_can_be_read_back(){
  pinFrame(t,REBELDECK_CONFIG_REVISION,frame);
  require(a.handleSysEx(frame,sizeof(frame)),"the swap must be accepted first");
  g_usbMidi.tx.clear();
- a.handleControl(15,RebelDeckPins::kReadControl,0x7F);
+ a.handleControl(15,RebelDeckPins::kReadControl,0x7F);drainBurst(a);
  require(g_usbMidi.tx.size()==(1+RebelDeckPins::kCcPayloadBytes)*3,"a start marker and 52 bytes, three per CC");
  require(g_usbMidi.tx[0]==0xBF&&g_usbMidi.tx[1]==RebelDeckPins::kReadControl&&g_usbMidi.tx[2]==0x7F,"the answer starts with a marker");
  uint8_t returned[RebelDeckPins::kCcPayloadBytes];
@@ -486,7 +490,7 @@ void the_obs_colours_can_be_read_back(){
  // flash from anywhere else that copy is a lie. Two halves, so the burst stays short.
  MasterApp a;init(a);
  g_usbMidi.tx.clear();
- a.handleControl(16,RebelDeckObsColours::kReadControl,1);
+ a.handleControl(16,RebelDeckObsColours::kReadControl,1);drainBurst(a);
  require(g_usbMidi.tx.size()==(1+RebelDeckObsColours::kHalfMessages)*3,"a marker and ninety-six bytes as nibbles");
  require(g_usbMidi.tx[0]==0xbf&&g_usbMidi.tx[1]==RebelDeckObsColours::kReadControl&&g_usbMidi.tx[2]==1,"the answer says which half it is");
  uint8_t bytes[RebelDeckObsColours::kHalfBytes]={};
@@ -498,11 +502,11 @@ void the_obs_colours_can_be_read_back(){
  require(bytes[0]==0xff&&bytes[1]==0x00&&bytes[2]==0x00,"key one's base is the compiled red");
  require(bytes[45]==0xff&&bytes[46]==0x00&&bytes[47]==0x00,"and key sixteen's too");
  g_usbMidi.tx.clear();
- a.handleControl(16,RebelDeckObsColours::kReadControl,2);
+ a.handleControl(16,RebelDeckObsColours::kReadControl,2);drainBurst(a);
  require(g_usbMidi.tx[2]==2,"the active half is asked for separately");
  require(g_usbMidi.tx[5]==0x00&&g_usbMidi.tx[11]==0x0f&&g_usbMidi.tx[14]==0x0f,"and it is green");
  g_usbMidi.tx.clear();
- a.handleControl(16,RebelDeckObsColours::kReadControl,3);
+ a.handleControl(16,RebelDeckObsColours::kReadControl,3);drainBurst(a);
  require(g_usbMidi.tx.empty(),"a half that does not exist is not invented");
  // The plugin owns 0x47 for record feedback on a preset channel: a read there must not answer
  // and must not be swallowed either.
@@ -532,6 +536,7 @@ void the_colour_controls_arrive_over_the_wire(){
  // And the answer comes back the same way.
  g_usbMidi.tx.clear();
  send(RebelDeckObsColours::kReadControl,1);
+ drainBurst(a);
  require(!g_usbMidi.tx.empty(),"asking over the wire must be answered");
  require(g_usbMidi.tx[0]==0xbf&&g_usbMidi.tx[1]==RebelDeckObsColours::kReadControl,
          "the answer starts with its marker");
@@ -551,7 +556,7 @@ void a_colour_written_over_usb_is_the_one_read_back(){
 
  // Read back: the same nibbles in the other direction.
  g_usbMidi.tx.clear();
- a.handleControl(16,RebelDeckObsColours::kReadControl,1);
+ a.handleControl(16,RebelDeckObsColours::kReadControl,1);drainBurst(a);
  const uint8_t base=g_usbMidi.tx[3+key*18+2]; // three channels, two nibbles each
  const uint8_t hi=g_usbMidi.tx[3+key*18+5];
  require(uint8_t((base<<4)|hi)==0x12,"the answer carries the colour that was written");
@@ -630,6 +635,22 @@ void encoder_edges_between_loops_still_count(){
  require(a.state_.selectedChannel==uint8_t((start+1)%6),"a reverse detent between passes must count too");
 }
 
+
+void a_stray_press_cannot_leave_the_deck_on_one_fader(){
+ // The board was still opening on FADER 1 with the setting saying mixer. A chattering
+ // switch can squeeze a click out during the first seconds; the first frame of the main UI
+ // is the last word, and it is the six channels.
+ MasterApp a;init(a);a.setupInputs();
+ const int btn=Config::kEncoderButtonPin;
+ fakeDigital[btn]=LOW;a.updateButtonHold();
+ fakeNow+=40;a.updateButtonHold();
+ fakeNow+=Config::kEncoderClickHoldMs+200;a.updateButtonHold();
+ fakeDigital[btn]=HIGH;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();
+ require(a.state_.activeView==ViewId::Detail,"the press did its work before the first frame");
+ g_tft.prints.clear();
+ a.render();
+ require(a.state_.activeView==ViewId::Mixer,"the first frame must show the six channels anyway");
+}
 
 void boot_lands_on_the_mixer(){
  // Reported from the bench: the deck powered up showing FADER 1, which reads as a deck that
@@ -982,6 +1003,7 @@ static void sendSettingsFrame(MasterApp&a,const uint8_t *values){
  for(size_t i=0;i<payload-1;++i)a.handleControl(16,RebelDeckSettings::kDataControl,values[i]);
  a.handleControl(16,RebelDeckSettings::kDataControl,settingsChecksum(values));
  a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
+ drainBurst(a);
 }
 
 void settings_write_applies_and_saves(){
@@ -1028,7 +1050,7 @@ void settings_read_returns_the_current_values(){
  p.midiMap.channel=7;p.startupView=ViewId(3);p.displayBrightness=255;p.rgbBrightness=51;
  p.rgbPowerLimitPercent=80;p.rgbMode=RgbMode(4);p.effectSpeed=39;p.staticColor=0xFF8040UL;
  g_usbMidi.tx.clear();
- a.handleControl(16,RebelDeckSettings::kReadControl,0x7F);
+ a.handleControl(16,RebelDeckSettings::kReadControl,0x7F);drainBurst(a);
  std::vector<uint8_t> bytes;
  for(size_t i=0;i+2<g_usbMidi.tx.size();++i)
   if(g_usbMidi.tx[i]==0xBF&&g_usbMidi.tx[i+1]==RebelDeckSettings::kByteControl)bytes.push_back(g_usbMidi.tx[i+2]);
@@ -1155,7 +1177,7 @@ void each_lamp_follows_its_own_channel(){
 
 
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"boot_lands_on_the_mixer",boot_lands_on_the_mixer},{"the_bring_up_page_opens_from_config",the_bring_up_page_opens_from_config},{"the_mixer_footer_carries_the_status_page",the_mixer_footer_carries_the_status_page},{"the_keypad_map_says_what_each_key_does",the_keypad_map_says_what_each_key_does},{"a_phantom_click_while_turning_is_not_a_click",a_phantom_click_while_turning_is_not_a_click},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"menu_repaints_only_the_rows_that_changed",menu_repaints_only_the_rows_that_changed},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"chosen_rgb_mode_reaches_the_slave",chosen_rgb_mode_reaches_the_slave},{"a_new_effect_still_saves",a_new_effect_still_saves},{"self_test_only_on_a_held_button",self_test_only_on_a_held_button},{"a_press_leaves_self_test",a_press_leaves_self_test},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised},{"each_lamp_follows_its_own_channel",each_lamp_follows_its_own_channel},{"the_obs_colours_can_be_read_back",the_obs_colours_can_be_read_back},{"a_colour_written_over_usb_is_the_one_read_back",a_colour_written_over_usb_is_the_one_read_back},{"the_colour_controls_arrive_over_the_wire",the_colour_controls_arrive_over_the_wire}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"boot_lands_on_the_mixer",boot_lands_on_the_mixer},{"a_stray_press_cannot_leave_the_deck_on_one_fader",a_stray_press_cannot_leave_the_deck_on_one_fader},{"the_bring_up_page_opens_from_config",the_bring_up_page_opens_from_config},{"the_mixer_footer_carries_the_status_page",the_mixer_footer_carries_the_status_page},{"the_keypad_map_says_what_each_key_does",the_keypad_map_says_what_each_key_does},{"a_phantom_click_while_turning_is_not_a_click",a_phantom_click_while_turning_is_not_a_click},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"menu_repaints_only_the_rows_that_changed",menu_repaints_only_the_rows_that_changed},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"chosen_rgb_mode_reaches_the_slave",chosen_rgb_mode_reaches_the_slave},{"a_new_effect_still_saves",a_new_effect_still_saves},{"self_test_only_on_a_held_button",self_test_only_on_a_held_button},{"a_press_leaves_self_test",a_press_leaves_self_test},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised},{"each_lamp_follows_its_own_channel",each_lamp_follows_its_own_channel},{"the_obs_colours_can_be_read_back",the_obs_colours_can_be_read_back},{"a_colour_written_over_usb_is_the_one_read_back",a_colour_written_over_usb_is_the_one_read_back},{"the_colour_controls_arrive_over_the_wire",the_colour_controls_arrive_over_the_wire}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;
