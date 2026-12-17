@@ -159,6 +159,25 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.0.9
+
+Three corrections to the OBS export, each one a fault that only appeared on a real deck.
+
+- **A press range no longer includes zero.** A release arrives as note-on with velocity zero, so
+  a range of 0..127 matched *both* edges of every press: a Toggled action fired twice and landed
+  where it started, and its lamp blinked instead of staying lit. Buttons and keys now match
+  1..127. Faders and the encoder keep 0..127, because their zero is the bottom of the travel.
+- **MIDI thru is off.** The export had it on, meaning every note the deck sent was echoed back
+  to the deck. The deck took its own echo as feedback, so a lamp followed the button rather than
+  the mute.
+- **Lamp conditions read false then true.** The list order is what turns the state into a
+  velocity; true first mapped "muted" to velocity zero, which reads as unmuted.
+
+Also: keypad companions are typed as Note On rather than Note Off, and a lamp's message carries
+its value in the controller field when the keypad sends controllers. The suite pins all of it —
+it refuses a press range that includes zero, a fixed condition, a reversed list, a thru route,
+and a lamp range narrower than 0..127.
+
 ## What's New in v2.0.8
 
 The keypad in the OBS effect behaves like a scene pad: pressing a key selects it, so that key

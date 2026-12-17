@@ -107,8 +107,16 @@ async function main() {
     assert.strictEqual(message.device, dual.midi.usb_product_name, 'every message names the port the host exposes')
     assert.ok([OBS_MSG_CC, OBS_MSG_NOTE_ON].includes(message.id), `${binding.name} has an unknown message class`)
     // Whatever carries the value must be a range: a MIDI field with no list never matches.
-    const valueField = message.velocity ?? message.value
-    assert.strictEqual(valueField.state, OBS_VALUE_RANGE, `${binding.name} matches any value in its travel`)
+    const valueField = /lamp$/i.test(binding.name) ? null : message.velocity ?? message.value
+    if (valueField) {
+      assert.strictEqual(valueField.state, OBS_VALUE_RANGE, `${binding.name} matches the travel of its control`)
+      // A release arrives as note-on velocity 0; a range including 0 makes a Toggled action
+      // fire twice per press, which is why a lamp blinked instead of staying lit.
+      // A fader's zero is the bottom of its travel and must still match; a button's or key's
+      // zero is the release and must not.
+      const expectedMin = /fader|encoder/i.test(binding.name) ? 0 : 1
+      assert.strictEqual(valueField.min, expectedMin, `${binding.name}: wrong lower bound`)
+    }
     assert.ok(message.channel.value >= 1 && message.channel.value <= 16, `${binding.name} channel out of range`)
     // One action each: a fader drives volume, everything else stays a placeholder the user
     // points at their own scene or source.

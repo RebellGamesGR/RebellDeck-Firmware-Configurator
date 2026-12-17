@@ -124,14 +124,19 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
 
   // A continuous control matches any value in its travel (`state: 2`, 0..127) and hands
   // that value to the action through the reference below.
-  const cc = (ch: number, control: number, name: string): ObsMessage => ({
+  // `minValue` is 1 for a control whose zero means "released" (a keypad mapped to CC), and 0
+  // for a fader, whose zero is simply the bottom of its travel.
+  const cc = (ch: number, control: number, name: string, minValue = 0): ObsMessage => ({
     channel: { state: 0, value: ch },
     control: { state: 0, value: control },
     device,
     group: { state: 0, value: 1 },
     id: OBS_MSG_CC,
     name,
-    value: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: -1 },
+    // min 1, not 0: a release is commonly reported as note-on with velocity 0, and the plugin
+    // matches it. A range including 0 makes every press fire twice - once down, once up - so a
+    // Toggled action lands where it started and the lamp blinks instead of staying lit.
+    value: { state: OBS_VALUE_RANGE, min: minValue, max: 127, index: -1 },
   })
 
   // A button is a note-on, and its velocity is whatever the firmware sends (127 for a
@@ -143,8 +148,11 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     id: OBS_MSG_NOTE_ON,
     name,
     note: { state: 0, value: number },
-    velocity: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: -1 },
-    value: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: -1 },
+    velocity: { state: OBS_VALUE_RANGE, min: 1, max: 127, index: -1 },
+    // min 1, not 0: a release is commonly reported as note-on with velocity 0, and the plugin
+    // matches it. A range including 0 makes every press fire twice - once down, once up - so a
+    // Toggled action lands where it started and the lamp blinks instead of staying lit.
+    value: { state: OBS_VALUE_RANGE, min: 1, max: 127, index: -1 },
   })
 
   const bindings: Record<string, unknown>[] = []
@@ -242,11 +250,11 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
         const label = `Keypad ${row + 1}-${col + 1}`
         add(
           `${label} -> scene ${index + 1}`,
-          isCc ? cc(mappings.slave_keypad.channel + 1, value, label) : note(mappings.slave_keypad.channel + 1, value, label),
+          isCc ? cc(mappings.slave_keypad.channel + 1, value, label, 1) : note(mappings.slave_keypad.channel + 1, value, label),
         )
         // The keypad's pixel follows the same rule as a white LED: a note (or CC) back on the
         // key's own number. The strip only draws it in the OBS effect mode.
-        addLamp(label, isCc ? cc(mappings.slave_keypad.channel + 1, value, label) : note(mappings.slave_keypad.channel + 1, value, label))
+        addLamp(label, isCc ? cc(mappings.slave_keypad.channel + 1, value, label, 1) : note(mappings.slave_keypad.channel + 1, value, label))
       }
     }
   }
