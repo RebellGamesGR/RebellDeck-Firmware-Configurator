@@ -25,7 +25,10 @@ inline constexpr uint8_t kKeys = 16;
 inline constexpr uint8_t kHalfBytes = kKeys * 3;
 inline constexpr uint8_t kHalfMessages = kHalfBytes * 2;
 
-inline constexpr uint8_t kChannel = 0x0f;  // the reserved control channel, not a preset one
+// The reserved control channel. Numbered one to sixteen, the way the MIDI library reports
+// it - 0xbf is channel sixteen, and comparing that status byte's low nibble here is how the
+// first version of this quietly answered nobody.
+inline constexpr uint8_t kChannel = 16;
 
 inline constexpr bool isReadControl(uint8_t control) { return control == kReadControl; }
 inline constexpr bool isWriteControl(uint8_t control)

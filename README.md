@@ -159,6 +159,26 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.4.3
+
+Colour writes now reach the deck, and there is a button that says so.
+
+Two defects, both mine, both invisible to the tests I had written:
+
+- **The palette answered the wrong channel.** A MIDI library reports channels one to sixteen;
+  the deck compared the status byte's low nibble against fifteen, so every colour read and
+  every colour write was quietly dropped. The tests called the handler directly with the same
+  wrong number, so they agreed with the bug. A new case posts raw MIDI the way the transport
+  does, and fails if the number is ever wrong again.
+- **A build with MIDI input switched off ignored colours entirely.** Pin writes and the
+  telemetry lease were exempted from that gate because they are configuration; colours are
+  configuration too, and were not. They are now.
+
+**Write to deck** sits beside **Read from deck** and sends all sixteen keys at once, which is
+also the quickest way to confirm the link without hunting for a colour that changed.
+
+**Flash both boards** — the deck side is what changed.
+
 ## What's New in v2.4.2
 
 The knob no longer clicks by itself.

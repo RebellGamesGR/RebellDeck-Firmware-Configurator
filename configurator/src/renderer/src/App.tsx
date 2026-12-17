@@ -1740,6 +1740,22 @@ export default function App() {
                       >
                         {obsColourReading ? 'Reading…' : 'Read from deck'}
                       </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        title="Send all sixteen keys' colours to the deck, as they are in this configuration"
+                        onClick={async () => {
+                          setObsColourRead(null)
+                          const outcome = await writeObsColours([
+                            ...Array.from({ length: 16 }, (_, k) => ({ key: k, active: false, rgb: base[k] ?? '#ff0000' })),
+                            ...Array.from({ length: 16 }, (_, k) => ({ key: k, active: true, rgb: active[k] ?? '#00ff00' })),
+                          ])
+                          if ('reason' in outcome) setObsColourRead({ tone: 'error', text: outcome.reason })
+                          else setObsColourRead({ tone: 'ok', text: 'All sixteen keys sent to the deck.' })
+                        }}
+                      >
+                        Write to deck
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => {
                       const next = JSON.parse(JSON.stringify(config))
                       next.slave.ws2812.obs_colors = { base: Array(16).fill(base[obsColorKey]), active: Array(16).fill(active[obsColorKey]) }

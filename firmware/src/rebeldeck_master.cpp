@@ -138,8 +138,13 @@ void onMidiControlChange(byte channel, byte control, byte value)
 	// A pin write is configuration, not performance: it has to work on a build whose
 	// MIDI input is switched off, or the editor could not repair that build.
 	const bool pinControl = RebelDeckPins::isPinWriteControl(uint8_t(control));
+	// Colours are configuration too: a build with MIDI input switched off still has to be
+	// able to be told what to light up, or the editor silently does nothing.
+	const bool colourControl = uint8_t(channel) == RebelDeckObsColours::kChannel &&
+							   (RebelDeckObsColours::isReadControl(uint8_t(control)) ||
+								RebelDeckObsColours::isWriteControl(uint8_t(control)));
 	if constexpr (!::kFeatureMidiInput) {
-		if (!telemetryControl && !pinControl) return;
+		if (!telemetryControl && !pinControl && !colourControl) return;
 	}
 	if (g_master) g_master->handleControl(channel, control, value);
 }
