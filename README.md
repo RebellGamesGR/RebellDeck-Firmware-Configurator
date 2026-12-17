@@ -159,6 +159,21 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.4.0
+
+A keypad map, because sixteen unlabelled keys are sixteen guesses.
+
+- **CONFIG → Keypad Map** shows the pad as it is laid out: key number, the note each key sends,
+  and the scene name where the key is a scene key. The key OBS says is selected is filled with
+  its own active colour — the one you chose in the editor — and the rest are outlined in their
+  base colours, so the page and the strip always agree.
+- **The knob walks the map**, one key per detent, with the current key outlined; a click or a
+  long press closes it and returns to the mixer.
+- **It repaints only when something it shows has changed**, so it is not another page strobing
+  on the panel.
+
+**Flash both boards.**
+
 ## What's New in v2.3.0
 
 Two of the four pages were doing very little, and the knob was doing the wrong job.

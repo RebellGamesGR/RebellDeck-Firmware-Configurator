@@ -513,6 +513,8 @@ void MasterApp::updateEncoder()
 
 	if (menuOpen_) {
 		handleMenuRotation(detents);
+	} else if (keypadMapOpen_) {
+		stepKeypadCursor(detents);
 	} else if (!showingDiagnostics()) {
 		// The knob is a selector now: turning it walks the six channels, on either page.
 		// Flipping views with it was a poor use of the one pleasant control on the deck,
@@ -562,8 +564,9 @@ void MasterApp::updateButtonHold()
 	if constexpr (::kFeatureDisplayMenu) {
 		if (pressed && !encoderButtonPrev_ && !encoderLongPressFired_ &&
 		    millis() - encoderPressStartedAt_ >= Config::kLongPressMs) {
-			if (diagnosticsPageOpen_) {
+			if (diagnosticsPageOpen_ || keypadMapOpen_) {
 				diagnosticsPageOpen_ = false;
+				keypadMapOpen_ = false;
 				state_.activeView = ViewId::Mixer;
 				encoderLongPressFired_ = true;
 				needsFullRedraw_ = true;
@@ -579,8 +582,9 @@ void MasterApp::updateButtonHold()
 
 	if (!pressed && !encoderButtonPrev_) {
 		if (!encoderLongPressFired_) {
-			if (diagnosticsPageOpen_) {
+			if (diagnosticsPageOpen_ || keypadMapOpen_) {
 				diagnosticsPageOpen_ = false;
+				keypadMapOpen_ = false;
 				state_.activeView = ViewId::Mixer;
 				needsFullRedraw_ = true;
 			} else if (!menuOpen_) {
@@ -1544,6 +1548,9 @@ void MasterApp::render()
 			// it first was wasted work and read as a flicker between the two.
 			renderMenuOverlay();
 			renderStatusIcons();
+		} else if (keypadMapOpen_) {
+			renderKeypadMapView();
+			renderStatusIcons();
 		} else if (showingDiagnostics()) {
 			renderDiagnosticsView();
 			renderStatusIcons();
@@ -1556,6 +1563,9 @@ void MasterApp::render()
 			}
 			renderStatusIcons();
 		}
+	} else if (keypadMapOpen_) {
+		renderKeypadMapView();
+		renderStatusIcons();
 	} else if (showingDiagnostics()) {
 		renderDiagnosticsView();
 		renderStatusIcons();
@@ -1581,6 +1591,14 @@ bool MasterApp::cellChanged(uint8_t slot, const char *text)
 	cells_[slot].text[sizeof(cells_[slot].text) - 1] = '\0';
 	return true;
 }
+
+namespace {
+uint16_t rgb565(uint32_t rgb)
+{
+	return uint16_t(((rgb >> 19) & 0x1f) << 11) | uint16_t(((rgb >> 10) & 0x3f) << 5) |
+		   uint16_t((rgb >> 3) & 0x1f);
+}
+} // namespace
 
 void MasterApp::paintCell(uint8_t slot, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t colour, const char *text)
 {
@@ -1900,6 +1918,68 @@ void MasterApp::renderDetailView()
 	paintCell(6, 8, 200, int16_t(width - 16), 10, 0x6B4D, "FOCUS · TURN: CH · CLICK: BACK");
 }
 
+void MasterApp::renderKeypadMapView()
+{
+	// Sixteen unlabelled keys and now sixteen configurable colours: this page says what each
+	// one does and lights the one OBS says is selected, in the colours the strip is using.
+	const int16_t width = int16_t(Config::kDisplayWidth);
+	const int16_t cellW = int16_t((width - 8) / 4);
+	const int16_t cellH = 42;
+	const MidiMap &map = presetStore_.currentPreset().midiMap;
+	char buffer[40];
+
+	// Repaint the grid only when something it shows has moved.
+	uint32_t signature = uint32_t(state_.activeScene) + (sceneFeedbackKnown_ ? 32u : 0u) +
+						 (uint32_t(keypadCursor_) << 8) + (uint32_t(map.channel) << 16);
+	for (uint8_t i = 0; i < 16; ++i) signature = signature * 31u + map.keypadNotes[i];
+	if (signature == keypadMapSignature_ && hasRenderedMainUi_) {
+		renderStatusIcons();
+		return;
+	}
+	keypadMapSignature_ = signature;
+
+	g_tft.setTextSize(2);
+	paintCell(0, 6, 12, int16_t(width - 130), 18, 0x2DE7, "KEYPAD");
+	g_tft.setTextSize(1);
+	paintCell(64, int16_t(width - 76), 14, 70, 10, 0x8410, "CLICK: BACK");
+	if (cellValues_[61] != 1) {
+		cellValues_[61] = 1;
+		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
+	}
+
+	for (uint8_t i = 0; i < 16; ++i) {
+		const int16_t x = int16_t(4 + (i % 4) * cellW);
+		const int16_t y = int16_t(36 + (i / 4) * (cellH + 2));
+		int scene = -1;
+		for (uint8_t n = 0; n < 4; ++n)
+			if (map.sceneNotes[n] == map.keypadNotes[i]) scene = int(n);
+		const bool on = scene >= 0 && sceneFeedbackKnown_ && state_.activeScene == uint8_t(scene);
+		const uint32_t rgb = on ? paletteStore_.palette().active[i] : paletteStore_.palette().base[i];
+		const uint16_t colour = rgb565(rgb);
+		const bool bright = (((rgb >> 16) & 0xff) + ((rgb >> 8) & 0xff) + (rgb & 0xff)) > 0x170;
+
+		g_tft.fillRect(x, y, int16_t(cellW - 2), cellH, on ? colour : ST77XX_BLACK);
+		g_tft.drawRect(x, y, int16_t(cellW - 2), cellH, colour);
+
+		const uint16_t text = on ? (bright ? ST77XX_BLACK : ST77XX_WHITE) : ST77XX_WHITE;
+		g_tft.setTextColor(text);
+		snprintf(buffer, sizeof(buffer), "K%u", unsigned(i + 1));
+		g_tft.setCursor(int16_t(x + 4), int16_t(y + 4));
+		g_tft.print(buffer);
+		snprintf(buffer, sizeof(buffer), "%s", scene >= 0 ? Config::kSceneLabels[scene] : "");
+		if (scene < 0) snprintf(buffer, sizeof(buffer), "N%u", unsigned(map.keypadNotes[i]));
+		g_tft.setCursor(int16_t(x + 4), int16_t(y + 16));
+		g_tft.print(buffer);
+		if (scene >= 0) {
+			g_tft.setCursor(int16_t(x + 4), int16_t(y + 28));
+			g_tft.print(F("SCENE"));
+		}
+
+		// The key the knob is on, so the map can be walked.
+		if (i == keypadCursor_) g_tft.drawRect(int16_t(x - 1), int16_t(y - 1), int16_t(cellW), int16_t(cellH + 2), 0x2DE7);
+	}
+}
+
 void MasterApp::renderDiagnosticsView()
 {
 	// The bring-up page in the same language as the rest: a titled header, labelled values
@@ -2039,6 +2119,7 @@ void MasterApp::renderMenuOverlay()
 		"Load Preset",
 		"Factory Reset",
 		"Diagnostics",
+		"Keypad Map",
 	};
 	static constexpr uint8_t kItemCount = sizeof(kItems) / sizeof(kItems[0]);
 	static constexpr uint8_t kVisibleItems = 7;
@@ -2290,6 +2371,15 @@ void MasterApp::stepChannel(int8_t delta)
 	lastActivityAt_ = millis();
 }
 
+void MasterApp::stepKeypadCursor(int8_t delta)
+{
+	const int next = (int(keypadCursor_) + int(delta) + 16) % 16;
+	if (next == int(keypadCursor_)) return;
+	keypadCursor_ = uint8_t(next);
+	needsFullRedraw_ = true;
+	lastActivityAt_ = millis();
+}
+
 void MasterApp::toggleFocus()
 {
 	state_.activeView = (state_.activeView == ViewId::Detail) ? ViewId::Mixer : ViewId::Detail;
@@ -2301,8 +2391,8 @@ void MasterApp::handleMenuRotation(int8_t delta)
 {
 	if (!menuEditing_) {
 		int next = int(menuIndex_) + delta;
-		if (next < 0) next = 13;
-		if (next > 13) next = 0;
+		if (next < 0) next = 14;
+		if (next > 14) next = 0;
 		menuIndex_ = uint8_t(next);
 		needsFullRedraw_ = true;
 		return;
@@ -2398,6 +2488,12 @@ void MasterApp::handleMenuClick()
 			presetStore_.resetToDefaults();
 			applyCurrentPreset(true);
 			menuEditing_ = false;
+			break;
+		case 14:
+			menuOpen_ = false;
+			menuEditing_ = false;
+			keypadMapOpen_ = true;
+			keypadMapSignature_ = 0;
 			break;
 		case 13:
 			// A bring-up page is a service page, not a stop on the way round. It opens

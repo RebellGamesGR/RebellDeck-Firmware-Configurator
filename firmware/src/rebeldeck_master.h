@@ -99,6 +99,7 @@ private:
 	void renderStatusView();
 	void renderDetailView();
 	void renderDiagnosticsView();
+	void renderKeypadMapView();
 	void renderMenuOverlay();
 	void drawStatusBadge(int16_t x, int16_t y, const char *label, bool active, uint16_t onColor);
 	void handleMenuRotation(int8_t delta);
@@ -123,6 +124,11 @@ private:
 	uint8_t colourWriteCount_ = 0;
 	/** The bring-up page: opened from CONFIG, never part of the rotation. */
 	bool diagnosticsPageOpen_ = false;
+	/** The keypad map, opened the same way: what each of the sixteen keys does. */
+	bool keypadMapOpen_ = false;
+	uint8_t keypadCursor_ = 0;
+	/** What the map was last drawn for, so it is only redrawn when something moved. */
+	uint32_t keypadMapSignature_ = 0;
 	/** True while the bring-up page is what the panel is showing. */
 	bool showingDiagnostics() const
 	{
@@ -131,6 +137,7 @@ private:
 	/** Move the mixer's cursor, which is the same channel the focus page shows. */
 	void stepChannel(int8_t delta);
 	/** Mixer and focus page, the only two views there are now. */
+	void stepKeypadCursor(int8_t delta);
 	void toggleFocus();
 	/** Handle a select or a nibble from the host. */
 	void handleObsColourWrite(uint8_t control, uint8_t value);
