@@ -2,6 +2,7 @@
 
 #include "rebeldeck_pins.h"
 #include "rebeldeck_preset.h"
+#include "rebeldeck_settings.h"
 
 namespace RebelDeck {
 
@@ -44,7 +45,7 @@ private:
 	void sendSettings();
 	bool settingsWriteActive_ = false;
 	uint8_t settingsLength_ = 0;
-	uint8_t settingsBuffer_[11] = {};
+	uint8_t settingsBuffer_[RebelDeckSettings::kPayloadBytes] = {};
 	/** Send the table the deck is actually driving, so the app need not guess. */
 	void sendPinTable();
 	// Sixteen keys of one half of the OBS effect's colours, as control changes.

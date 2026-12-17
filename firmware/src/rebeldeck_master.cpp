@@ -887,6 +887,17 @@ void MasterApp::handleSettingsWrite(const uint8_t *payload, size_t size)
 		return;
 	}
 
+	// A slot change replaces the preset the rest of this payload describes, so it happens
+	// first: the values that follow must land on the preset that is actually in use.
+	const uint8_t wantedSlot = uint8_t(payload[uint8_t(Field::PresetSlot)] - 1);
+	if (wantedSlot != presetStore_.data().lastPreset && wantedSlot < Config::kPresetCount) {
+		selectedPresetSlot_ = wantedSlot;
+		presetStore_.loadPreset(wantedSlot);
+		presetStore_.setLastPreset(wantedSlot);
+		applyCurrentPreset(true);
+	}
+	presetStore_.data().reserved = payload[uint8_t(Field::ScreenSleepMinutes)];
+
 	PresetImage &preset = presetStore_.currentPreset();
 	preset.midiMap.channel = payload[uint8_t(Field::MidiChannel)];
 	preset.startupView = ViewId(payload[uint8_t(Field::StartupView)]);
@@ -930,6 +941,8 @@ void MasterApp::sendSettings()
 	payload[uint8_t(Field::ColorR)] = channel7((preset.staticColor >> 16) & 0xFF);
 	payload[uint8_t(Field::ColorG)] = channel7((preset.staticColor >> 8) & 0xFF);
 	payload[uint8_t(Field::ColorB)] = channel7(preset.staticColor & 0xFF);
+	payload[uint8_t(Field::ScreenSleepMinutes)] = presetStore_.data().reserved;
+	payload[uint8_t(Field::PresetSlot)] = uint8_t(presetStore_.data().lastPreset + 1);
 	payload[kPayloadBytes - 1] = checksum(payload);
 
 	// The marker restarts the host's buffer, so one lost message costs one reply.
@@ -1528,7 +1541,11 @@ void MasterApp::render()
 		// Blanking the panel is the screensaver: an OLED/IPS left showing the same
 		// frame for hours burns it in, and on a bench build it is the difference
 		// between the deck looking asleep and looking frozen.
-		if (!selfTestMode_ && millis() - lastActivityAt_ >= Config::kScreensaverIdleMs) {
+		// Zero means never: a panel that blanks while a streamer is watching it reads as a
+		// crash, so the deck only sleeps when it has been told to.
+		const uint8_t sleepMinutes = presetStore_.data().reserved;
+		const uint32_t sleepMs = uint32_t(sleepMinutes) * 60000UL;
+		if (!selfTestMode_ && sleepMs != 0 && millis() - lastActivityAt_ >= sleepMs) {
 			if (!screenBlanked_) {
 				g_tft.fillScreen(ST77XX_BLACK);
 				screenBlanked_ = true;
@@ -2132,7 +2149,7 @@ void MasterApp::renderMenuOverlay()
 		"MIDI Learn",
 		"MIDI Ch",
 		"Startup View",
-		"Detail Ch",
+		"Screen Sleep",
 		"Preset Slot",
 		"Disp Bright",
 		"RGB Bright",
@@ -2192,9 +2209,12 @@ void MasterApp::renderMenuOverlay()
 			case 2:
 				snprintf(value, sizeof(value), "%s", viewName(presetStore_.currentPreset().startupView));
 				break;
-			case 3:
-				snprintf(value, sizeof(value), "%u", unsigned(state_.selectedChannel + 1));
+			case 3: {
+				const uint8_t minutes = presetStore_.data().reserved;
+				if (minutes == 0) snprintf(value, sizeof(value), "Never");
+				else snprintf(value, sizeof(value), "%u min", unsigned(minutes));
 				break;
+			}
 			case 4:
 				snprintf(value, sizeof(value), "%s", ::kPresetNames[selectedPresetSlot_]);
 				break;
@@ -2431,17 +2451,25 @@ void MasterApp::handleMenuRotation(int8_t delta)
 				applyCurrentPreset(false);
 			}
 			break;
-		case 2: {
-			int nextView = int(preset.startupView) + delta;
-			if (nextView < 0) nextView = int(ViewId::Diagnostics);
-			if (nextView > int(ViewId::Diagnostics)) nextView = 0;
-			preset.startupView = ViewId(nextView);
+		case 2:
+			// Two views remain, so this is a choice between them rather than a walk round
+			// four. A preset saved with a retired page as its startup view shows the mixer.
+			preset.startupView = (preset.startupView == ViewId::Detail) ? ViewId::Mixer : ViewId::Detail;
 			state_.activeView = preset.startupView;
 			break;
-		}
-		case 3:
-			state_.selectedChannel = uint8_t((int(state_.selectedChannel) + delta + 6) % 6);
+		case 3: {
+			// A short list of choices rather than a raw number: nobody tunes a sleep timer
+			// one minute at a time with a knob.
+			static const uint8_t kStages[] = {0, 1, 5, 15, 30, 60};
+			uint8_t index = 0;
+			for (uint8_t i = 0; i < sizeof(kStages); ++i)
+				if (kStages[i] == presetStore_.data().reserved) index = i;
+			index = uint8_t((int(index) + (delta > 0 ? 1 : -1) + int(sizeof(kStages))) %
+							int(sizeof(kStages)));
+			presetStore_.data().reserved = kStages[index];
+			presetStore_.save();
 			break;
+		}
 		case 4:
 			selectedPresetSlot_ = uint8_t((int(selectedPresetSlot_) + delta + Config::kPresetCount) % Config::kPresetCount);
 			break;

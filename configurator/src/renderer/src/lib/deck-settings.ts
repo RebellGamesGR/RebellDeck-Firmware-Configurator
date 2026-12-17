@@ -27,7 +27,7 @@ export const SETTINGS_READ_CONTROL = 0x62
 export const SETTINGS_BYTE_CONTROL = 0x63
 export const SETTINGS_ACK_CONTROL = 0x64
 export const SETTINGS_CHANNEL = 15
-export const SETTINGS_PAYLOAD_BYTES = 11
+export const SETTINGS_PAYLOAD_BYTES = 13
 
 export type DeckSettings = {
   midiChannel: number
@@ -39,10 +39,17 @@ export type DeckSettings = {
   effectSpeed: number
   /** The base colour: what Static shows, and what Chase, Sparkle and Breath are built from. */
   staticColor: string
+  /** Minutes of stillness before the panel blanks; zero means never. Deck-wide. */
+  screenSleepMinutes: number
+  /** Which of the four presets is in use: one to four. */
+  presetSlot: number
 }
 
 export const RGB_MODES = ['Off', 'Static', 'Effects', 'Ripple', 'OBS status', 'Wipe', 'Chase', 'Sparkle', 'Breath'] as const
-export const VIEW_NAMES = ['Mixer', 'Status', 'Detail', 'Diagnostics'] as const
+// Two pages remain: the six-channel mixer and the focus page for one channel.
+export const VIEW_NAMES = ['Mixer', 'Focus'] as const
+/** The stored value of the focus page, in the order the deck's enum uses. */
+export const FOCUS_VIEW_VALUE = 2
 
 export const ACK_MEANINGS: Record<number, string> = {
   0: 'The deck accepted the settings and saved them.',
@@ -68,7 +75,8 @@ export function settingsProblems(settings: DeckSettings): string[] {
     if (!ok) problems.push(message)
   }
   add(settings.midiChannel >= 1 && settings.midiChannel <= 16, 'MIDI channel must be 1-16.')
-  add(settings.startupView >= 0 && settings.startupView <= 3, 'Startup view must be one of the four views.')
+  add(settings.startupView === 0 || settings.startupView === FOCUS_VIEW_VALUE,
+    'Startup view must be the mixer or the focus page.')
   add(
     settings.displayBrightnessPercent >= 0 && settings.displayBrightnessPercent <= 100,
     'Display brightness must be 0-100 percent.',
@@ -84,6 +92,11 @@ export function settingsProblems(settings: DeckSettings): string[] {
     settings.effectSpeed >= 0 && settings.effectSpeed <= 100,
     'Effect speed must be 1-40 — the range the deck animates.',
   )
+  add(
+    settings.screenSleepMinutes >= 0 && settings.screenSleepMinutes <= 60,
+    'Screen sleep must be 0-60 minutes; zero means never.',
+  )
+  add(settings.presetSlot >= 1 && settings.presetSlot <= 4, 'Preset slot must be 1-4.')
   return problems
 }
 
@@ -122,6 +135,8 @@ export function buildSettingsPayload(settings: DeckSettings): number[] {
     r & 0x7f,
     g & 0x7f,
     b & 0x7f,
+    settings.screenSleepMinutes & 0x7f,
+    settings.presetSlot & 0x7f,
   ]
   payload.push(checksum(payload))
   return payload
@@ -140,6 +155,8 @@ export function decodeSettingsPayload(bytes: number[]): DeckSettings | null {
     rgbMode: data[5],
     effectSpeed: data[6],
     staticColor: channelsToHex(data[7], data[8], data[9]),
+    screenSleepMinutes: data[10],
+    presetSlot: data[11] || 1,
   }
 }
 

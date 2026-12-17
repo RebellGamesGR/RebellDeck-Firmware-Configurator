@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import {
   RGB_MODES,
   VIEW_NAMES,
+  FOCUS_VIEW_VALUE,
   readDeckSettings,
   sendDeckSettings,
   type DeckSettings,
@@ -31,6 +32,8 @@ const DEFAULTS: DeckSettings = {
   rgbMode: 3,
   effectSpeed: 20,
   staticColor: '#4040ff',
+  screenSleepMinutes: 0,
+  presetSlot: 1,
 }
 
 type Source = 'deck' | 'sent' | 'defaults'
@@ -185,8 +188,47 @@ export function DeckSettingsDialog({
                 </SelectTrigger>
                 <SelectContent>
                   {VIEW_NAMES.map((name, index) => (
-                    <SelectItem key={name} value={String(index)}>
+                    <SelectItem key={name} value={String(index === 0 ? 0 : FOCUS_VIEW_VALUE)}>
                       {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Screen sleep</Label>
+              <Select
+                value={String(settings.screenSleepMinutes)}
+                onValueChange={(value) => setSettings({ ...settings, screenSleepMinutes: Number(value) })}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[0, 1, 5, 15, 30, 60].map((minutes) => (
+                    <SelectItem key={minutes} value={String(minutes)}>
+                      {minutes === 0 ? 'Never' : `${minutes} minute${minutes === 1 ? '' : 's'}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Preset slot</Label>
+              <Select
+                value={String(settings.presetSlot)}
+                onValueChange={(value) => setSettings({ ...settings, presetSlot: Number(value) })}
+              >
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4].map((slot) => (
+                    <SelectItem key={slot} value={String(slot)}>
+                      Slot {slot}
                     </SelectItem>
                   ))}
                 </SelectContent>

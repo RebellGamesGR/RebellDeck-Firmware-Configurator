@@ -41,7 +41,7 @@ inline constexpr uint8_t kReadControl = 0x62;
 inline constexpr uint8_t kByteControl = 0x63;
 inline constexpr uint8_t kAckControl = 0x64;
 
-inline constexpr size_t kPayloadBytes = 11; // 10 values + checksum
+inline constexpr size_t kPayloadBytes = 13; // 12 values + checksum
 
 enum class Field : uint8_t {
 	MidiChannel = 0,
@@ -56,6 +56,11 @@ enum class Field : uint8_t {
 	ColorR = 7,
 	ColorG = 8,
 	ColorB = 9,
+	// Minutes of stillness before the panel blanks; zero means never. Deck-wide, not
+	// per-preset: a screen that sleeps is a property of the box.
+	ScreenSleepMinutes = 10,
+	// Which of the four presets is in use, one to four.
+	PresetSlot = 11,
 };
 
 enum class Result : uint8_t {
@@ -100,6 +105,10 @@ inline bool valid(const uint8_t *payload)
 	// The slave clamps its own copy, but the app should not offer a speed the effect code
 	// treats as out of range: 0 is the slowest effect, kEffectSpeedMax the fastest.
 	if (speed > RebelDeck::kEffectSpeedMax) return false;
+	const uint8_t sleep = payload[uint8_t(Field::ScreenSleepMinutes)];
+	const uint8_t slot = payload[uint8_t(Field::PresetSlot)];
+	if (sleep > 60) return false;
+	if (slot < 1 || slot > 4) return false;
 	return true;
 }
 

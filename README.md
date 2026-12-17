@@ -159,6 +159,24 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.6.0
+
+The screen no longer sleeps unless you tell it to, and the app can now set everything the deck's
+own menu can.
+
+- **Screen sleep is a setting**, in CONFIG and in the app: Never, one, five, fifteen, thirty or
+  sixty minutes. The default is Never — a panel that blanks while a streamer is watching it
+  reads as a crash. The old "Detail Ch" row in CONFIG became this one, since the knob's cursor
+  replaced it.
+- **The app's deck settings now cover the whole list**: MIDI channel, startup view, display
+  brightness, LED brightness, power ceiling, RGB mode, effect speed, base colour, screen sleep
+  and preset slot. Choosing a different preset slot loads that preset, exactly as the menu does.
+- **Startup view offers the two pages that exist** — mixer or focus — instead of four, one of
+  which no longer existed.
+
+**Flash both boards.** The boot screen shows the firmware version, so if it does not read
+v2.6.0 after flashing, the flash did not take.
+
 ## What's New in v2.5.0
 
 The knob's button is a deliberate gesture now, and the deck starts where it should.

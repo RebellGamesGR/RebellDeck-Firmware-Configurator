@@ -107,7 +107,17 @@ void feature_encoder_nav(){
  require((a.state_.selectedChannel!=start)==bool(::kFeatureEncoderNav),"encoder navigation must follow kFeatureEncoderNav");
 }
 void feature_eeprom(){MasterApp a;init(a);require(a.presetStore_.save()==bool(::kFeatureEepromPersist),"EEPROM persistence must follow kFeatureEepromPersist");}
-void feature_screensaver(){MasterApp a;init(a);fakeNow+=Config::kScreensaverIdleMs+1000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");}
+void feature_screensaver(){
+ // Never by default: a panel that blanks while a streamer watches it reads as a crash.
+ MasterApp a;init(a);
+ a.presetStore_.data().reserved=0;
+ fakeNow+=3600000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();
+ require(!g_tft.prints.empty(),"a deck told never to sleep must not sleep");
+ // Told to sleep after a minute, it does - when the feature is compiled in.
+ a.presetStore_.data().reserved=1;
+ fakeNow+=61000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();
+ require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");
+}
 
 // The configurator asks this over SysEx to learn what the board is running.
 void identity_announced_on_its_own(){
@@ -975,7 +985,7 @@ static void sendSettingsFrame(MasterApp&a,const uint8_t *values){
 
 void settings_write_applies_and_saves(){
  MasterApp a;init(a);
- const uint8_t values[11]={5,2,50,40,60,1,20,127,0,64,0};
+ const uint8_t values[13]={5,2,50,40,60,1,20,127,0,64,0,1,0};
  sendSettingsFrame(a,values);
  PresetImage &p=a.presetStore_.currentPreset();
  require(p.midiMap.channel==5,"the MIDI channel must follow the host");
@@ -995,7 +1005,7 @@ void settings_write_refuses_what_it_cannot_hold(){
  MasterApp a;init(a);
  const uint8_t before=a.presetStore_.currentPreset().midiMap.channel;
  // a corrupted checksum
- uint8_t values[11]={9,1,50,40,60,1,20,10,20,30,0};
+ uint8_t values[13]={9,1,50,40,60,1,20,10,20,30,0,1,0};
  sendSettingsFrame(a,values);
  uint8_t bad[11]={9,1,50,40,60,1,20,10,20,30,0};bad[10]=(settingsChecksum(bad)+1)&0x7F;
  a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
@@ -1025,7 +1035,10 @@ void settings_read_returns_the_current_values(){
  require(bytes[0]==7&&bytes[1]==3&&bytes[2]==100&&bytes[3]==20,"the reply must describe what it holds");
  require(bytes[4]==80&&bytes[5]==4&&bytes[6]==39,"and the rest of it");
  require(bytes[7]==127&&bytes[8]==63&&bytes[9]==31,"the static colour, back to seven bits");
- require(bytes[10]==settingsChecksum(bytes.data()),"with a checksum the host can check");
+ require(bytes[10]==0,"a deck that was never told to sleep reports never");
+ require(bytes[11]==uint8_t(a.presetStore_.data().lastPreset+1),"and the preset it is using");
+ require(bytes[RebelDeckSettings::kPayloadBytes-1]==settingsChecksum(bytes.data()),
+         "with a checksum the host can check");
 }
 
 
@@ -1115,7 +1128,7 @@ void a_new_effect_still_saves(){
   require(a.presetStore_.save(),"every offered mode must be savable");
  }
  // and the settings frame that motivated it
- const uint8_t values[11]={1,0,50,40,60,uint8_t(kRgbModeMax),20,10,20,30,0};
+ const uint8_t values[13]={1,0,50,40,60,uint8_t(kRgbModeMax),20,10,20,30,0,1,0};
  sendSettingsFrame(a,values);
  require(a.presetStore_.currentPreset().rgbMode==RgbMode(kRgbModeMax),"the mode must be applied");
  require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,0),"and the frame must be acknowledged as saved");
