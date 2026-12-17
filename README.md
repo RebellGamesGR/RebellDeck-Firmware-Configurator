@@ -159,6 +159,18 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.6.2
+
+The same loss, in the reply the app reads the firmware from.
+
+The deck reports its version over control changes, twenty nibbles framed by a marker. Measured
+on a real board it sent **ten of them**, so the app received half a version and said it could not
+recognise the firmware. Everything the deck transmits now goes through one ordered queue — the
+identity report, the acknowledgements, the pin table, the settings and the colour halves — so a
+reply can never be truncated, and never has another reply's packets slipped between its own.
+
+**Flash both boards.**
+
 ## What's New in v2.6.1
 
 Two faults found by talking to the desk itself rather than to a simulator.

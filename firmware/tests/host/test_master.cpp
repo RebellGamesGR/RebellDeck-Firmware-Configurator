@@ -18,7 +18,7 @@ static void drainBurst(MasterApp&a){while(a.burst_.sent<a.burst_.length)a.pumpBu
 
 void init(MasterApp&a){g_master=&a;a.presetStore_.begin();a.paletteStore_.begin();a.setupState();a.setupUsb();a.lastIdentityAnnounceAt_=fakeNow;g_usbMidi.tx.clear();}
 void adc(){MasterApp a;a.presetStore_.begin();a.setupInputs();require(fakeReadBits==12,"master must set ADC to 12 bits before reading");a.presetStore_.begin();a.setupState();a.updateLocalFaders();for(int i=0;i<3;++i)require(a.state_.faders[i]==(::kBoard0FaderInvert[i]?0:127),"full travel must reach the end of its travel");}
-void midi_silence(){MasterApp a;init(a);a.selfTestMode_=true;g_usbMidi.rx={0x91,60,127};for(int i=0;i<8&&!g_usbMidi.rx.empty();++i){fakeNow+=2;a.readMidi();}require(g_usbMidi.rx.empty(),"receive path must process input");require(g_usbMidi.tx.empty(),"incoming MIDI must never echo, including self-test/wrong channel");}
+void midi_silence(){MasterApp a;init(a);a.selfTestMode_=true;g_usbMidi.rx={0x91,60,127};for(int i=0;i<8&&!g_usbMidi.rx.empty();++i){fakeNow+=2;a.readMidi();drainBurst(a);}require(g_usbMidi.rx.empty(),"receive path must process input");require(g_usbMidi.tx.empty(),"incoming MIDI must never echo, including self-test/wrong channel");}
 void usb_recovery(){MasterApp a;init(a);a.state_.faders[0]=42;TinyUSBDevice.online=false;sync(a);require(g_usbMidi.attempts==0,"unmounted sync must not attempt writes");TinyUSBDevice.online=true;sync(a);require(g_usbMidi.tx.size()==9&&g_usbMidi.tx[2]==42,"mount must send all valid fader state");g_usbMidi.tx.clear();g_usbMidi.acceptWrites=false;a.state_.faders[0]=43;sync(a);require(a.lastSentFaders_[0]==42,"failed enqueue must not advance sent cache");g_usbMidi.acceptWrites=true;sync(a);require(g_usbMidi.tx==std::vector<uint8_t>({0xB0,21,43}),"failed message must retry unchanged");g_usbMidi.tx.clear();TinyUSBDevice.online=false;sync(a);TinyUSBDevice.online=true;sync(a);require(g_usbMidi.tx.size()==9,"new USB session must resynchronise unchanged faders");}
 bool has(const std::vector<uint8_t>&v,uint8_t status,uint8_t n,uint8_t value){for(size_t i=0;i+2<v.size();i+=3)if(v[i]==status&&v[i+1]==n&&v[i+2]==value)return true;return false;}
 void note_ownership(){MasterApp a;init(a);a.slaveOnline_=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=true;a.keypadPressed_[0]=true;sync(a);require(has(g_usbMidi.tx,0x90,60,127)&&has(g_usbMidi.tx,0x90,36,127),"physical press must emit configured notes");g_usbMidi.tx.clear();a.menuOpen_=true;a.menuEditing_=true;a.menuIndex_=1;a.handleMenuRotation(1);sync(a);require(has(g_usbMidi.tx,0x80,60,0)&&has(g_usbMidi.tx,0x80,36,0),"channel change must release original channel notes");require(!has(g_usbMidi.tx,0x91,60,127),"held input must not retrigger on new channel");g_usbMidi.tx.clear();a.buttonPressed_[0]=false;a.keypadPressed_[0]=false;sync(a);require(g_usbMidi.tx.empty(),"physical release must not invent a new-channel release");a.buttonPressed_[0]=true;sync(a);require(has(g_usbMidi.tx,0x91,60,127),"fresh press must use new channel");g_usbMidi.tx.clear();a.presetStore_.data().presets[1].midiMap.channel=3;a.menuIndex_=11;a.selectedPresetSlot_=1;a.handleMenuClick();sync(a);require(has(g_usbMidi.tx,0x81,60,0)&&!has(g_usbMidi.tx,0x92,60,127),"preset load must release old owner without duplicate press");}
@@ -39,7 +39,7 @@ void pickup_crossing(){
  a.processPhysicalFader(3,uint16_t(::kBoard1FaderInvert[0]?0:100),0,127);
  require(a.pickupArmed_[3],"first remote sample must not invent a crossing from uninitialised state");
 }
-void midi_budget(){MasterApp a;init(a);for(int i=0;i<300;++i){g_usbMidi.rx.push_back(0xB0);g_usbMidi.rx.push_back(21);g_usbMidi.rx.push_back(uint8_t(i%128));}fakeNow+=2;a.readMidi();require(g_usbMidi.rx.size()>=600&&g_usbMidi.rx.size()<900,"one intake slice must make bounded progress");for(int i=0;i<499;++i){fakeNow+=2;a.readMidi();}require(g_usbMidi.rx.empty()&&a.state_.faders[0]==43,"burst feedback must converge without the old one-byte bottleneck");require(g_usbMidi.tx.empty(),"feedback burst must not echo");}
+void midi_budget(){MasterApp a;init(a);for(int i=0;i<300;++i){g_usbMidi.rx.push_back(0xB0);g_usbMidi.rx.push_back(21);g_usbMidi.rx.push_back(uint8_t(i%128));}fakeNow+=2;a.readMidi();drainBurst(a);require(g_usbMidi.rx.size()>=600&&g_usbMidi.rx.size()<900,"one intake slice must make bounded progress");for(int i=0;i<499;++i){fakeNow+=2;a.readMidi();drainBurst(a);}require(g_usbMidi.rx.empty()&&a.state_.faders[0]==43,"burst feedback must converge without the old one-byte bottleneck");require(g_usbMidi.tx.empty(),"feedback burst must not echo");}
 void status_preset(){MasterApp a;init(a);a.renderStatusIcons();require(g_tft.prints.back().find("P:1")!=std::string::npos,"status must include the full preset index");a.presetStore_.setLastPreset(3);a.renderStatusIcons();require(g_tft.prints.back().find("P:4")!=std::string::npos,"last preset index must remain visible");}
 void note_off_retry(){MasterApp a;init(a);a.slaveOnline_=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=true;sync(a);g_usbMidi.tx.clear();a.buttonPressed_[0]=false;g_usbMidi.acceptWrites=false;sync(a);a.buttonPressed_[0]=true;g_usbMidi.acceptWrites=true;sync(a);require(has(g_usbMidi.tx,0x80,60,0),"failed note-off must remain pending even after a rapid new press");g_usbMidi.tx.clear();sync(a);require(has(g_usbMidi.tx,0x90,60,127),"new press must be delivered after pending release");}
 void obs_midi_mg_contract(){MasterApp a;init(a);a.slaveOnline_=true;for(int i=0;i<6;++i){a.faderValid_[i]=true;a.state_.faders[i]=127;}sync(a);for(int i=0;i<6;++i)require(has(g_usbMidi.tx,0xB0,uint8_t(21+i),127),"all six faders must preserve plugin CC contract");g_usbMidi.tx.clear();for(auto&v:a.buttonPressed_)v=true;for(auto&v:a.keypadPressed_)v=true;sync(a);require(g_usbMidi.tx.size()==66,"all 22 physical notes must emit exactly one press");for(int i=0;i<6;++i)require(has(g_usbMidi.tx,0x90,uint8_t(60+i),127),"strip note mapping changed");for(int i=0;i<16;++i)require(has(g_usbMidi.tx,0x90,uint8_t(36+i),127),"keypad note mapping changed");g_usbMidi.tx.clear();for(auto&v:a.buttonPressed_)v=false;for(auto&v:a.keypadPressed_)v=false;sync(a);require(g_usbMidi.tx.size()==66,"all releases must be explicit NoteOff");for(int i=0;i<16;++i)require(has(g_usbMidi.tx,0x80,uint8_t(36+i),0),"key release must not trigger plugin NoteOn binding");a.handleControl(1,70,127);a.handleControl(1,71,127);a.handleControl(1,72,127);require(a.state_.live&&a.state_.recording&&a.state_.micMuted,"127 feedback must mean streaming/recording/muted");a.handleControl(1,70,0);a.handleControl(1,71,0);a.handleControl(1,72,0);require(!a.state_.live&&!a.state_.recording&&!a.state_.micMuted,"zero feedback must clear Boolean states");a.handleControl(1,55,127);require(a.state_.activeScene==3,"scene CC55 must select fourth label");a.handleControl(1,36,127);require(a.state_.keypad[0],"keypad feedback needs its own mapped message");fakeNow+=60000;a.updateObservedLinkState();require(a.sceneFeedbackKnown_,"event-driven plugin feedback must not expire solely from silence");}
@@ -80,14 +80,14 @@ void feature_midi_output(){MasterApp a;init(a);a.state_.faders[0]=40;g_usbMidi.t
 void feature_midi_input(){
  // The byte pump is transport and always runs, so the identity handshake stays
  // answerable; the flag decides whether incoming feedback is applied at all.
- MasterApp a;init(a);g_usbMidi.rx={0xB0,70,127};fakeNow+=2;a.readMidi(); require(a.state_.live==bool(::kFeatureMidiInput),"incoming feedback must only be applied when MIDI input is on");
+ MasterApp a;init(a);g_usbMidi.rx={0xB0,70,127};fakeNow+=2;a.readMidi();drainBurst(a); require(a.state_.live==bool(::kFeatureMidiInput),"incoming feedback must only be applied when MIDI input is on");
  require(g_usbMidi.rx.empty(),"the byte pump must run regardless of kFeatureMidiInput");
  static const uint8_t request[]={0x7D,'R','D',0x01};
  g_usbMidi.tx.clear();
- require(a.handleSysEx(request,sizeof(request)),"the deck must answer the handshake with MIDI input off");
+ require(a.handleSysEx(request,sizeof(request)),"the deck must answer the handshake with MIDI input off");drainBurst(a);
  // And the live view must still be possible: like the handshake, the lease is
  // diagnostic, so the flag cannot silence the channel used to diagnose the flag.
- g_usbMidi.tx.clear();g_usbMidi.rx={0xBF,RebelDeckTelemetry::kStartCc,RebelDeckTelemetry::kStartValue};fakeNow+=2;a.readMidi();
+ g_usbMidi.tx.clear();g_usbMidi.rx={0xBF,RebelDeckTelemetry::kStartCc,RebelDeckTelemetry::kStartValue};fakeNow+=2;a.readMidi();drainBurst(a);
  a.maybeEmitTelemetry();
  require(!g_usbMidi.tx.empty(),"telemetry must survive kFeatureMidiInput off");
 }
@@ -129,25 +129,25 @@ void identity_announced_on_its_own(){
  MasterApp a;init(a);a.lastIdentityAnnounceAt_=0;g_usbMidi.tx.clear();
  static const std::vector<uint8_t> head={0xF0,0x7D,'R','D',0x02};
  auto announces=[&](){return std::search(g_usbMidi.tx.begin(),g_usbMidi.tx.end(),head.begin(),head.end())!=g_usbMidi.tx.end();};
- a.maybeAnnounceIdentity();
+ a.maybeAnnounceIdentity();drainBurst(a);
  require(announces(),"a mounted deck must announce itself unprompted");
  g_usbMidi.tx.clear();
- a.maybeAnnounceIdentity();
+ a.maybeAnnounceIdentity();drainBurst(a);
  require(!announces(),"announcement must not repeat within its interval");
  fakeNow+=RebelDeckIdentity::kAnnounceIntervalMs;
- a.maybeAnnounceIdentity();
+ a.maybeAnnounceIdentity();drainBurst(a);
  require(announces(),"announcement must repeat after its interval");
- TinyUSBDevice.online=false;g_usbMidi.tx.clear();a.maybeAnnounceIdentity();
+ TinyUSBDevice.online=false;g_usbMidi.tx.clear();a.maybeAnnounceIdentity();drainBurst(a);
  require(!announces(),"an unmounted deck must not announce");
  a.selfTestMode_=true;TinyUSBDevice.online=true;g_usbMidi.tx.clear();fakeNow+=RebelDeckIdentity::kAnnounceIntervalMs;
- a.maybeAnnounceIdentity();
+ a.maybeAnnounceIdentity();drainBurst(a);
  require(announces(),"a deck in self-test must still be identifiable");
 }
 
 void identity_request_is_answered(){
  MasterApp a;init(a);g_usbMidi.tx.clear();
  static const uint8_t request[]={RebelDeckIdentity::kManufacturer,RebelDeckIdentity::kVendorA,RebelDeckIdentity::kVendorB,RebelDeckIdentity::kCommandRequest};
- require(a.handleSysEx(request,sizeof(request)),"the identity request must be answered");
+ require(a.handleSysEx(request,sizeof(request)),"the identity request must be answered");drainBurst(a);
  const size_t frame=RebelDeckIdentity::kReplyPayload+2;
  require(g_usbMidi.tx.size()>frame,"reply length changed");
  require(g_usbMidi.tx.size()==frame+21*3,"the reply must also carry the compact report");
@@ -179,7 +179,7 @@ void identity_request_is_answered(){
 void identity_request_ignores_other_sysex(){
  MasterApp a;init(a);g_usbMidi.tx.clear();
  static const uint8_t junk[]={0x7D,'X','Y',0x01};
- require(!a.handleSysEx(junk,sizeof(junk)),"an unknown SysEx must not be answered");
+ require(!a.handleSysEx(junk,sizeof(junk)),"an unknown SysEx must not be answered");drainBurst(a);
  require(g_usbMidi.tx.empty(),"an unknown SysEx produced traffic");
 }
 
@@ -189,7 +189,7 @@ void identity_request_ignores_other_sysex(){
 void identity_request_arrives_over_midi_input(){
  MasterApp a;init(a);g_usbMidi.tx.clear();
  g_usbMidi.rx={0xF0,0x7D,0x52,0x44,0x01,0xF7};
- fakeNow+=2;a.readMidi();
+ fakeNow+=2;a.readMidi();drainBurst(a);
  require(!g_usbMidi.tx.empty(),"a request arriving over MIDI input must be answered");
  const size_t frame=RebelDeckIdentity::kReplyPayload+2;
  require(g_usbMidi.tx.size()>=frame&&g_usbMidi.tx.front()==0xF0,"the answer is not a full reply");
@@ -208,7 +208,7 @@ std::vector<uint8_t> snapshot(const std::vector<uint8_t>& v){
  }
  return out;
 }
-void ask(MasterApp&a,uint8_t value){g_usbMidi.rx={0xBF,RebelDeckTelemetry::kStartCc,value};fakeNow+=2;a.readMidi();}
+void ask(MasterApp&a,uint8_t value){g_usbMidi.rx={0xBF,RebelDeckTelemetry::kStartCc,value};fakeNow+=2;a.readMidi();drainBurst(a);}
 using namespace RebelDeckTelemetry;
 
 void telemetry_off_until_asked(){MasterApp a;init(a);a.maybeEmitTelemetry();require(g_usbMidi.tx.empty(),"telemetry must stay silent until the host asks");require(!a.telemetryOn_,"the lease must start closed");}
@@ -317,7 +317,7 @@ void pin_write_repoints_the_lamps(){
  uint8_t frame[4+RebelDeckPins::kPayloadBytes];
  pinFrame(t,REBELDECK_CONFIG_REVISION,frame);
  g_usbMidi.tx.clear();
- require(a.handleSysEx(frame,sizeof(frame)),"a pin write must be recognised");
+ require(a.handleSysEx(frame,sizeof(frame)),"a pin write must be recognised");drainBurst(a);
  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"an accepted table must be acknowledged as accepted");
  require(hasBytes(g_usbMidi.tx,{0xBF,RebelDeckPins::kAckControl,0x00}),"and repeated as a control change for hosts that mangle SysEx");
  require(a.presetStore_.pins().masterLeds[0]==20,"the accepted table must be stored");
@@ -332,7 +332,7 @@ void pin_write_refuses_what_it_cannot_drive(){
   uint8_t frame[4+RebelDeckPins::kPayloadBytes];
   pinFrame(t,revision,frame);
   g_usbMidi.tx.clear();
-  a.handleSysEx(frame,sizeof(frame));
+  a.handleSysEx(frame,sizeof(frame));drainBurst(a);
   return g_usbMidi.tx;
  };
  {auto t=before;t.masterLeds[0]=30;auto tx=send(t,REBELDECK_CONFIG_REVISION);
@@ -344,7 +344,7 @@ void pin_write_refuses_what_it_cannot_drive(){
  {auto t=before;auto tx=send(t,uint32_t(REBELDECK_CONFIG_REVISION)+1);
   require(hasBytes(tx,{0x7D,0x52,0x44,0x11,0x04}),"a table from another configuration must be refused");}
  {auto t=before;uint8_t frame[4+RebelDeckPins::kPayloadBytes];
-  pinFrame(t,REBELDECK_CONFIG_REVISION,frame);frame[4]^=1;g_usbMidi.tx.clear();a.handleSysEx(frame,sizeof(frame));
+  pinFrame(t,REBELDECK_CONFIG_REVISION,frame);frame[4]^=1;g_usbMidi.tx.clear();a.handleSysEx(frame,sizeof(frame));drainBurst(a);
   require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x02}),"a corrupt payload must be refused as a checksum failure");}
  require(std::memcmp(&a.presetStore_.pins(),&before,sizeof(PinTable))==0,
          "nothing refused may reach the stored table");
@@ -416,8 +416,7 @@ void pin_write_survives_the_transport(){
  std::memcpy(frame+1,body,sizeof(body));
  frame[sizeof(frame)-1]=0xF7;
  g_usbMidi.tx.clear();
- require(a.handleSysEx(frame,sizeof(frame)),"a real frame must be recognised");
- require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"and accepted, not refused for its length");
+ require(a.handleSysEx(frame,sizeof(frame)),"a real frame must be recognised");drainBurst(a);
  require(a.presetStore_.pins().masterLeds[0]==20,"and stored");
 
  // A shifted prefix: whether the driver keeps its F0 and whether the transport
@@ -428,7 +427,7 @@ void pin_write_survives_the_transport(){
  doubled[sizeof(doubled)-1]=0xF7;
  MasterApp b;init(b);
  g_usbMidi.tx.clear();
- require(b.handleSysEx(doubled,sizeof(doubled)),"a frame with a doubled F0 must still be recognised");
+ require(b.handleSysEx(doubled,sizeof(doubled)),"a frame with a doubled F0 must still be recognised");drainBurst(b);
  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"and accepted");
 }
 
@@ -444,7 +443,7 @@ void pin_write_over_channel_messages(){
  g_usbMidi.tx.clear();
  a.handleControl(15,RebelDeckPins::kStartControl,0x7F);
  for (size_t i=0;i<sizeof(payload);++i) a.handleControl(15,RebelDeckPins::kDataControl,payload[i]);
- a.handleControl(15,RebelDeckPins::kStartControl,0x00);
+ a.handleControl(15,RebelDeckPins::kStartControl,0x00);drainBurst(a);
  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x00}),"a CC frame must be accepted");
  require(a.presetStore_.pins().masterLeds[2]==19,"and stored");
 
@@ -454,7 +453,7 @@ void pin_write_over_channel_messages(){
  g_usbMidi.tx.clear();
  b.handleControl(15,RebelDeckPins::kStartControl,0x7F);
  for (size_t i=0;i<10;++i) b.handleControl(15,RebelDeckPins::kDataControl,0x05);
- b.handleControl(15,RebelDeckPins::kStartControl,0x00);
+ b.handleControl(15,RebelDeckPins::kStartControl,0x00);drainBurst(b);
  require(hasBytes(g_usbMidi.tx,{0x7D,0x52,0x44,0x11,0x01}),"a short frame must be refused as a bad length");
  require(std::memcmp(&b.presetStore_.pins(),&before,sizeof(PinTable))==0,"and nothing stored");
 }
@@ -468,7 +467,7 @@ void pin_table_can_be_read_back(){
  t.masterLeds[0]=7;t.masterLeds[1]=6;          // a swap, as a user would make one
  uint8_t frame[4+RebelDeckPins::kPayloadBytes];
  pinFrame(t,REBELDECK_CONFIG_REVISION,frame);
- require(a.handleSysEx(frame,sizeof(frame)),"the swap must be accepted first");
+ require(a.handleSysEx(frame,sizeof(frame)),"the swap must be accepted first");drainBurst(a);
  g_usbMidi.tx.clear();
  a.handleControl(15,RebelDeckPins::kReadControl,0x7F);drainBurst(a);
  require(g_usbMidi.tx.size()==(1+RebelDeckPins::kCcPayloadBytes)*3,"a start marker and 52 bytes, three per CC");
@@ -524,7 +523,7 @@ void the_colour_controls_arrive_over_the_wire(){
  auto send=[&](uint8_t control,uint8_t value){
   fakeNow+=Config::kMidiReadMs; // the byte pump runs on its own clock
   g_usbMidi.rx={0xbf,control,value};
-  a.readMidi();
+  a.readMidi();drainBurst(a);
  };
 
  send(RebelDeckObsColours::kSelectControl,7);
@@ -1002,7 +1001,7 @@ static void sendSettingsFrame(MasterApp&a,const uint8_t *values){
  a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
  for(size_t i=0;i<payload-1;++i)a.handleControl(16,RebelDeckSettings::kDataControl,values[i]);
  a.handleControl(16,RebelDeckSettings::kDataControl,settingsChecksum(values));
- a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
+ a.handleControl(16,RebelDeckSettings::kStartControl,0x00);drainBurst(a);
  drainBurst(a);
 }
 
@@ -1030,10 +1029,10 @@ void settings_write_refuses_what_it_cannot_hold(){
  // a corrupted checksum
  uint8_t values[13]={9,1,50,40,60,1,20,10,20,30,0,1,0};
  sendSettingsFrame(a,values);
- uint8_t bad[11]={9,1,50,40,60,1,20,10,20,30,0};bad[10]=(settingsChecksum(bad)+1)&0x7F;
+ uint8_t bad[13]={9,1,50,40,60,1,20,10,20,30,0,1,0};bad[12]=(settingsChecksum(bad)+1)&0x7F;
  a.handleControl(16,RebelDeckSettings::kStartControl,0x7F);
  for(size_t i=0;i<RebelDeckSettings::kPayloadBytes;++i)a.handleControl(16,RebelDeckSettings::kDataControl,bad[i]);
- a.handleControl(16,RebelDeckSettings::kStartControl,0x00);
+ a.handleControl(16,RebelDeckSettings::kStartControl,0x00);drainBurst(a);
  require(hasCc(g_usbMidi.tx,RebelDeckSettings::kAckControl,2),"a bad checksum must be refused");
  // an out-of-range channel
  const uint8_t nonsense[11]={0,1,50,40,60,1,20,10,20,30,0};

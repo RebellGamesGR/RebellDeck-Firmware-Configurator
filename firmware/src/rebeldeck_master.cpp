@@ -165,21 +165,7 @@ namespace {
  * SysEx. Packets state the code index outright: 4 for three bytes that start or
  * continue one, 5/6/7 for a frame that ends with one, two or three.
  */
-void sendSysexPackets(const uint8_t *frame, size_t size)
-{
-	for (uint8_t i = 0; i < size; i += 3) {
-		const uint8_t remaining = uint8_t(size - i);
-		const uint8_t count = remaining > 3 ? 3 : remaining;
-		uint8_t codeIndex;
-		if (i == 0) codeIndex = 4; // starts with F0, three bytes
-		else if (count == 3) codeIndex = 4;
-		else codeIndex = count == 2 ? 6 : 5;
-		if (i > 0 && i + count == size) codeIndex = count == 3 ? 7 : (count == 2 ? 6 : 5);
-		uint8_t packet[4] = {codeIndex, 0, 0, 0};
-		for (uint8_t k = 0; k < count; ++k) packet[1 + k] = frame[i + k];
-		if (!g_usbMidi.writePacket(packet)) break; // endpoint full: try next time
-	}
-}
+
 } // namespace
 
 void MasterApp::setup()
@@ -956,14 +942,11 @@ void MasterApp::sendSettingsAck(uint8_t status)
 {
 	// Sent three times, like the pin acknowledgement: one CC can be lost and the host
 	// has no way to ask again.
-	const uint8_t ctrl = uint8_t(0xB0 | 0x0F);
-	for (uint8_t i = 0; i < 3; ++i) {
-		uint8_t packet[4] = {4, ctrl, RebelDeckSettings::kAckControl, uint8_t(status & 0x7F)};
-		if (!g_usbMidi.writePacket(packet)) break;
-	}
+	for (uint8_t i = 0; i < 3; ++i)
+		queueControl(RebelDeckSettings::kAckControl, uint8_t(status & 0x7F));
 }
 
-void MasterApp::queueControl(uint8_t control, uint8_t value)
+void MasterApp::queuePacket(const uint8_t packet[4])
 {
 	if (burst_.sent >= burst_.length) {
 		// Nothing outstanding: this reply becomes the burst.
@@ -971,9 +954,30 @@ void MasterApp::queueControl(uint8_t control, uint8_t value)
 		burst_.sent = 0;
 	}
 	if (burst_.length >= OutBurst::kCapacity) return;
-	burst_.control[burst_.length] = control;
-	burst_.value[burst_.length] = value;
+	for (uint8_t i = 0; i < 4; ++i) burst_.packets[burst_.length][i] = packet[i];
 	++burst_.length;
+}
+
+void MasterApp::queueControl(uint8_t control, uint8_t value)
+{
+	const uint8_t packet[4] = {0x0b, 0xbf, control, value};
+	queuePacket(packet);
+}
+
+void MasterApp::queueSysEx(const uint8_t *frame, size_t size)
+{
+	for (size_t i = 0; i < size; i += 3) {
+		const uint8_t remaining = uint8_t(size - i);
+		const uint8_t count = remaining > 3 ? 3 : remaining;
+		uint8_t codeIndex;
+		if (i == 0) codeIndex = 4; // starts with F0, three bytes
+		else if (count == 3) codeIndex = 4;
+		else codeIndex = count == 2 ? 6 : 5;
+		if (i > 0 && i + count == size) codeIndex = count == 3 ? 7 : (count == 2 ? 6 : 5);
+		uint8_t packet[4] = {codeIndex, 0, 0, 0};
+		for (uint8_t k = 0; k < count; ++k) packet[1 + k] = frame[i + k];
+		queuePacket(packet);
+	}
 }
 
 void MasterApp::pumpBurst()
@@ -983,8 +987,7 @@ void MasterApp::pumpBurst()
 	// batches instead of blocking for twenty milliseconds inside a MIDI callback.
 	uint8_t budget = 4;
 	while (burst_.sent < burst_.length && budget-- > 0) {
-		const uint8_t packet[4] = {0x0b, 0xbf, burst_.control[burst_.sent], burst_.value[burst_.sent]};
-		if (!g_usbMidi.writePacket(packet)) return; // the FIFO is full: finish next loop
+		if (!g_usbMidi.writePacket(burst_.packets[burst_.sent])) return; // FIFO full: next loop
 		++burst_.sent;
 	}
 }
@@ -1090,14 +1093,11 @@ void MasterApp::sendPinWriteAck(uint8_t status)
 	const uint8_t frame[RebelDeckPins::kAckBytes + 2] = {
 		0xf0, RebelDeckIdentity::kManufacturer, RebelDeckIdentity::kVendorA,
 		RebelDeckIdentity::kVendorB, RebelDeckPins::kSysexCommandAck, status, 0xf7};
-	sendSysexPackets(frame, sizeof(frame));
+	queueSysEx(frame, sizeof(frame));
 	// Belt and braces: on Windows a device-to-host SysEx is routinely mangled before it
 	// reaches the port, so the same status is repeated as a control change. Whichever
 	// form the host understands is the one it uses.
-	for (uint8_t i = 0; i < 3; ++i) {
-		const uint8_t packet[4] = {0x0b, 0xbf, RebelDeckPins::kAckControl, status};
-		g_usbMidi.writePacket(packet);
-	}
+	for (uint8_t i = 0; i < 3; ++i) queueControl(RebelDeckPins::kAckControl, status);
 }
 
 void MasterApp::maybeAnnounceIdentity()
@@ -1140,7 +1140,7 @@ void MasterApp::sendIdentityReply()
 		0xf0, reply[0], reply[1], reply[2], reply[3], reply[4], reply[5], reply[6],
 		reply[7], reply[8], reply[9], reply[10], reply[11], reply[12], reply[13],
 		0xf7};
-	sendSysexPackets(frame, sizeof(frame));
+	queueSysEx(frame, sizeof(frame));
 	sendCompactIdentity(reply);
 }
 
@@ -1151,10 +1151,7 @@ void MasterApp::sendCompactIdentity(const uint8_t *reply)
 	// mangled. Ten bytes, two nibbles each, framed by a start marker:
 	//   CC 0x3F 0x7F starts a report, CC 0x40 carries each nibble, high nibble first.
 	// 0xBF is channel 16, chosen because nothing else on the desk uses it.
-	auto send = [](uint8_t cc, uint8_t value) {
-		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
-		g_usbMidi.writePacket(packet);
-	};
+	auto send = [this](uint8_t cc, uint8_t value) { queueControl(cc, value); };
 	const uint8_t bytes[10] = {reply[4], reply[5], reply[6], reply[7], reply[8],
 				   reply[9], reply[10], reply[11], reply[12], reply[13]};
 	send(0x3f, 0x7f);

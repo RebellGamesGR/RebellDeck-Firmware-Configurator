@@ -54,13 +54,19 @@ private:
 	 */
 	struct OutBurst {
 		static constexpr uint8_t kCapacity = 128;
-		uint8_t control[kCapacity] = {};
-		uint8_t value[kCapacity] = {};
+		// Whole packets, not control/value pairs: a SysEx reply is several packets that must
+		// stay together, and one control change slipped between them is a frame the host
+		// refuses to parse - which is exactly how "the deck did not answer" happened.
+		uint8_t packets[kCapacity][4] = {};
 		uint8_t length = 0;
 		uint8_t sent = 0;
 	} burst_;
-	/** Append to the burst being built. Starts a new one when the old is finished. */
+	/** Append one packet. Starts a new burst when the old one has finished. */
+	void queuePacket(const uint8_t packet[4]);
+	/** Append a control change on the reserved channel. */
 	void queueControl(uint8_t control, uint8_t value);
+	/** Append a SysEx frame, split into three-byte packets. */
+	void queueSysEx(const uint8_t *frame, size_t size);
 	/** Send a few queued packets. Called every loop; stops early if the FIFO is full. */
 	void pumpBurst();
 	uint8_t settingsBuffer_[RebelDeckSettings::kPayloadBytes] = {};
