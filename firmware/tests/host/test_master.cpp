@@ -620,6 +620,21 @@ void encoder_edges_between_loops_still_count(){
 }
 
 
+void boot_lands_on_the_mixer(){
+ // Reported from the bench: the deck powered up showing FADER 1, which reads as a deck that
+ // failed to start. Power-on is the six channels; the startup-view setting still applies
+ // when a preset is loaded by hand.
+ MasterApp a;
+ a.presetStore_.begin();
+ a.presetStore_.currentPreset().startupView=ViewId::Detail;
+ a.setupState();
+ require(a.state_.activeView==ViewId::Mixer,"power-on must show the six channels");
+
+ // Loading a preset during use still honours the setting.
+ a.menuOpen_=true;a.menuIndex_=11;a.handleMenuClick();
+ require(a.state_.activeView==ViewId::Detail,"a hand-loaded preset still honours its startup view");
+}
+
 void the_bring_up_page_opens_from_config(){
  // It used to be the fourth stop on the knob, one careless turn from the mixer. A service
  // page belongs behind the menu, and closing it must not cost a power cycle.
@@ -631,7 +646,9 @@ void the_bring_up_page_opens_from_config(){
  require(a.state_.activeView==ViewId::Diagnostics,"the page is what the panel shows");
  const int btn=Config::kEncoderButtonPin;
  const auto click=[&]{
-  fakeDigital[btn]=LOW;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();fakeNow+=30;a.updateButtonHold();
+  fakeDigital[btn]=LOW;a.updateButtonHold();
+  fakeNow+=40;a.updateButtonHold();                       // accepted
+  fakeNow+=Config::kEncoderClickHoldMs+200;a.updateButtonHold(); // held
   fakeDigital[btn]=HIGH;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();
  };
  click();
@@ -655,23 +672,28 @@ void a_phantom_click_while_turning_is_not_a_click(){
 
  const auto pressAndRelease=[&](uint16_t holdMs){
   fakeDigital[btn]=LOW;a.updateButtonHold();
+  fakeNow+=40;a.updateButtonHold();   // accepted: a press starts here
   fakeNow+=holdMs;a.updateButtonHold();
   fakeDigital[btn]=HIGH;a.updateButtonHold();
-  fakeNow+=30;a.updateButtonHold();   // past the debounce, so the level is accepted
-  fakeNow+=30;a.updateButtonHold();
+  fakeNow+=40;a.updateButtonHold();   // and released
  };
 
  for(int i=0;i<6;++i){
-  detentOn(a,A,B,+1);          // a turn
-  pressAndRelease(40);          // and the squeeze that comes with it
+  detentOn(a,A,B,+1);              // a turn
+  pressAndRelease(600);            // and the long, slow squeeze that comes with it
  }
  require(a.state_.activeView==ViewId::Mixer,"a phantom press must not change the page");
  require(!a.menuOpen_,"nor open the menu");
 
- // The same press, once the knob has settled, is a click and must still work.
+ // The same press, once the knob has settled, is a click - provided it is held.
  fakeNow+=200;
- pressAndRelease(40);
- require(a.state_.activeView==ViewId::Detail,"a press after the turn settles is a click");
+ pressAndRelease(Config::kEncoderClickHoldMs+200);
+ require(a.state_.activeView==ViewId::Detail,"a held press after the turn settles is a click");
+
+ // Held, but not for long enough: refused. The shaft chatters this long while it settles.
+ fakeNow+=200;
+ pressAndRelease(600);
+ require(a.state_.activeView==ViewId::Detail,"a sub-second press must not count");
 
  // Chattering shorter than a finger is refused on its own, turn or no turn.
  fakeNow+=200;
@@ -715,7 +737,9 @@ void the_keypad_map_says_what_each_key_does(){
  // And a click gets out, as it does on every other page.
  fakeNow+=200; // a hand pauses between turning and pressing
  const int btn=Config::kEncoderButtonPin;
- fakeDigital[btn]=LOW;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();fakeNow+=30;a.updateButtonHold();
+ fakeDigital[btn]=LOW;a.updateButtonHold();
+ fakeNow+=40;a.updateButtonHold();      // accepted as a press here
+ fakeNow+=Config::kEncoderClickHoldMs+200;a.updateButtonHold();   // and held
  fakeDigital[btn]=HIGH;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();
  require(!a.keypadMapOpen_,"a click closes the map");
  require(a.state_.activeView==ViewId::Mixer,"and the deck is back on the mixer");
@@ -758,7 +782,9 @@ void encoder_button_ignores_a_blip(){
  require(a.state_.activeView==page,"a blip must not change the page");
  require(!a.menuOpen_,"a blip must not open the menu either");
  // a real press: held, released, settled
- fakeDigital[btn]=LOW;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();fakeNow+=30;a.updateButtonHold();
+ fakeDigital[btn]=LOW;a.updateButtonHold();
+ fakeNow+=40;a.updateButtonHold();      // accepted as a press here
+ fakeNow+=Config::kEncoderClickHoldMs+200;a.updateButtonHold();   // and held
  fakeDigital[btn]=HIGH;a.updateButtonHold();fakeNow+=40;a.updateButtonHold();
  require(a.state_.activeView==ViewId::Mixer,"a held press must leave the focus page");
  require(a.state_.selectedChannel==before,"and keep the channel it was showing");
@@ -1115,7 +1141,7 @@ void each_lamp_follows_its_own_channel(){
 
 
 int main(int argc,char**argv){
- std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"the_bring_up_page_opens_from_config",the_bring_up_page_opens_from_config},{"the_mixer_footer_carries_the_status_page",the_mixer_footer_carries_the_status_page},{"the_keypad_map_says_what_each_key_does",the_keypad_map_says_what_each_key_does},{"a_phantom_click_while_turning_is_not_a_click",a_phantom_click_while_turning_is_not_a_click},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"menu_repaints_only_the_rows_that_changed",menu_repaints_only_the_rows_that_changed},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"chosen_rgb_mode_reaches_the_slave",chosen_rgb_mode_reaches_the_slave},{"a_new_effect_still_saves",a_new_effect_still_saves},{"self_test_only_on_a_held_button",self_test_only_on_a_held_button},{"a_press_leaves_self_test",a_press_leaves_self_test},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised},{"each_lamp_follows_its_own_channel",each_lamp_follows_its_own_channel},{"the_obs_colours_can_be_read_back",the_obs_colours_can_be_read_back},{"a_colour_written_over_usb_is_the_one_read_back",a_colour_written_over_usb_is_the_one_read_back},{"the_colour_controls_arrive_over_the_wire",the_colour_controls_arrive_over_the_wire}};
+ std::vector<std::pair<std::string,std::function<void()>>> tests{{"adc",adc},{"midi_silence",midi_silence},{"usb_recovery",usb_recovery},{"note_ownership",note_ownership},{"slave_recovery",slave_recovery},{"feedback_validity",feedback_validity},{"pickup_crossing",pickup_crossing},{"midi_budget",midi_budget},{"status_preset",status_preset},{"note_off_retry",note_off_retry},{"obs_midi_mg_contract",obs_midi_mg_contract},{"overlapping_feedback",overlapping_feedback},{"encoder_detents",encoder_detents},{"feature_boot_anim",feature_boot_anim},{"feature_midi_output",feature_midi_output},{"feature_midi_input",feature_midi_input},{"feature_obs",feature_obs},{"feature_leds",feature_leds},{"feature_menu",feature_menu},{"feature_encoder_nav",feature_encoder_nav},{"feature_eeprom",feature_eeprom},{"feature_screensaver",feature_screensaver},{"identity_announced_on_its_own",identity_announced_on_its_own},{"identity_request_is_answered",identity_request_is_answered},{"identity_request_ignores_other_sysex",identity_request_ignores_other_sysex},{"identity_request_arrives_over_midi_input",identity_request_arrives_over_midi_input},{"telemetry_off_until_asked",telemetry_off_until_asked},{"telemetry_start_and_rate",telemetry_start_and_rate},{"telemetry_lease_expires",telemetry_lease_expires},{"telemetry_refresh_keeps_it_alive",telemetry_refresh_keeps_it_alive},{"telemetry_stop",telemetry_stop},{"telemetry_unmounted",telemetry_unmounted},{"telemetry_in_self_test",telemetry_in_self_test},{"telemetry_payload",telemetry_payload},{"telemetry_encoder_counts_detents",telemetry_encoder_counts_detents},{"telemetry_channel_is_ours",telemetry_channel_is_ours},{"pin_write_repoints_the_lamps",pin_write_repoints_the_lamps},{"pin_write_refuses_what_it_cannot_drive",pin_write_refuses_what_it_cannot_drive},{"wire_survives_the_unassigned_sentinel",wire_survives_the_unassigned_sentinel},{"slave_is_sent_the_pin_table_until_it_confirms",slave_is_sent_the_pin_table_until_it_confirms},{"pin_write_survives_the_transport",pin_write_survives_the_transport},{"pin_write_over_channel_messages",pin_write_over_channel_messages},{"pin_table_can_be_read_back",pin_table_can_be_read_back},{"faders_follow_the_table",faders_follow_the_table},{"encoder_follows_the_table",encoder_follows_the_table},{"encoder_edges_between_loops_still_count",encoder_edges_between_loops_still_count},{"encoder_button_ignores_a_blip",encoder_button_ignores_a_blip},{"boot_lands_on_the_mixer",boot_lands_on_the_mixer},{"the_bring_up_page_opens_from_config",the_bring_up_page_opens_from_config},{"the_mixer_footer_carries_the_status_page",the_mixer_footer_carries_the_status_page},{"the_keypad_map_says_what_each_key_does",the_keypad_map_says_what_each_key_does},{"a_phantom_click_while_turning_is_not_a_click",a_phantom_click_while_turning_is_not_a_click},{"diagnostics_redraws_without_clearing_the_page",diagnostics_redraws_without_clearing_the_page},{"diagnostics_refresh_is_paced",diagnostics_refresh_is_paced},{"diagnostics_draws_only_what_changed",diagnostics_draws_only_what_changed},{"encoder_reversal_costs_no_click",encoder_reversal_costs_no_click},{"mixer_repaints_only_what_moved",mixer_repaints_only_what_moved},{"menu_does_not_paint_the_view_under_it",menu_does_not_paint_the_view_under_it},{"menu_repaints_only_the_rows_that_changed",menu_repaints_only_the_rows_that_changed},{"splash_only_clears_its_band",splash_only_clears_its_band},{"fader_invert_follows_the_config",fader_invert_follows_the_config},{"settings_write_applies_and_saves",settings_write_applies_and_saves},{"settings_write_refuses_what_it_cannot_hold",settings_write_refuses_what_it_cannot_hold},{"settings_read_returns_the_current_values",settings_read_returns_the_current_values},{"chosen_rgb_mode_reaches_the_slave",chosen_rgb_mode_reaches_the_slave},{"a_new_effect_still_saves",a_new_effect_still_saves},{"self_test_only_on_a_held_button",self_test_only_on_a_held_button},{"a_press_leaves_self_test",a_press_leaves_self_test},{"lamp_test_lights_the_leds",lamp_test_lights_the_leds},{"lamp_test_is_leased",lamp_test_is_leased},{"lamp_test_clamps_to_six_bits",lamp_test_clamps_to_six_bits},{"lamp_test_is_advertised",lamp_test_is_advertised},{"each_lamp_follows_its_own_channel",each_lamp_follows_its_own_channel},{"the_obs_colours_can_be_read_back",the_obs_colours_can_be_read_back},{"a_colour_written_over_usb_is_the_one_read_back",a_colour_written_over_usb_is_the_one_read_back},{"the_colour_controls_arrive_over_the_wire",the_colour_controls_arrive_over_the_wire}};
  unsigned passed=0,failed=0;
  for(auto&t:tests){bool selected=argc==1;for(int i=1;i<argc;++i)selected|=t.first==argv[i];if(!selected)continue;reset();try{t.second();++passed;std::cout<<"PASS "<<t.first<<"\n";}catch(const std::exception&e){++failed;std::cout<<"FAIL "<<t.first<<": "<<e.what()<<"\n";}}
  std::cout<<"SUMMARY "<<passed<<" passed, "<<failed<<" failed\n";return failed||!passed?1:0;

@@ -172,8 +172,10 @@ inline constexpr uint16_t kLongPressMs = 3000;
 // closed for a few milliseconds at a time, and the firmware used to read those as clicks. A
 // press that starts within this window of a detent is the turning, not the user.
 inline constexpr uint16_t kEncoderTurnQuietMs = 60;
-// And a real click is held: anything shorter than this is contact chatter either way.
-inline constexpr uint16_t kEncoderClickMinMs = 12;
+// And a click is held deliberately. A detented shaft chatters its own switch for a good part
+// of a second while it spins down, so a press shorter than this is turning noise, not a
+// decision. Menus stay on the three second press above; this is the ordinary click.
+inline constexpr uint16_t kEncoderClickHoldMs = 1000;
 inline constexpr uint16_t kEepromSize = 2048;
 
 } // namespace RebelDeck::Config

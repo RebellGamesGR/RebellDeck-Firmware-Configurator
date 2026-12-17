@@ -265,9 +265,12 @@ void MasterApp::setupState()
 	faderValid_[1] = true;
 	faderValid_[2] = true;
 	selectedPresetSlot_ = presetStore_.data().lastPreset;
-	applyCurrentPreset(true);
+	// A deck that boots onto one fader looks like it failed to start: the six channels are
+	// what the panel is for. The startup-view setting still applies when a preset is loaded,
+	// but power-on is the mixer.
+	applyCurrentPreset(false);
+	state_.activeView = selfTestMode_ ? ViewId::Diagnostics : ViewId::Mixer;
 	lastActivityAt_ = millis();
-	if (selfTestMode_) state_.activeView = ViewId::Diagnostics;
 }
 
 void MasterApp::applyCurrentPreset(bool applyStartupView)
@@ -596,8 +599,9 @@ void MasterApp::updateButtonHold()
 			encoderButtonPrev_ = true;
 			return;
 		}
-		if (!encoderLongPressFired_ && millis() - encoderPressStartedAt_ < Config::kEncoderClickMinMs) {
-			// Shorter than a finger: contact bounce, and it must not move a page.
+		if (!encoderLongPressFired_ &&
+		    millis() - encoderPressStartedAt_ < Config::kEncoderClickHoldMs) {
+			// Not held long enough to be a decision: the shaft settling, not a press.
 			encoderButtonPrev_ = true;
 			return;
 		}

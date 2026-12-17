@@ -159,6 +159,24 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.5.0
+
+The knob's button is a deliberate gesture now, and the deck starts where it should.
+
+- **A click is held for a second.** Anything shorter than one thousand milliseconds is the
+  shaft settling or contact chatter, and it is refused. Menus stay on the three second press,
+  so a short press does nothing, a one second press is a click, and a three second press opens
+  or closes CONFIG. This is the honest fix for a detented encoder whose switch chatters for
+  most of a second while it spins down — no debounce window can tell that from a finger, but a
+  hold can.
+- **Power-on lands on the mixer.** A deck that booted onto FADER 1 looked like it had failed to
+  start; the six channels are what the panel is for. The startup-view setting still applies
+  when a preset is loaded by hand.
+- **The bring-up page and the keypad map close on the same held click**, so there is one rule
+  for the whole deck rather than a different one per page.
+
+**Flash both boards.**
+
 ## What's New in v2.4.3
 
 Colour writes now reach the deck, and there is a button that says so.
