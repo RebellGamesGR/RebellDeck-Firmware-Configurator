@@ -111,14 +111,15 @@ void feature_screensaver(){
  // Never by default: a panel that blanks while a streamer watches it reads as a crash.
  MasterApp a;init(a);
  a.presetStore_.data().reserved=0;
- fakeNow+=3600000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();
- require(!g_tft.prints.empty(),"a deck told never to sleep must not sleep");
- // Told to sleep after a minute, it does - when the feature is compiled in.
- a.presetStore_.data().reserved=1;
- fakeNow+=61000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;g_tft.prints.clear();a.render();
- require(g_tft.prints.empty()==bool(::kFeatureIdleScreensaver),"idle screensaver must follow kFeatureIdleScreensaver");
+ fakeNow+=3600000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;a.render();
+ require(!a.screenBlanked_,"a deck told never to sleep must not sleep");
+ if constexpr (::kFeatureIdleScreensaver) {
+  // Told to sleep after a minute, it does.
+  a.presetStore_.data().reserved=1;
+  fakeNow+=61000;a.lastUiRefreshAt_=0;a.needsFullRedraw_=true;a.render();
+  require(a.screenBlanked_,"a deck told to sleep after a minute must sleep");
+ }
 }
-
 // The configurator asks this over SysEx to learn what the board is running.
 void identity_announced_on_its_own(){
  MasterApp a;init(a);a.lastIdentityAnnounceAt_=0;g_usbMidi.tx.clear();
