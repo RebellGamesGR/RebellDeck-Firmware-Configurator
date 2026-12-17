@@ -4,6 +4,29 @@
 
 namespace RebelDeck {
 
+/**
+ * The OBS palette, in its own EEPROM block.
+ *
+ * Deliberately outside PersistentData: that image has a versioned layout and a byte-for-byte
+ * migration story, and colours do not need to move with the presets. A separate block with
+ * its own magic means a deck that has never been told otherwise simply falls back to the
+ * compiled tables.
+ */
+class ObsPaletteStore {
+public:
+	/** Load the stored palette, or seed it from the compiled tables. */
+	void begin();
+	ObsPalette &palette() { return palette_; }
+	const ObsPalette &palette() const { return palette_; }
+	/** Write one key. Returns false if EEPROM refused the commit. */
+	bool setKey(uint8_t key, bool activeHalf, uint32_t rgb);
+	bool save();
+
+private:
+	void seedFromConfig();
+	ObsPalette palette_ {};
+};
+
 class PresetStore {
 public:
 	void begin();

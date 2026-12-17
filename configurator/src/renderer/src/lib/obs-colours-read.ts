@@ -11,11 +11,75 @@
  */
 
 export const COLOUR_READ_CONTROL = 0x50
+export const COLOUR_SELECT_CONTROL = 0x52
+export const COLOUR_NIBBLE_CONTROL = 0x53
 export const COLOUR_BYTE_CONTROL = 0x51
 export const COLOUR_READ_CHANNEL = 0x0f
 export const COLOUR_KEYS = 16
 /** Two nibbles for each of three channels for each key. */
 export const COLOUR_HALF_MESSAGES = COLOUR_KEYS * 3 * 2
+
+/** One key of one half, written to the deck. */
+export type ColourEntry = { key: number; active: boolean; rgb: string }
+
+/** Six nibbles: red, green and blue, high then low. */
+export function encodeObsColourNibbles(rgb: string): number[] | null {
+  const match = /^#?([0-9a-fA-F]{6})$/.exec(String(rgb || '').trim())
+  if (!match) return null
+  const value = parseInt(match[1], 16)
+  const bytes = [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]
+  return bytes.flatMap((byte) => [(byte >> 4) & 0x0f, byte & 0x0f])
+}
+
+export type WriteObsColoursResult = { ok: true } | { ok: false; reason: string }
+
+/**
+ * Write keys of the palette to the deck.
+ *
+ * The deck applies and stores them as they arrive, so this is the whole of a colour change:
+ * no flash, and the colour survives a power cycle.
+ */
+export async function writeObsColours(
+  entries: ColourEntry[],
+  options: { requestMidiAccess?: () => Promise<any> } = {},
+): Promise<WriteObsColoursResult> {
+  const prepared = entries.map((entry) => ({
+    select: entry.active ? 16 + entry.key : entry.key,
+    nibbles: encodeObsColourNibbles(entry.rgb),
+  }))
+  const bad = prepared.find((entry) => !entry.nibbles)
+  if (bad) return { ok: false, reason: 'A colour in the list is not six hexadecimal digits.' }
+
+  const request = options.requestMidiAccess ?? ((navigator as any)?.requestMIDIAccess?.bind(navigator) as any)
+  if (typeof request !== 'function') return { ok: false, reason: 'This build has no Web MIDI support.' }
+
+  let access: any
+  try {
+    access = await request()
+  } catch (error: any) {
+    const name = error?.name === 'SecurityError' ? 'permission to use MIDI was refused' : String(error?.message || error)
+    return { ok: false, reason: `Web MIDI is unavailable: ${name}.` }
+  }
+
+  const outputs = [...(access.outputs?.values?.() || [])]
+  const deck = outputs.find((port: any) => /rebell|deck/i.test(String(port?.name || ''))) ?? outputs[0]
+  if (!deck) return { ok: false, reason: 'No deck on the MIDI ports.' }
+  try {
+    await deck.open?.()
+  } catch {
+    /* the send below reports it */
+  }
+
+  try {
+    for (const entry of prepared) {
+      deck.send([0xbf, COLOUR_SELECT_CONTROL, entry.select])
+      for (const nibble of entry.nibbles!) deck.send([0xbf, COLOUR_NIBBLE_CONTROL, nibble])
+    }
+  } catch (error: any) {
+    return { ok: false, reason: `The deck refused the write: ${String(error?.message || error)}` }
+  }
+  return { ok: true }
+}
 
 /** The nibbles of one half, back to sixteen `#rrggbb` strings. */
 export function decodeObsColourHalf(values: number[]): string[] | null {

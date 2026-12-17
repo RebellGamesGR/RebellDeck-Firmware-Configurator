@@ -75,6 +75,8 @@ function fakeDeck(base, active) {
   assert.strictEqual(mod.COLOUR_READ_CONTROL, number('kReadControl'), 'read control matches')
   assert.strictEqual(mod.COLOUR_BYTE_CONTROL, number('kByteControl'), 'byte control matches')
   assert.strictEqual(mod.COLOUR_READ_CHANNEL, number('kChannel'), 'channel matches')
+  assert.strictEqual(mod.COLOUR_SELECT_CONTROL, number('kSelectControl'), 'select control matches')
+  assert.strictEqual(mod.COLOUR_NIBBLE_CONTROL, number('kNibbleControl'), 'nibble control matches')
 
   const base = Array.from({ length: 16 }, (_, i) => (i === 3 ? '#00ff80' : '#ff0000'))
   const active = Array.from({ length: 16 }, (_, i) => (i === 15 ? '#010203' : '#00ff00'))
@@ -94,6 +96,35 @@ function fakeDeck(base, active) {
   assert.match(silent.reason, /No deck on the MIDI ports/)
 
   assert.strictEqual(mod.decodeObsColourHalf([]), null, 'a short answer is not sixteen colours')
+
+  // Writing: a select, then six nibbles, per key. The deck applies and stores them.
+  const sent = []
+  const writer = await mod.writeObsColours(
+    [
+      { key: 2, active: false, rgb: '#123456' },
+      { key: 5, active: true, rgb: '#abcdef' },
+    ],
+    {
+      requestMidiAccess: async () => ({
+        outputs: { values: () => [{ name: 'RebellDeck v2', open: async () => {}, send: (m) => sent.push([...m]) }][Symbol.iterator]() },
+        inputs: { values: () => [][Symbol.iterator]() },
+      }),
+    },
+  )
+  assert.ok(writer.ok, `the write must go out: ${writer.ok ? '' : writer.reason}`)
+  assert.deepStrictEqual(sent.slice(0, 7), [
+    [0xbf, 0x52, 2],
+    [0xbf, 0x53, 1], [0xbf, 0x53, 2],
+    [0xbf, 0x53, 3], [0xbf, 0x53, 4],
+    [0xbf, 0x53, 5], [0xbf, 0x53, 6],
+  ], 'one select and six nibbles: #123456 in the order the deck expects')
+  assert.deepStrictEqual(sent.slice(7, 8), [[0xbf, 0x52, 21]], 'the active half of key six is 16 + 5')
+  assert.strictEqual(sent.length, 14, 'two keys, seven messages each')
+
+  const refused = await mod.writeObsColours([{ key: 0, active: false, rgb: 'red' }], {
+    requestMidiAccess: async () => ({ outputs: { values: () => [][Symbol.iterator]() }, inputs: { values: () => [][Symbol.iterator]() } }),
+  })
+  assert.strictEqual(refused.ok, false, 'a colour that is not hexadecimal is refused before it is sent')
 
   console.log('OBS-COLOURS-READ TEST: PASS')
 })().catch((error) => {

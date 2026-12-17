@@ -159,6 +159,23 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.2.0
+
+The OBS colours live on the deck now.
+
+- **No flash to change them.** Picking a colour writes it to the deck, which applies it to the
+  effect at once and keeps it in its own EEPROM block. The next power-up brings it back.
+- **The configuration seeds, the deck keeps.** A deck that has never been told otherwise still
+  takes the colours from the configuration when it is flashed — so a fresh board arrives
+  looking the way the file says, and then belongs to whoever tunes it.
+- **"Read from deck" reads what is really there**, because it now asks the deck rather than
+  reconstructing from the file.
+- **Two protocol details**: each colour channel travels as two nibbles in both directions, and
+  the palette is a separate EEPROM block with its own checksum, so it can never be confused
+  with a preset image from an older layout.
+
+**Flash both boards once.** After that, colour changes need no flash at all.
+
 ## What's New in v2.1.2
 
 The colour editor can now read the deck.

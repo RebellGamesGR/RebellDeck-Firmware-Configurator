@@ -184,6 +184,7 @@ void MasterApp::setup()
 	// The store first: every pin now comes from the table it holds, so reading the
 	// inputs before it is seeded would drive and measure GP0.
 	presetStore_.begin();
+	paletteStore_.begin();
 	applyPins(); // white LEDs, faders and the knob come from the stored table
 	setupState();
 	// The state has just been cleared, so the input seed has to happen after it.
@@ -223,6 +224,10 @@ void MasterApp::loop()
 	updateEncoder();
 	updateButtonHold();
 	pollSlave();
+	if (paletteSendPending_ && paletteDirty_ != 0) {
+		if (sendPaletteToSlave()) paletteSendPending_ = paletteDirty_ != 0;
+		else paletteSendPending_ = true;
+	}
 	readMidi();
 	maybeAnnounceIdentity();
 	maybeEmitTelemetry();
@@ -660,6 +665,13 @@ void MasterApp::setSlaveOnline(bool online)
 		for (uint8_t i = 3; i < 6; ++i) faderValid_[i] = false;
 	}
 	slaveOnline_ = online;
+	if (online) {
+		// A slave that has just come up holds whatever the compiled tables say. It is told
+		// the palette once the link exists, but from the loop and not from the poll: the poll
+		// has a command to deliver and a palette packet would take its place.
+		paletteDirty_ = 0x03;
+		paletteSendPending_ = true;
+	}
 	needsFullRedraw_ = true;
 }
 
@@ -910,10 +922,75 @@ void MasterApp::sendPinTable()
 	for (uint8_t i = 0; i < kCcPayloadBytes; ++i) send(kTableByteControl, uint8_t(payload[i] & 0x7f));
 }
 
+void MasterApp::writeObsColourKey(uint8_t key, bool activeHalf, uint32_t rgb)
+{
+	if (key >= 16) return;
+	paletteStore_.setKey(key, activeHalf, rgb);
+	// The slave renders it, so it has to be told. Both halves are cheap enough that a
+	// single key edit only needs its own half resent.
+	paletteDirty_ |= activeHalf ? 0x02 : 0x01;
+	if (slaveOnline_) paletteSendPending_ = true;
+}
+
+void MasterApp::handleObsColourWrite(uint8_t control, uint8_t value)
+{
+	using namespace RebelDeckObsColours;
+	if (control == kSelectControl) {
+		const uint8_t index = uint8_t(value & 0x3f);
+		if (index >= 32) {
+			colourWriteKey_ = -1;
+			return;
+		}
+		colourWriteKey_ = int8_t(index);
+		colourWriteCount_ = 0;
+		return;
+	}
+	if (colourWriteKey_ < 0 || colourWriteCount_ >= 6) return;
+	colourWriteNibbles_[colourWriteCount_++] = uint8_t(value & 0x0f);
+	if (colourWriteCount_ < 6) return;
+
+	auto byte = [&](uint8_t at) {
+		return uint8_t((colourWriteNibbles_[at] << 4) | colourWriteNibbles_[at + 1]);
+	};
+	const uint32_t rgb = (uint32_t(byte(0)) << 16) | (uint32_t(byte(2)) << 8) | uint32_t(byte(4));
+	const uint8_t index = uint8_t(colourWriteKey_);
+	colourWriteKey_ = -1;
+	colourWriteCount_ = 0;
+	writeObsColourKey(uint8_t(index & 0x0f), index >= 16, rgb);
+}
+
+bool MasterApp::sendPaletteToSlave()
+{
+	uint8_t half = 0;
+	if (paletteDirty_ & 0x01) {
+		half = kPaletteBaseHalf;
+		paletteDirty_ &= uint8_t(~0x01);
+	} else if (paletteDirty_ & 0x02) {
+		half = kPaletteActiveHalf;
+		paletteDirty_ &= uint8_t(~0x02);
+	} else {
+		return false;
+	}
+
+	SlavePalettePacket packet {};
+	packet.tag = kSlavePaletteTag;
+	packet.half = half;
+	const uint32_t *table = (half == kPaletteActiveHalf) ? paletteStore_.palette().active
+														 : paletteStore_.palette().base;
+	for (uint8_t key = 0; key < 16; ++key) {
+		packet.rgb[key * 3 + 0] = uint8_t((table[key] >> 16) & 0xff);
+		packet.rgb[key * 3 + 1] = uint8_t((table[key] >> 8) & 0xff);
+		packet.rgb[key * 3 + 2] = uint8_t(table[key] & 0xff);
+	}
+	Wire.beginTransmission(Config::kI2cAddress);
+	Wire.write(reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
+	return Wire.endTransmission() == 0;
+}
+
 void MasterApp::sendObsColourHalf(uint8_t half)
 {
 	using namespace RebelDeckObsColours;
-	const uint32_t *table = (half == 2) ? kObsKeyActiveColors : kObsKeyBaseColors;
+	const uint32_t *table = (half == 2) ? paletteStore_.palette().active : paletteStore_.palette().base;
 
 	auto send = [](uint8_t cc, uint8_t value) {
 		const uint8_t packet[4] = {0x0b, 0xbf, cc, value};
@@ -2068,6 +2145,13 @@ void MasterApp::handleControl(byte channel, byte control, byte value)
 	    RebelDeckObsColours::isReadControl(uint8_t(control))) {
 		const uint8_t half = uint8_t(value);
 		if (half == 1 || half == 2) sendObsColourHalf(half);
+		return;
+	}
+	// Writing one key of the palette: the deck applies it and keeps it, so a colour change
+	// needs no flash and survives a power cycle.
+	if (uint8_t(channel) == RebelDeckObsColours::kChannel &&
+	    RebelDeckObsColours::isWriteControl(uint8_t(control))) {
+		handleObsColourWrite(uint8_t(control), uint8_t(value));
 		return;
 	}
 	// The preset settings, on the same transport for the same reason.

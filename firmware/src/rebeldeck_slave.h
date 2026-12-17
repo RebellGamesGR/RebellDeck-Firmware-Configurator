@@ -19,6 +19,8 @@ private:
 	/** Drive board 1's pins from `pins_`, whatever they are now. */
 	void applyPins();
 	void onPinsReceived(int length);
+	/** One half of the OBS palette, so the effect shows the deck's colours and not the compiled ones. */
+	void onPaletteReceived(int length);
 	void setupI2c();
 	void setupRgb();
 	void setupLinkLed();

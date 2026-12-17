@@ -140,6 +140,29 @@ struct SlaveCommandPacket {
 };
 
 /**
+ * The OBS effect's per-key colours, as the deck holds them.
+ *
+ * They live in EEPROM rather than in the configuration now, so a colour change is applied
+ * where it is made and survives a power cycle without a flash. The compiled tables still
+ * exist: they seed a deck that has never been told otherwise.
+ */
+struct ObsPalette {
+	uint32_t base[16];
+	uint32_t active[16];
+};
+
+inline constexpr uint8_t kSlavePaletteTag = 0x03;
+inline constexpr uint8_t kPaletteBaseHalf = 1;
+inline constexpr uint8_t kPaletteActiveHalf = 2;
+
+/** One half of the palette, master to slave. */
+struct SlavePalettePacket {
+	uint8_t tag;
+	uint8_t half;
+	uint8_t rgb[48]; // sixteen keys, three bytes each
+};
+
+/**
  * Board 1's pins, sent by the master when its stored table and the slave's copy
  * disagree. Only pins the slave actually drives: the WS2812 output is not included,
  * because re-pointing it means rebuilding the strip around a new pin.

@@ -14,6 +14,10 @@ namespace RebelDeckObsColours {
 // for record and pause feedback on the preset channel.
 inline constexpr uint8_t kReadControl = 0x50;  // value 1 = the base half, 2 = the active half
 inline constexpr uint8_t kByteControl = 0x51;
+// Writing one key: select it (0..15 base, 16..31 active), then send six nibbles -
+// red, green, blue, high then low. Applied and stored on the sixth.
+inline constexpr uint8_t kSelectControl = 0x52;
+inline constexpr uint8_t kNibbleControl = 0x53;
 inline constexpr uint8_t kKeys = 16;
 // A control change carries seven bits and a colour channel has eight, so every byte
 // travels as two nibbles. One nibble pair per channel is exact, where truncating to seven
@@ -24,5 +28,9 @@ inline constexpr uint8_t kHalfMessages = kHalfBytes * 2;
 inline constexpr uint8_t kChannel = 0x0f;  // the reserved control channel, not a preset one
 
 inline constexpr bool isReadControl(uint8_t control) { return control == kReadControl; }
+inline constexpr bool isWriteControl(uint8_t control)
+{
+	return control == kSelectControl || control == kNibbleControl;
+}
 
 }  // namespace RebelDeckObsColours

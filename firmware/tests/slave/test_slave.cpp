@@ -346,6 +346,49 @@ void command_field_validation_and_legal_boundaries() {
     }
 }
 
+void the_palette_follows_the_master() {
+    SlaveApp app;
+    // Until the master says otherwise the compiled red and green stand in.
+    auto cmd = command(0x00123456, 40);
+    cmd.rgbMode = uint8_t(RgbMode::ObsStatus);
+    cmd.activeMask = 0x0001;
+    sendCommand(app, cmd);
+    app.renderRgb();
+    Host::require(g_strip.colors[Config::kKeyToLedIndex[0]] == kObsKeyActiveColors[0],
+                  "without a palette the compiled colours are what the effect shows");
+
+    // Half one: every key base blue. Half two: every key active white.
+    SlavePalettePacket base {};
+    base.tag = kSlavePaletteTag;
+    base.half = kPaletteBaseHalf;
+    for (unsigned key = 0; key < 16; ++key) {
+        base.rgb[key * 3 + 0] = 0x00;
+        base.rgb[key * 3 + 1] = 0x00;
+        base.rgb[key * 3 + 2] = 0xff;
+    }
+    SlavePalettePacket active = base;
+    active.half = kPaletteActiveHalf;
+    for (unsigned key = 0; key < 16; ++key) {
+        active.rgb[key * 3 + 0] = 0x00;
+        active.rgb[key * 3 + 1] = 0xff;
+        active.rgb[key * 3 + 2] = 0xff;
+    }
+    for (auto *packet : {&base, &active}) {
+        Wire.received.assign(reinterpret_cast<uint8_t *>(packet),
+                             reinterpret_cast<uint8_t *>(packet) + sizeof(*packet));
+        app.onCommandReceived(sizeof(*packet));
+        Host::require(Wire.received.empty(), "a palette packet must be consumed whole");
+    }
+
+    cmd.activeMask = 0x0001;
+    sendCommand(app, cmd);
+    app.renderRgb();
+    Host::require(g_strip.colors[Config::kKeyToLedIndex[0]] == 0x0000ffff,
+                  "an active key shows the master's active colour");
+    Host::require(g_strip.colors[Config::kKeyToLedIndex[1]] == 0x000000ff,
+                  "an inactive key shows the master's base colour");
+}
+
 void rgb_frame_uses_one_immutable_command() {
     SlaveApp app;
     app.rippleMask_ = 0x8421;
@@ -670,6 +713,7 @@ int main(int argc, char **argv) {
         {"command_staged_until_complete", command_staged_until_complete}, {"command_clamps_rather_than_dropping_everything", command_clamps_rather_than_dropping_everything}, {"a_moved_strip_is_rebuilt_on_its_new_pin", a_moved_strip_is_rebuilt_on_its_new_pin},
         {"command_rejects_incomplete_and_extra_bytes", command_rejects_incomplete_and_extra_bytes},
         {"command_field_validation_and_legal_boundaries", command_field_validation_and_legal_boundaries},
+        {"the_palette_follows_the_master", the_palette_follows_the_master},
         {"rgb_frame_uses_one_immutable_command", rgb_frame_uses_one_immutable_command},
         {"command_snapshot_preserves_irq_state", command_snapshot_preserves_irq_state},
         {"request_snapshot_preserves_irq_state", request_snapshot_preserves_irq_state},

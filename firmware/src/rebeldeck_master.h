@@ -49,6 +49,10 @@ private:
 	void sendPinTable();
 	// Sixteen keys of one half of the OBS effect's colours, as control changes.
 	void sendObsColourHalf(uint8_t half);
+	/** Write one key of one half from host nibbles, apply it, and persist. */
+	void writeObsColourKey(uint8_t key, bool activeHalf, uint32_t rgb);
+	/** Hand the slave whichever halves are still outstanding. */
+	bool sendPaletteToSlave();
 	void sendPinWriteAck(uint8_t status);
 	/** The pin for white LED `index`, from the stored table (255 = unassigned). */
 	uint8_t ledPin(uint8_t index) const;
@@ -108,6 +112,18 @@ private:
 
 private:
 	PresetStore presetStore_;
+	/** The OBS effect's colours, held in their own EEPROM block. */
+	ObsPaletteStore paletteStore_;
+	/** Which halves of the palette the slave still has to be told about. */
+	uint8_t paletteDirty_ = 0x03;
+	/** Set when the slave still has to hear about a change; cleared once it has. */
+	bool paletteSendPending_ = false;
+	/** A key being written by the host: which one, and the nibbles of its three channels. */
+	int8_t colourWriteKey_ = -1;
+	uint8_t colourWriteNibbles_[6] = {};
+	uint8_t colourWriteCount_ = 0;
+	/** Handle a select or a nibble from the host. */
+	void handleObsColourWrite(uint8_t control, uint8_t value);
 	ControllerState state_ {};
 	SlaveStatePacket slaveState_ {};
 	SlaveCommandPacket slaveCommand_ {};

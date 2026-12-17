@@ -28,6 +28,10 @@ Adafruit_NeoPixel g_strip(Config::kWs2812Count, Config::kWs2812Pin,
 // Foreground and Wire callbacks run on core 0. Access only in a short IRQ-masked
 // copy/publication section; the SDK save/restore primitives also fence the compiler.
 SlaveCommandPacket g_command {};
+// The colours to render in the OBS effect, as the master last described them. Until it has,
+// the compiled tables stand in - a deck that has never been told otherwise still works.
+ObsPalette g_palette {};
+bool g_paletteKnown = false;
 
 uint32_t scaleColor(uint32_t color, uint8_t percent)
 {
@@ -307,8 +311,8 @@ void SlaveApp::renderRgb()
 				// Per-key colours from the generator: the app edits them, a flash applies
 				// them. Red base and green active are only the defaults.
 				color = (command.activeMask & uint16_t(1U << keyIndex))
-						? kObsKeyActiveColors[keyIndex % 16]
-						: kObsKeyBaseColors[keyIndex % 16];
+						? (g_paletteKnown ? g_palette.active[keyIndex % 16] : kObsKeyActiveColors[keyIndex % 16])
+						: (g_paletteKnown ? g_palette.base[keyIndex % 16] : kObsKeyBaseColors[keyIndex % 16]);
 				break;
 		}
 
@@ -371,8 +375,41 @@ void SlaveApp::onPinsReceived(int length)
 	(void)length;
 }
 
+void SlaveApp::onPaletteReceived(int length)
+{
+	SlavePalettePacket candidate {};
+	uint8_t *dest = reinterpret_cast<uint8_t *>(&candidate);
+	for (size_t i = 0; i < sizeof(candidate); ++i) {
+		const int value = Wire.read();
+		if (value < 0) {
+			while (Wire.available()) Wire.read();
+			return;
+		}
+		dest[i] = static_cast<uint8_t>(value);
+	}
+	while (Wire.available()) Wire.read();
+
+	if (candidate.tag != kSlavePaletteTag) return;
+	if (candidate.half != kPaletteBaseHalf && candidate.half != kPaletteActiveHalf) return;
+
+	uint32_t *table = (candidate.half == kPaletteActiveHalf) ? g_palette.active : g_palette.base;
+	for (uint8_t key = 0; key < 16; ++key) {
+		table[key] = (uint32_t(candidate.rgb[key * 3 + 0]) << 16) |
+					 (uint32_t(candidate.rgb[key * 3 + 1]) << 8) |
+					 uint32_t(candidate.rgb[key * 3 + 2]);
+	}
+	g_paletteKnown = true;
+	lastMasterSeenAt_ = millis();
+	masterLinked_ = true;
+	(void)length;
+}
+
 void SlaveApp::onCommandReceived(int length)
 {
+	if (length == int(sizeof(SlavePalettePacket)) && Wire.available() == length) {
+		onPaletteReceived(length);
+		return;
+	}
 	if (length == int(sizeof(SlavePinsPacket)) && Wire.available() == length) {
 		onPinsReceived(length);
 		return;

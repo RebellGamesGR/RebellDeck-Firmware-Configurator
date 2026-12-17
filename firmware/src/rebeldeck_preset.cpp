@@ -11,6 +11,35 @@
 namespace RebelDeck {
 namespace {
 
+// The palette lives past the preset image, in EEPROM the image cannot reach.
+constexpr int kPaletteOffset = 1024;
+constexpr uint32_t kPaletteMagic = 0x504c4554; // 'PLET'
+constexpr uint8_t kPaletteVersion = 1;
+
+struct PaletteBlock {
+	uint32_t magic;
+	uint8_t version;
+	uint8_t reserved[3];
+	ObsPalette palette;
+	uint32_t checksum;
+};
+
+static_assert(sizeof(PaletteBlock) <= (Config::kEepromSize - kPaletteOffset),
+			  "the palette block must fit past the preset image");
+
+uint32_t paletteChecksum(const PaletteBlock &block)
+{
+	const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&block);
+	const size_t length = offsetof(PaletteBlock, checksum);
+	uint32_t sum = 0x811c9dc5u;
+	for (size_t i = 0; i < length; ++i) {
+		sum ^= bytes[i];
+		sum *= 0x01000193u;
+	}
+	return sum;
+}
+
+
 static_assert(sizeof(PinTable) == 46, "the pin table must stay 46 bytes");
 static_assert(sizeof(PresetImage) == 48, "legacy preset layout must remain stable");
 static_assert(offsetof(PersistentData, presets) == 8, "legacy header layout must remain stable");
@@ -290,6 +319,46 @@ void PresetStore::applyMidiMap(PresetImage &preset) const
 	preset.midiMap.streamStatusNote = Config::kStreamStatusNote;
 	preset.midiMap.recordStatusNote = Config::kRecordStatusNote;
 	preset.midiMap.micMuteStatusNote = Config::kMicMuteStatusNote;
+}
+
+void ObsPaletteStore::begin()
+{
+	PaletteBlock block {};
+	EEPROM.get(kPaletteOffset, block);
+	if (block.magic == kPaletteMagic && block.version == kPaletteVersion &&
+		block.checksum == paletteChecksum(block)) {
+		palette_ = block.palette;
+		return;
+	}
+	seedFromConfig();
+	save();
+}
+
+void ObsPaletteStore::seedFromConfig()
+{
+	for (uint8_t key = 0; key < 16; ++key) {
+		palette_.base[key] = kObsKeyBaseColors[key % 16];
+		palette_.active[key] = kObsKeyActiveColors[key % 16];
+	}
+}
+
+bool ObsPaletteStore::setKey(uint8_t key, bool activeHalf, uint32_t rgb)
+{
+	if (key >= 16) return false;
+	(activeHalf ? palette_.active : palette_.base)[key] = rgb & 0x00ffffffu;
+	return save();
+}
+
+bool ObsPaletteStore::save()
+{
+	PaletteBlock block {};
+	block.magic = kPaletteMagic;
+	block.version = kPaletteVersion;
+	block.palette = palette_;
+	// The checksum is computed over everything before it, so it has to be written last
+	block.checksum = paletteChecksum(block);
+	EEPROM.put(kPaletteOffset, block);
+	return EEPROM.commit();
 }
 
 } // namespace RebelDeck

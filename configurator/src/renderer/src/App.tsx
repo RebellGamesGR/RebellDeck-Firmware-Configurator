@@ -18,7 +18,7 @@ import {
   Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard
 } from 'lucide-react'
 import { cn } from './lib/utils'
-import { readObsColours } from './lib/obs-colours-read'
+import { readObsColours, writeObsColours } from './lib/obs-colours-read'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT } from '../../shared/ui-zoom'
 import { HardwarePreview } from './components/preview/HardwarePreview'
 import { KeypadMapEditor } from './components/KeypadMap'
@@ -576,6 +576,9 @@ export default function App() {
   const [obsColourReading, setObsColourReading] = useState(false)
   const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
 
+  // Colours are written to the deck as they are picked, but a native colour input fires on
+  // every pixel of the drag: one write per pause is enough.
+  const colourWriteTimer = useRef<number | null>(null)
   const historyRef = useRef<Config[]>([])
   const redoRef = useRef<Config[]>([])
   const lastEditAt = useRef(0)
@@ -1692,8 +1695,17 @@ export default function App() {
             {(() => {
               const colours = s.ws2812.obs_colors ?? { base: Array(16).fill('#ff0000'), active: Array(16).fill('#00ff00') }
               const base = colours.base, active = colours.active
-              const setColour = (kind: 'base' | 'active', index: number, value: string) =>
+              const pushColour = (entries: Array<{ key: number; active: boolean; rgb: string }>) => {
+                if (colourWriteTimer.current) window.clearTimeout(colourWriteTimer.current)
+                colourWriteTimer.current = window.setTimeout(async () => {
+                  const outcome = await writeObsColours(entries)
+                  if ('reason' in outcome) setObsColourRead({ tone: 'error', text: outcome.reason })
+                }, 200)
+              }
+              const setColour = (kind: 'base' | 'active', index: number, value: string) => {
                 updateConfig(`slave.ws2812.obs_colors.${kind}.${index}`, value)
+                pushColour([{ key: index, active: kind === 'active', rgb: value }])
+              }
               return (
                 <div className="mt-4 rounded-lg border border-border/60 p-3 space-y-3">
                   <div className="flex items-start justify-between gap-3">
@@ -1701,7 +1713,8 @@ export default function App() {
                       <p className="text-xs font-medium">OBS effect colours</p>
                       <p className="text-[11px] leading-relaxed text-muted-foreground">
                         What each keypad pixel shows while the strip is in the OBS effect: one colour while its
-                        state is off, another while it is on. Pick a key, then its two colours. Takes a flash.
+                        state is off, another while it is on. Pick a key, then its two colours — they are written
+                        to the deck as you choose them, and kept there.
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -1731,6 +1744,11 @@ export default function App() {
                       const next = JSON.parse(JSON.stringify(config))
                       next.slave.ws2812.obs_colors = { base: Array(16).fill(base[obsColorKey]), active: Array(16).fill(active[obsColorKey]) }
                         commitConfig(() => next)
+                        pushColour([
+                          ...Array.from({ length: 16 }, (_, k) => ({ key: k, active: false, rgb: base[obsColorKey] })),
+                          ...Array.from({ length: 16 }, (_, k) => ({ key: k, active: true, rgb: active[obsColorKey] })),
+                        ])
+                        setObsColourRead({ tone: 'ok', text: 'Every key now follows key ' + (obsColorKey + 1) + '.' })
                       }}>Apply to all keys</Button>
                     </div>
                   </div>
