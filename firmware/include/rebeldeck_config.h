@@ -20,10 +20,6 @@ inline constexpr char kUsbSerial[] = "RDB2-0001";
 inline constexpr char kPcbRevision[] = "PCB Rev A";
 
 inline constexpr uint8_t kDefaultMidiChannel = kMidiChannelBase + 1;  // 1-based for user
-// Fader response seeded into every preset (0 linear, 1 audio taper).
-inline constexpr uint8_t kFaderCurve = ::kFaderCurve;
-inline constexpr uint8_t kFaderCurveLinear = 0;
-inline constexpr uint8_t kFaderCurveAudio = 1;
 inline constexpr uint8_t kPresetCount = 4;
 inline constexpr uint32_t kPresetMagic = 0x52444232UL;
 inline constexpr uint16_t kLegacyPresetVersion = 1;

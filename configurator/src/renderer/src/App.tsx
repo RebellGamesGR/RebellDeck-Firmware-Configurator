@@ -1360,7 +1360,7 @@ export default function App() {
                   })}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Set per fader. An inverted fader reads 127 with the slider at the bottom, so the curve still describes the travel your hand makes.
+                  Set per fader. An inverted fader reads 127 with the slider at the bottom, so the travel your hand makes is the travel that is reported.
                 </p>
               </div>
 
@@ -1380,22 +1380,6 @@ export default function App() {
                   </div>
                   <FirmwareFixed reason={firmwareIgnores(capabilities, 'master.faders.noise_filter')} />
                 </div>
-              <div className="space-y-2 pt-2">
-                <Label className="text-xs font-medium">Response curve</Label>
-                <Select
-                  value={(m.faders as any).curve || 'linear'}
-                  onValueChange={(v) => updateConfig('master.faders.curve', v)}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="linear">Linear — even steps across the travel</SelectItem>
-                    <SelectItem value="audio">Audio taper — finer control near the bottom</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-[11px] text-muted-foreground">
-                  Seeded into every preset at build time. The firmware squares the fader position for the audio taper.
-                </p>
-              </div>
                 <div className="flex flex-col gap-1">
                   <Label className="text-xs font-medium text-muted-foreground">Capacitor Value (µF)</Label>
                   <Select value={m.faders.noise_filter.capacitor_uf.toString()} onValueChange={(v) => updateConfig('master.faders.noise_filter.capacitor_uf', parseFloat(v))} disabled={!m.faders.noise_filter.enabled}>
@@ -1589,7 +1573,7 @@ export default function App() {
                   })}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Set per fader. An inverted fader reads 127 with the slider at the bottom, so the curve still describes the travel your hand makes.
+                  Set per fader. An inverted fader reads 127 with the slider at the bottom, so the travel your hand makes is the travel that is reported.
                 </p>
               </div>
 

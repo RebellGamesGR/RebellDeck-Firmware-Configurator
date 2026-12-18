@@ -121,7 +121,6 @@ private:
 	void render();
 	void renderSplash();
 	void renderMixerView();
-	void renderStatusView();
 	void renderDetailView();
 	void renderDiagnosticsView();
 	void renderKeypadMapView();

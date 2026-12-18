@@ -14,7 +14,7 @@ export type ArchitectureId = typeof ARCH_IDS[number]
 export interface BoardComponents {
   display: { enabled: boolean; controller: string; width: number; height: number; rotation: number; spi: { frequency_mhz: number }; pins: { cs: number; dc: number; rst: number; sck: number; mosi: number; blk: number } }
   encoder: { enabled: boolean; pin_a: number; pin_b: number; pin_btn: number; pulses_per_revolution: number; quadrature_states_per_detent: number; pullup_external: boolean; voltage_supply: string }
-  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number }; curve?: string }
+  faders: { enabled: boolean; count: number; pins: number[]; adc_bits: number; calibration: { min_raw: number; max_raw: number }; noise_filter: { enabled: boolean; capacitor_uf: number; resistor_kohm: number } }
   leds: { enabled: boolean; count: number; pins: number[] }
   ws2812: {
     enabled: boolean; pin: number; pixel_count: number; voltage: string
@@ -77,7 +77,6 @@ export function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
       adc_bits: 12,
       calibration: { min_raw: 64, max_raw: 4030 },
       noise_filter: { enabled: true, capacitor_uf: 0.1, resistor_kohm: 10 },
-      curve: 'linear',
     },
     leds: {
       enabled: true,

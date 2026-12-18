@@ -827,15 +827,6 @@
             }
           }
         },
-        "curve": {
-          "type": "string",
-          "enum": [
-            "linear",
-            "audio"
-          ],
-          "default": "linear",
-          "description": "Response seeded into every preset: linear, or the audio taper that keeps fine control near the bottom of the travel."
-        },
         "invert": {
           "type": "array",
           "items": {
@@ -851,6 +842,15 @@
             false
           ],
           "description": "Per-fader direction. true makes that fader read 127 with the slider at the bottom, for wiring that runs the other way."
+        },
+        "curve": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "audio"
+          ],
+          "default": "linear",
+          "description": "Legacy. The deck reports the fader's position as measured and shapes nothing; loudness belongs to whatever consumes the value, and the OBS export asks for decibels. This key is accepted only so configurations written before v2.7.1 still load."
         }
       }
     },

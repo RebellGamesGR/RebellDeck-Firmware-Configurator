@@ -402,10 +402,10 @@ void MasterApp::processPhysicalFader(uint8_t index, uint16_t rawValue, uint16_t 
 {
 	uint8_t midi = scaleAnalogToMidi(rawValue, lowerBound, upperBound);
 	if (faderIsInverted(index)) midi = uint8_t(127 - midi);
-	// The audio taper squares the normalised position, which keeps fine control
-	// near the bottom of the travel where a linear fader feels coarse.
-	if (Config::kFaderCurve == Config::kFaderCurveAudio)
-		midi = uint8_t((uint32_t(midi) * midi + 63U) / 127U);
+	// One curve, and it is the fader's own: the deck sends the position it measures and
+	// leaves the shaping to whoever consumes it. Loudness belongs to the app on the other
+	// end - the OBS export asks the plugin for decibels - and a second curve here would be
+	// applied on top of that one.
 	// A fader resting between two steps dithers across the boundary: measured on a real
 	// deck, fader three sent 358 messages in three minutes while nobody touched it, and
 	// every one of them also moved the OBS source by a thousandth. A one-count step is not
@@ -1881,66 +1881,6 @@ void MasterApp::renderMixerView()
 		paintCell(62, 6, 222, 96, 10, 0x6B4D, "NO OBS FEEDBACK");
 	}
 	paintCell(63, int16_t(width - 96), 222, 90, 10, 0x6B4D, "CLICK: FOCUS");
-}
-
-void MasterApp::renderStatusView()
-{
-	const int16_t width = int16_t(Config::kDisplayWidth);
-	char buffer[40];
-
-	g_tft.setTextSize(2);
-	paintCell(0, 6, 12, int16_t(width - 90), 18, 0x2DE7, "STATUS");
-	g_tft.setTextSize(1);
-	paintCell(64, int16_t(width - 96), 14, 90, 10, 0x8410, "OBS · PRESET · MIDI");
-	if (cellValues_[61] != 1) {
-		cellValues_[61] = 1;
-		g_tft.drawFastHLine(6, 32, int16_t(width - 12), 0x0A7A);
-	}
-
-	paintCell(1, 8, 38, 60, 9, 0x8410, "SCENE");
-	g_tft.setTextSize(2);
-	snprintf(buffer, sizeof(buffer), "%s",
-		 sceneFeedbackKnown_ ? Config::kSceneLabels[state_.activeScene] : "Waiting...");
-	paintCell(2, 8, 50, int16_t(width - 16), 18, 0xFFE0 /* amber */, buffer);
-	g_tft.setTextSize(1);
-
-	// Three badges, wide enough to read at arm's length: a title, then the state.
-	const auto badge = [&](uint8_t slot, int16_t x, const char *label, bool known, bool on) {
-		const int16_t badgeW = int16_t((width - 24) / 3);
-		snprintf(buffer, sizeof(buffer), "%c%c", known ? '1' : '0', on ? '1' : '0');
-		if (!cellChanged(slot, buffer)) return;
-		const uint16_t colour = !known ? 0xB5A2 : (on ? 0x5D0A : 0x39E7);
-		g_tft.fillRect(x, 80, badgeW, 44, ST77XX_BLACK);
-		g_tft.drawRoundRect(x, 80, badgeW, 44, 4, colour);
-		g_tft.setTextColor(colour);
-		g_tft.setCursor(int16_t(x + 6), 86);
-		// An unknown state is labelled with a question mark: the honest word, and the one
-		// a person reads faster than an empty box.
-		char shown[10];
-		snprintf(shown, sizeof(shown), "%s%s", label, known ? "" : "?");
-		g_tft.print(shown);
-		g_tft.setTextSize(2);
-		g_tft.setCursor(int16_t(x + 6), 100);
-		g_tft.print(known ? (on ? "ON" : "OFF") : "--");
-		g_tft.setTextSize(1);
-	};
-	const int16_t badgeW = int16_t((width - 24) / 3);
-	badge(3, 8, "LIVE", liveFeedbackKnown_, state_.live);
-	badge(4, int16_t(8 + badgeW + 4), "REC", recordingFeedbackKnown_, state_.recording);
-	badge(5, int16_t(8 + 2 * (badgeW + 4)), "MIC", micFeedbackKnown_, !state_.micMuted);
-
-	// The bottom block answers "which preset am I on, and what is it doing".
-	snprintf(buffer, sizeof(buffer), "%s", ::kPresetNames[presetStore_.data().lastPreset]);
-	paintCell(6, 8, 136, int16_t(width - 16), 10, 0x2DE7, buffer);
-	snprintf(buffer, sizeof(buffer), "RGB %s · MIDI ch %u",
-		 rgbModeName(presetStore_.currentPreset().rgbMode),
-		 unsigned(presetStore_.currentPreset().midiMap.channel));
-	paintCell(7, 8, 152, int16_t(width - 16), 10, 0x8410, buffer);
-	if (cellValues_[60] != 1) {
-		cellValues_[60] = 1;
-		g_tft.drawFastHLine(8, 170, int16_t(width - 16), 0x2104);
-	}
-	paintCell(8, 8, 176, int16_t(width - 16), 10, 0x6B4D, "VIEW 2 / 4");
 }
 
 void MasterApp::renderDetailView()

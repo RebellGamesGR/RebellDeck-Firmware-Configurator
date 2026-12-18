@@ -135,8 +135,7 @@
         "enabled": true,
         "capacitor_uf": 0.1,
         "resistor_kohm": 10
-      },
-      "curve": "linear"
+      }
     },
     "leds": {
       "enabled": true,

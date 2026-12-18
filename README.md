@@ -159,6 +159,19 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.7.1
+
+Two things removed rather than added.
+
+- **The fader curve option is gone.** The deck now reports the position it measures and shapes
+  nothing: loudness belongs to whatever consumes the value, and the OBS export asks the plugin
+  for decibels. Keeping a second curve in the deck would have applied it on top of that one.
+  Old configurations that still carry `curve: audio` load and are ignored, so nothing breaks.
+- **The retired status page is gone from the firmware**, along with the test that called it —
+  its job was folded into the mixer's footer when the pages were consolidated.
+
+**Flash both boards** for the removed page.
+
 ## What's New in v2.7.0
 
 The faders now move loudness, not amplitude, and a resting fader is silent on the wire.
