@@ -160,8 +160,9 @@ export class ObsFeedback {
       if (states.has('recording.status') || states.has('recording.pause')) {
         const record = await this.send('GetRecordStatus')
         if (record.ok && record.data && typeof record.data.outputActive === 'boolean') {
-          this.recording = record.data.outputActive
-          this.recordingPaused = Boolean(record.data.outputPaused)
+          const paused = Boolean(record.data.outputPaused)
+          this.recordingPaused = paused
+          this.recording = Boolean(record.data.outputActive) || paused
         }
       }
       if (states.has('streaming.status')) {
@@ -205,9 +206,19 @@ export class ObsFeedback {
       return
     }
     if (event.eventType === 'RecordStateChanged') {
-      this.recording = Boolean(data.outputActive)
-      // OBS carries the paused state in outputState, not a boolean field.
-      this.recordingPaused = Boolean(data.outputActive && data.outputState === 'OBS_WEBSOCKET_OUTPUT_PAUSED')
+      // Measured on OBS 33.0.3 / obs-websocket 5.7.6: a paused recording reports
+      // outputActive=false with outputState PAUSED. The output state is therefore
+      // the authority — a paused recording is still a recording in progress, so
+      // the recording key stays lit while the pause key lights and clears.
+      const state = typeof data.outputState === 'string' ? data.outputState : ''
+      const paused = state === 'OBS_WEBSOCKET_OUTPUT_PAUSED'
+      const running =
+        paused ||
+        state === 'OBS_WEBSOCKET_OUTPUT_STARTED' ||
+        state === 'OBS_WEBSOCKET_OUTPUT_RESUMED' ||
+        Boolean(data.outputActive)
+      this.recording = running
+      this.recordingPaused = paused
       this.apply(false)
       return
     }

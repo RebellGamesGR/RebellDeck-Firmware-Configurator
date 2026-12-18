@@ -264,16 +264,24 @@ async function main() {
     assert.deepStrictEqual(noteFor(notes, 'key.0'), [127], 'recording on lights the recording key')
     assert.match(notes.find((n) => n.control === 'key.0').reason, /recording on/)
     notes.length = 0
+    // Measured on OBS 33.0.3 / obs-websocket 5.7.6: while paused OBS reports
+    // outputActive=false with outputState PAUSED. The recording key must stay lit.
     obs.recordingPaused = true
-    feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_PAUSED' } })
+    feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_PAUSED' } })
     assert.deepStrictEqual(noteFor(notes, 'key.1'), [127], 'paused lights the pause key')
-    assert.strictEqual(notes.length, 1, 'only the pause key changed: the recording key stays on')
+    assert.strictEqual(notes.length, 1, 'only the pause key changed: the recording key stays lit even though OBS says outputActive=false')
+    assert.strictEqual(feedback.getStatus().recording, true, 'a paused recording is still a recording')
+    assert.strictEqual(feedback.getStatus().recordingPaused, true)
+    notes.length = 0
+    obs.recordingPaused = false
+    feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_RESUMED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [0], 'resuming clears the pause key')
+    assert.strictEqual(notes.length, 1, 'and leaves the recording key lit')
     notes.length = 0
     obs.recording = false
-    obs.recordingPaused = false
     feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_STOPPED' } })
-    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0])
-    assert.deepStrictEqual(noteFor(notes, 'key.1'), [0], 'stopping clears both the recording and the pause key')
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0], 'stopping clears the recording key')
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [], 'the pause key was already off after resume: nothing to resend')
 
     // Streaming: key.3 follows it; key.4 names streaming as its lamp even though it toggles a mute.
     notes.length = 0
