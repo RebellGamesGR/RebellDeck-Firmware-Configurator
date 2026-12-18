@@ -285,6 +285,10 @@ A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the m
   a third of a second. A LED shows a state, not a number: volume, sync offset, transforms and
   custom settings are not offered, and the two scale-filtering rows plus the experimental
   hotkey-activated event have no WebSocket surface at all.
+- **The obs-midi-mg profile export now carries real actions for more of the mapping:** the
+  hotkey action (the plugin's 0x1601 with the hotkey name and group, so Keypad 9 exports as your
+  Soundboard hotkey, not a placeholder), Save Replay Buffer, Replay Buffer Status, Virtual Camera
+  Status and Studio Mode Status.
 - **Hotkeys carry their group.** `Hotkeys · Activate Predefined Hotkey` takes an optional
   Hotkey group, sent as `TriggerHotkeyByName`'s `contextName`.
 - **Volume events are seen, not painted.** `InputVolumeChanged` is subscribed and counted, but

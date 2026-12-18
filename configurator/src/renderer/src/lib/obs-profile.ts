@@ -158,6 +158,26 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
         return { id: 0x0201, name: 'Recording status', record_state: { state: 4 } }
       case 'recordPause':
         return { id: 0x0281, name: 'Pause status', pause_state: { state: 4 } }
+      case 'replayBufferToggle':
+        return { id: 0x0401, name: 'Replay Buffer Status', repbuf_state: { state: 4 } }
+      case 'replayBufferSave':
+        return { id: 0x0481, name: 'Save Replay Buffer' }
+      case 'virtualCamToggle':
+        return { id: 0x0301, name: 'Virtual Camera Status', vircam_state: { state: 4 } }
+      case 'studioModeToggle':
+        return { id: 0x1001, name: 'Studio Mode Status', studio_state: { state: 4 } }
+      case 'hotkey': {
+        const name = binding.target?.name
+        if (!name) return placeholder()
+        // The plugin's hotkey action: the hotkey name and the group it lives in
+        // (its hotkey_group). A press triggers it by name in that group.
+        return {
+          id: 0x1601,
+          name: 'Hotkey',
+          hotkey_group: { state: 0, value: binding.target?.group || 'Frontend' },
+          hotkey: { state: 0, value: name },
+        }
+      }
       default:
         return placeholder()
     }

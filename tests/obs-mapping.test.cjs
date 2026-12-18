@@ -272,6 +272,10 @@ async function main() {
         { control: 'button.0', action: 'sources.mute', target: { name: 'Mic' } },
         { control: 'key.0', action: 'scenes.switch', target: { name: 'Starting' } },
         { control: 'key.1', action: 'replaybuffer.save' },
+        { control: 'key.2', action: 'hotkeys.trigger', target: { name: "Soundboard: 'AGHHHHHH!'", group: 'Frontend' } },
+        { control: 'key.3', action: 'replaybuffer.status' },
+        { control: 'key.4', action: 'virtualcam.status' },
+        { control: 'key.5', action: 'studiomode.status' },
         { control: 'button.1', action: 'sources.mediaStatus', target: { name: 'Music', field: 'pause' } },
       ],
     },
@@ -304,13 +308,23 @@ async function main() {
   assert.strictEqual(key0.actions[0].scene.value, 'scene-uuid-starting')
   assert.strictEqual(key0.actions[0].use_preview.value, false, 'program scene, never preview (no studio mode)')
   const key1 = bindingNamed('Keypad 2 -> scene 2')
-  assert.strictEqual(key1.actions[0].id, P.OBS_ACTION_PLACEHOLDER, 'an action the plugin template does not cover (save replay buffer) stays the placeholder')
+  assert.strictEqual(key1.actions[0].id, 0x0481, 'save replay buffer renders the plugin\'s own action id')
+  const key2 = bindingNamed('Keypad 3 -> scene 3')
+  assert.deepStrictEqual(key2.actions[0], {
+    id: 0x1601,
+    name: 'Hotkey',
+    hotkey_group: { state: 0, value: 'Frontend' },
+    hotkey: { state: 0, value: "Soundboard: 'AGHHHHHH!'" },
+  }, 'a hotkey action exports the plugin\'s hotkey name and group')
+  assert.strictEqual(bindingNamed('Keypad 4 -> scene 4').actions[0].id, 0x0401, 'replay buffer status renders ToggleReplayBuffer as the plugin\'s Replay Buffer Status')
+  assert.strictEqual(bindingNamed('Keypad 5 -> scene 5').actions[0].id, 0x0301, 'virtual camera status renders the plugin\'s Virtual Camera Status')
+  assert.strictEqual(bindingNamed('Keypad 6 -> scene 6').actions[0].id, 0x1001, 'studio mode status renders the plugin\'s Studio Mode Status')
   const button1 = bindingNamed('Slave button 2')
   assert.strictEqual(button1.actions[0].id, P.OBS_ACTION_PLACEHOLDER, 'media actions stay placeholder in the MIDI profile')
   // Unbound controls keep what 2.8.x wrote: volume placeholder on faders, no-source volume on others
   assert.strictEqual(bindingNamed('Master fader 2').actions[0].id, 4865)
   assert.strictEqual(bindingNamed('Master fader 2').actions[0].source.value, '', 'an unbound fader has no source, as before')
-  assert.strictEqual(bindingNamed('Keypad 3 -> scene 3').actions[0].id, P.OBS_ACTION_PLACEHOLDER)
+  assert.strictEqual(bindingNamed('Keypad 7 -> scene 7').actions[0].id, P.OBS_ACTION_PLACEHOLDER, 'an unbound key stays the placeholder action')
 
   // c) bound but not connected: same actions, targets empty — the profile is valid, and the preview says what is missing
   const offline = P.buildObsProfile(boundConfig, '2026-01-01 00-00-00-000')
@@ -323,7 +337,7 @@ async function main() {
   assert.strictEqual(bridge.format, 'rebelldeck-obs-bridge')
   assert.strictEqual(bridge.version, 1)
   assert.strictEqual(bridge.transport, 'websocket')
-  assert.strictEqual(bridge.bindings.length, 5, 'only bound controls appear')
+  assert.strictEqual(bridge.bindings.length, 9, 'only bound controls appear')
   const bv = bridge.bindings.find((entry) => entry.control === 'fader.0')
   assert.deepStrictEqual(bv.target, { name: 'Music' })
   assert.deepStrictEqual(bv.value, { from: [0, 127], to: [-60, 0], unit: 'dB' })
@@ -398,7 +412,7 @@ async function main() {
   outcome = await bridgeExecutor.handle('key.0', 127)
   assert.deepStrictEqual(sent[4], { requestType: 'SetCurrentProgramScene', requestData: { sceneName: 'Starting' } })
   const status = bridgeExecutor.getStatus()
-  assert.strictEqual(status.bindings, 5)
+  assert.strictEqual(status.bindings, 9)
   assert.strictEqual(status.executed, 4, 'four requests were accepted: the first volume, the mute, the replay buffer save and the scene switch')
   assert.strictEqual(status.failed, 1, 'the OBS 600 refusal is counted as a failure')
   assert.strictEqual(status.last.action, 'scenes.switch')

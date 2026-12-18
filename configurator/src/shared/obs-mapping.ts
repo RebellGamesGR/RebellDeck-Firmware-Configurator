@@ -895,7 +895,19 @@ export function renderBridgeConfig(config: any, generatedAt = new Date().toISOSt
 
 // ---- What the two outputs can carry, per binding (for the preview) -----------------------
 
-export type MidiOutputKind = 'volume' | 'mute' | 'sceneSwitch' | 'streamToggle' | 'recordToggle' | 'recordPause' | 'placeholder'
+export type MidiOutputKind =
+  | 'volume'
+  | 'mute'
+  | 'sceneSwitch'
+  | 'streamToggle'
+  | 'recordToggle'
+  | 'recordPause'
+  | 'replayBufferToggle'
+  | 'replayBufferSave'
+  | 'virtualCamToggle'
+  | 'studioModeToggle'
+  | 'hotkey'
+  | 'placeholder'
 
 /**
  * Which obs-midi-mg action template a binding renders to. Only the actions whose
@@ -918,6 +930,16 @@ export function midiOutputKind(action: string): MidiOutputKind {
       return 'recordToggle'
     case 'recording.pause':
       return 'recordPause'
+    case 'replaybuffer.status':
+      return 'replayBufferToggle'
+    case 'replaybuffer.save':
+      return 'replayBufferSave'
+    case 'virtualcam.status':
+      return 'virtualCamToggle'
+    case 'studiomode.status':
+      return 'studioModeToggle'
+    case 'hotkeys.trigger':
+      return 'hotkey'
     default:
       return 'placeholder'
   }
@@ -983,5 +1005,10 @@ export const MIDI_OUTPUT_KINDS: Record<MidiOutputKind, { pluginActionId: number 
   streamToggle: { pluginActionId: 0x0101, label: 'Streaming status (toggle)', needsUuid: null },
   recordToggle: { pluginActionId: 0x0201, label: 'Recording status (toggle)', needsUuid: null },
   recordPause: { pluginActionId: 0x0281, label: 'Pause status (toggle)', needsUuid: null },
+  replayBufferToggle: { pluginActionId: 0x0401, label: 'Replay Buffer Status (toggle)', needsUuid: null },
+  replayBufferSave: { pluginActionId: 0x0481, label: 'Save Replay Buffer', needsUuid: null },
+  virtualCamToggle: { pluginActionId: 0x0301, label: 'Virtual Camera Status (toggle)', needsUuid: null },
+  studioModeToggle: { pluginActionId: 0x1001, label: 'Studio Mode Status (toggle)', needsUuid: null },
+  hotkey: { pluginActionId: 0x1601, label: 'Activate Predefined Hotkey (name + group)', needsUuid: null },
   placeholder: { pluginActionId: null, label: "The plugin's placeholder action — pick the action and target in obs-midi-mg after import", needsUuid: null },
 }
