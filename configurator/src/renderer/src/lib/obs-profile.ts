@@ -319,7 +319,7 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
         const index = row * cols + col
         const fallback = (isCc ? (mappings.slave_keypad.base_cc ?? 20) : (mappings.slave_keypad.base_note ?? 36)) + index
         const value = typeof keyNotes[index] === 'number' ? keyNotes[index] : fallback
-        const label = `Keypad ${row + 1}-${col + 1}`
+        const label = `Keypad ${index + 1}`
         add(
           `${label} -> scene ${index + 1}`,
           isCc ? cc(mappings.slave_keypad.channel + 1, value, label, 1) : note(mappings.slave_keypad.channel + 1, value, label),

@@ -229,7 +229,8 @@ async function main() {
   const layout = M.layoutOf(dual)
   assert.strictEqual(M.controlLabel('fader.0', layout), 'Master fader 1')
   assert.strictEqual(M.controlLabel('fader.3', layout), 'Slave fader 1')
-  assert.strictEqual(M.controlLabel('key.5', layout), 'Keypad 2-2')
+  assert.strictEqual(M.controlLabel('key.5', layout), 'Keypad 6', 'keypad names count 1..16; rows and columns are a wiring detail')
+  assert.strictEqual(M.controlLabel('key.15', layout), 'Keypad 16')
 
   // 6. The two renderings of one mapping ------------------------------------------------
   const resolve = { scenes: { Starting: 'scene-uuid-starting', Game: 'scene-uuid-game' }, sources: { Music: 'uuid-music', Mic: 'uuid-mic' } }
@@ -268,18 +269,18 @@ async function main() {
   assert.strictEqual(button0.actions[0].id, 0x1302, 'a mute button renders the plugin\'s Mute Status action')
   assert.strictEqual(button0.actions[0].source.value, 'uuid-mic')
   assert.deepStrictEqual(button0.actions[0].muted, { state: 1, values: [true, false], index: 0 }, 'list mode, [true, false] — the shape the plugin wrote for its own mute button')
-  const key0 = bindingNamed('Keypad 1-1 -> scene 1')
+  const key0 = bindingNamed('Keypad 1 -> scene 1')
   assert.strictEqual(key0.actions[0].id, 0x1101, 'a scene key renders the plugin\'s scene switch action')
   assert.strictEqual(key0.actions[0].scene.value, 'scene-uuid-starting')
   assert.strictEqual(key0.actions[0].use_preview.value, false, 'program scene, never preview (no studio mode)')
-  const key1 = bindingNamed('Keypad 1-2 -> scene 2')
+  const key1 = bindingNamed('Keypad 2 -> scene 2')
   assert.strictEqual(key1.actions[0].id, P.OBS_ACTION_PLACEHOLDER, 'an action the plugin template does not cover (save replay buffer) stays the placeholder')
   const button1 = bindingNamed('Slave button 2')
   assert.strictEqual(button1.actions[0].id, P.OBS_ACTION_PLACEHOLDER, 'media actions stay placeholder in the MIDI profile')
   // Unbound controls keep what 2.8.x wrote: volume placeholder on faders, no-source volume on others
   assert.strictEqual(bindingNamed('Master fader 2').actions[0].id, 4865)
   assert.strictEqual(bindingNamed('Master fader 2').actions[0].source.value, '', 'an unbound fader has no source, as before')
-  assert.strictEqual(bindingNamed('Keypad 1-3 -> scene 3').actions[0].id, P.OBS_ACTION_PLACEHOLDER)
+  assert.strictEqual(bindingNamed('Keypad 3 -> scene 3').actions[0].id, P.OBS_ACTION_PLACEHOLDER)
 
   // c) bound but not connected: same actions, targets empty — the profile is valid, and the preview says what is missing
   const offline = P.buildObsProfile(boundConfig, '2026-01-01 00-00-00-000')

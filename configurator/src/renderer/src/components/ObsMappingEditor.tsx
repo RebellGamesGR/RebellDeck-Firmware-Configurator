@@ -34,6 +34,7 @@ import {
  */
 
 const NONE = '__none__'
+const AUTO = '__auto__'
 
 function BindingFields({
   control,
@@ -223,28 +224,47 @@ export function ObsMappingEditor({
                     onChange={(target) => write(ref, withLamp(binding, binding.lamp))}
                   />
                   {ref.startsWith('key.') || ref.startsWith('button.') ? (
-                    !(FEEDBACK_ACTIONS as readonly string[]).includes(binding.action) ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Label className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Lamp shows</Label>
-                      <Select
-                        value={binding.lamp || NONE}
-                        onValueChange={(value) => write(ref, withLamp(binding, value === NONE ? undefined : value))}
-                      >
-                        <SelectTrigger className="h-8 w-[220px] text-xs" aria-label={`Lamp state for ${controlLabel(ref, layout)}`}>
-                          <SelectValue>{binding.lamp ? actionLabel(actionSpec(binding.lamp)) : 'No state (stays dark)'}</SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NONE}>No state (stays dark)</SelectItem>
-                          {lampOptions.map((option) => (
-                            <SelectItem key={option.id} value={option.id}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <span className="text-[10px] text-muted-foreground">This action has no state of its own; pick which OBS state its lamp follows.</span>
-                    </div>
-                    ) : null
+                    (() => {
+                      const ownState = (FEEDBACK_ACTIONS as readonly string[]).includes(binding.action)
+                      const lampLabel = ref.startsWith('key.') ? 'LED shows' : 'Lamp shows'
+                      const lampValue = binding.lamp || (ownState ? AUTO : NONE)
+                      return (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Label className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">{lampLabel}</Label>
+                          <Select
+                            value={lampValue}
+                            onValueChange={(value) => {
+                              // "Same as action" is the absence of an override; picking the action's own state is the same thing.
+                              const lamp = value === AUTO || value === NONE || value === binding.action ? undefined : value
+                              write(ref, withLamp(binding, lamp))
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-[240px] text-xs" aria-label={`${lampLabel} for ${controlLabel(ref, layout)}`}>
+                              <SelectValue>
+                                {binding.lamp
+                                  ? actionLabel(actionSpec(binding.lamp))
+                                  : ownState
+                                    ? `Same as action (${actionLabel(actionSpec(binding.action))})`
+                                    : 'No state (stays dark)'}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {ownState ? (
+                                <SelectItem value={AUTO}>Same as action ({actionLabel(actionSpec(binding.action))})</SelectItem>
+                              ) : (
+                                <SelectItem value={NONE}>No state (stays dark)</SelectItem>
+                              )}
+                              {lampOptions.map((option) => (
+                                <SelectItem key={option.id} value={option.id}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <span className="text-[10px] text-muted-foreground">Which OBS state this control shows. Defaults to the action&rsquo;s own state.</span>
+                        </div>
+                      )
+                    })()
                   ) : null}
                   {spec.note ? <p className="text-[10px] leading-snug text-muted-foreground">{spec.note}</p> : null}
                   {missing.length ? (

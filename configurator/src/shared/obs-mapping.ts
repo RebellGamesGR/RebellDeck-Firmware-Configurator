@@ -409,8 +409,9 @@ export function controlLabel(ref: string, layout: DeckLayout): string {
     return `Slave fader ${parsed.index - layout.masterFaders + 1}`
   }
   if (parsed.kind === 'button') return `Button ${parsed.index + 1}`
-  const cols = Math.max(layout.keypadCols, 1)
-  return `Keypad ${Math.floor(parsed.index / cols) + 1}-${(parsed.index % cols) + 1}`
+  // Plain sequential names: Keypad 1..16. Row/column names (1-1, 1-2) read as if the
+  // wiring order were the physical layout, which it need not be.
+  return `Keypad ${parsed.index + 1}`
 }
 
 export function controlKind(ref: string): ControlKind | null {

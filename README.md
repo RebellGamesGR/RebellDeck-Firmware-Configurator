@@ -279,9 +279,9 @@ A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the m
   `Replay Buffer · Replay Buffer Status` is lit while that output is active — read on connect
   (`GetStreamStatus`, `GetRecordStatus`, `GetReplayBufferStatus`) and then followed through
   `StreamStateChanged`, `RecordStateChanged` (paused included) and `ReplayBufferStateChanged`.
-  An action with no state of its own — `Save Replay Buffer`, a hotkey — can say which state its
-  lamp follows in the row's new **Lamp shows** selector, so a Save-replay key can still light
-  while the replay buffer is running.
+  Every bound key and button has an **LED shows** selector: it defaults to "Same as action" and
+  can be pointed at any of those six states, so a Save Replay Buffer key can still light while
+  the replay buffer is running. Keys are named **Keypad 1 to 16** (not row-column).
 - **Hotkeys carry their group.** `Hotkeys · Activate Predefined Hotkey` takes an optional
   Hotkey group, sent as `TriggerHotkeyByName`'s `contextName`.
 - **Volume events are seen, not painted.** `InputVolumeChanged` is subscribed and counted, but
