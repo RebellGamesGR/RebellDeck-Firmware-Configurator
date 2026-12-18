@@ -238,6 +238,12 @@ this order:
   does not download or install on its own (`autoDownload` and `autoInstallOnAppQuit` are both
   off). Full auto-update — download, verify, install — arrives with 3.0.
 
+And one thing parked behind all three: **moving off Electron to Tauri.** The window framework
+carries most of the installer's hundred megabytes, and Tauri would cut that to roughly ten with a
+faster start. It waits because the deck is reached through Web MIDI with sysex, which Linux's
+WebKit does not provide — so MIDI would have to move into Rust first. That is the same work the
+WebSocket path above needs, which is why the order matters: WebSocket control first, Tauri second.
+
 ## Schematics
 
 **Coming soon.** The panel layout, the wiring between the two boards and the LED supply will be
