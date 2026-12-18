@@ -7,6 +7,9 @@ import {
   RGB_MODES,
   VIEW_NAMES,
   FOCUS_VIEW_VALUE,
+  SETTINGS_COMMAND_NONE,
+  SETTINGS_COMMAND_SAVE,
+  SETTINGS_COMMAND_LOAD,
   readDeckSettings,
   sendDeckSettings,
   type DeckSettings,
@@ -34,6 +37,7 @@ const DEFAULTS: DeckSettings = {
   staticColor: '#4040ff',
   screenSleepMinutes: 0,
   presetSlot: 1,
+  command: SETTINGS_COMMAND_NONE,
 }
 
 type Source = 'deck' | 'sent' | 'defaults'
@@ -76,9 +80,12 @@ function Slider({
 export function DeckSettingsDialog({
   open,
   onClose,
+  presetNames = [],
 }: {
   open: boolean
   onClose: () => void
+  /** The four profile names from the configuration: the deck carries them, the app knows them. */
+  presetNames?: string[]
 }) {
   const [settings, setSettings] = useState<DeckSettings>(DEFAULTS)
   const [source, setSource] = useState<Source>('defaults')
@@ -114,6 +121,24 @@ export function DeckSettingsDialog({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
+
+  /** Save the values on screen into a profile, or load a profile over them. */
+  const profile = async (action: 'save' | 'load', slot: number) => {
+    setBusy('sending')
+    setStatus(null)
+    const result = await sendDeckSettings({
+      ...settings,
+      presetSlot: slot,
+      command: action === 'save' ? SETTINGS_COMMAND_SAVE : SETTINGS_COMMAND_LOAD,
+    })
+    setBusy(null)
+    if ('reason' in result) {
+      setStatus({ tone: 'error', text: result.reason })
+      return
+    }
+    setStatus({ tone: result.status === 0 ? 'ok' : 'error', text: result.message })
+    if (result.status === 0) setTimeout(() => void read(), 250)
+  }
 
   const send = async () => {
     setBusy('sending')
@@ -216,23 +241,30 @@ export function DeckSettingsDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-medium">Preset slot</Label>
-              <Select
-                value={String(settings.presetSlot)}
-                onValueChange={(value) => setSettings({ ...settings, presetSlot: Number(value) })}
-              >
-                <SelectTrigger className="h-8 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[1, 2, 3, 4].map((slot) => (
-                    <SelectItem key={slot} value={String(slot)}>
-                      Slot {slot}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="space-y-2 sm:col-span-2">
+              <Label className="text-xs font-medium">Profiles</Label>
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                Four profiles live on the deck. Load one to work on it, change anything above, then save
+                it back here — the same two steps as the deck&rsquo;s own menu.
+              </p>
+              <div className="space-y-1">
+                {[1, 2, 3, 4].map((slot) => {
+                  const inUse = settings.presetSlot === slot
+                  return (
+                    <div key={slot} className="flex items-center gap-2 rounded border border-border/60 px-2 py-1">
+                      <span className="w-6 shrink-0 text-[11px] text-muted-foreground">{slot}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs">
+                        {presetNames[slot - 1] || `Preset ${slot}`}
+                        {inUse ? <span className="ml-2 text-[10px] text-emerald-500">in use</span> : null}
+                      </span>
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" disabled={busy !== null}
+                        onClick={() => void profile('load', slot)}>Load</Button>
+                      <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]" disabled={busy !== null}
+                        onClick={() => void profile('save', slot)}>Save here</Button>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </div>
 

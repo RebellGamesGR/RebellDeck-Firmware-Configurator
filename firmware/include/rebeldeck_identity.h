@@ -36,8 +36,8 @@ inline constexpr uint8_t kCommandReply = 0x02;
 // beta 26 from beta 33 - and "is the version correct?" becomes a guess. A test compares
 // this against configurator/package.json, so the two cannot drift.
 inline constexpr uint8_t kFirmwareMajor = 2;
-inline constexpr uint8_t kFirmwareMinor = 7;
-inline constexpr uint8_t kFirmwarePatch = 2;
+inline constexpr uint8_t kFirmwareMinor = 8;
+inline constexpr uint8_t kFirmwarePatch = 0;
 
 // Manufacturer, vendor, command, version (3), contract, revision (4), flags (2).
 inline constexpr size_t kReplyPayload = 14;

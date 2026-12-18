@@ -71,23 +71,24 @@ const settings = {
   staticColor: '#ff0080',
   screenSleepMinutes: 0,
   presetSlot: 2,
+  command: 0,
 }
 
 const payload = lib.buildSettingsPayload(settings)
 assert.equal(payload.length, lib.SETTINGS_PAYLOAD_BYTES, 'a payload is as long as the firmware says')
 assert.deepEqual(
-  payload.slice(0, 12),
-  [5, 2, 50, 40, 60, 1, 20, 127, 0, 64, 0, 2],
-  'the values in the firmware order: colour channels, then sleep, then the preset slot',
+  payload.slice(0, 13),
+  [5, 2, 50, 40, 60, 1, 20, 127, 0, 64, 0, 2, 0],
+  'the values in the firmware order: colour channels, sleep, slot, then the command',
 )
 assert.equal(
-  payload[12],
-  payload.slice(0, 12).reduce((acc, byte) => acc ^ byte, 0) & 0x7f,
+  payload[13],
+  payload.slice(0, 13).reduce((acc, byte) => acc ^ byte, 0) & 0x7f,
   'the checksum is the XOR of the values',
 )
 
 const messages = lib.buildSettingsControls(settings)
-assert.equal(messages.length, 15, 'start, thirteen payload bytes and end')
+assert.equal(messages.length, 16, 'start, fourteen payload bytes and end')
 assert.deepEqual(messages[0], [0xbf, lib.SETTINGS_START_CONTROL, 0x7f], 'the frame starts with a marker')
 assert.deepEqual(messages[messages.length - 1], [0xbf, lib.SETTINGS_START_CONTROL, 0x00], 'and ends with one')
 for (const message of messages) {

@@ -27,7 +27,7 @@ export const SETTINGS_READ_CONTROL = 0x62
 export const SETTINGS_BYTE_CONTROL = 0x63
 export const SETTINGS_ACK_CONTROL = 0x64
 export const SETTINGS_CHANNEL = 15
-export const SETTINGS_PAYLOAD_BYTES = 13
+export const SETTINGS_PAYLOAD_BYTES = 14
 
 export type DeckSettings = {
   midiChannel: number
@@ -43,7 +43,14 @@ export type DeckSettings = {
   screenSleepMinutes: number
   /** Which of the four presets is in use: one to four. */
   presetSlot: number
+  /** What to do with that slot once the values are applied: 0 nothing, 1 save, 2 load. */
+  command: number
 }
+
+/** The two verbs the deck's own menu has for a profile. */
+export const SETTINGS_COMMAND_NONE = 0
+export const SETTINGS_COMMAND_SAVE = 1
+export const SETTINGS_COMMAND_LOAD = 2
 
 export const RGB_MODES = ['Off', 'Static', 'Effects', 'Ripple', 'OBS status', 'Wipe', 'Chase', 'Sparkle', 'Breath'] as const
 // Two pages remain: the six-channel mixer and the focus page for one channel.
@@ -97,6 +104,10 @@ export function settingsProblems(settings: DeckSettings): string[] {
     'Screen sleep must be 0-60 minutes; zero means never.',
   )
   add(settings.presetSlot >= 1 && settings.presetSlot <= 4, 'Preset slot must be 1-4.')
+  add(
+    settings.command >= 0 && settings.command <= SETTINGS_COMMAND_LOAD,
+    'A profile command must be nothing, save or load.',
+  )
   return problems
 }
 
@@ -137,6 +148,7 @@ export function buildSettingsPayload(settings: DeckSettings): number[] {
     b & 0x7f,
     settings.screenSleepMinutes & 0x7f,
     settings.presetSlot & 0x7f,
+    settings.command & 0x7f,
   ]
   payload.push(checksum(payload))
   return payload
@@ -157,6 +169,7 @@ export function decodeSettingsPayload(bytes: number[]): DeckSettings | null {
     staticColor: channelsToHex(data[7], data[8], data[9]),
     screenSleepMinutes: data[10],
     presetSlot: data[11] || 1,
+    command: data[12],
   }
 }
 

@@ -173,6 +173,23 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.8.0
+
+The four deck profiles are in the app now, and they can be edited from it.
+
+- **Deck settings has a Profiles list**: the four slots, by the names in your configuration, with
+  the one in use marked. Two buttons each: Load, and Save here.
+- **Load** asks the deck for that profile and the dialog refreshes to show what it holds — so
+  editing is: load a profile, change anything above, save it back. The same two steps as the
+  deck's own menu, without walking a menu with a knob.
+- **Save here** writes the values on screen into that slot and makes it the one in use, which is
+  exactly what the deck's Save Preset does.
+
+The settings frame carries the slot and now a command — nothing, save, or load — so the app can
+do both verbs over the same control changes. Thirteen values and a checksum.
+
+**Flash both boards.**
+
 ## What's New in v2.7.2
 
 The keypad map page, corrected — four faults the panel showed that the suite could not.

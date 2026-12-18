@@ -2370,7 +2370,11 @@ export default function App() {
 
       {showAbout && <UpdateDialog version={appVersion} onClose={() => setShowAbout(false)} />}
 
-      <DeckSettingsDialog open={deckSettingsOpen} onClose={() => setDeckSettingsOpen(false)} />
+      <DeckSettingsDialog
+        open={deckSettingsOpen}
+        onClose={() => setDeckSettingsOpen(false)}
+        presetNames={config.presets?.names ?? []}
+      />
 
       <PinEditorDialog
         open={pinEditorOpen}

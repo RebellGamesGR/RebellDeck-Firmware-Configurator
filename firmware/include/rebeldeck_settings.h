@@ -41,7 +41,7 @@ inline constexpr uint8_t kReadControl = 0x62;
 inline constexpr uint8_t kByteControl = 0x63;
 inline constexpr uint8_t kAckControl = 0x64;
 
-inline constexpr size_t kPayloadBytes = 13; // 12 values + checksum
+inline constexpr size_t kPayloadBytes = 14; // 13 values + checksum
 
 enum class Field : uint8_t {
 	MidiChannel = 0,
@@ -61,6 +61,16 @@ enum class Field : uint8_t {
 	ScreenSleepMinutes = 10,
 	// Which of the four presets is in use, one to four.
 	PresetSlot = 11,
+	// What to do with the slot once the values are applied: nothing, save the values into
+	// it, or load it. The deck's own menu has Save Preset and Load Preset; the app needs
+	// the same two verbs.
+	Command = 12,
+};
+
+enum class SettingsCommand : uint8_t {
+	None = 0,
+	SaveSlot = 1,
+	LoadSlot = 2,
 };
 
 enum class Result : uint8_t {
@@ -109,6 +119,8 @@ inline bool valid(const uint8_t *payload)
 	const uint8_t slot = payload[uint8_t(Field::PresetSlot)];
 	if (sleep > 60) return false;
 	if (slot < 1 || slot > 4) return false;
+	const uint8_t command = payload[uint8_t(Field::Command)];
+	if (command > uint8_t(SettingsCommand::LoadSlot)) return false;
 	return true;
 }
 

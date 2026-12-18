@@ -888,15 +888,23 @@ void MasterApp::handleSettingsWrite(const uint8_t *payload, size_t size)
 		return;
 	}
 
-	// A slot change replaces the preset the rest of this payload describes, so it happens
-	// first: the values that follow must land on the preset that is actually in use.
+	// The slot field says which of the four profiles the frame is about; the command says
+	// what to do with it. Loading replaces everything, so it happens first and the rest of
+	// the payload is ignored - the values in a load frame belong to the preset being left.
 	const uint8_t wantedSlot = uint8_t(payload[uint8_t(Field::PresetSlot)] - 1);
-	if (wantedSlot != presetStore_.data().lastPreset && wantedSlot < Config::kPresetCount) {
+	const SettingsCommand command = SettingsCommand(payload[uint8_t(Field::Command)]);
+	if (command == SettingsCommand::LoadSlot && wantedSlot < Config::kPresetCount) {
 		selectedPresetSlot_ = wantedSlot;
 		presetStore_.loadPreset(wantedSlot);
 		presetStore_.setLastPreset(wantedSlot);
+		presetStore_.data().reserved = payload[uint8_t(Field::ScreenSleepMinutes)];
 		applyCurrentPreset(true);
+		const bool loaded = presetStore_.save();
+		needsFullRedraw_ = true;
+		sendSettingsAck(uint8_t(loaded ? Result::Ok : Result::SaveFailed));
+		return;
 	}
+
 	presetStore_.data().reserved = payload[uint8_t(Field::ScreenSleepMinutes)];
 
 	PresetImage &preset = presetStore_.currentPreset();
@@ -921,6 +929,13 @@ void MasterApp::handleSettingsWrite(const uint8_t *payload, size_t size)
 	slaveCommand_.powerLimitPercent = preset.rgbPowerLimitPercent;
 	slaveCommand_.rgbMode = uint8_t(preset.rgbMode);
 	slaveCommand_.effectSpeed = preset.effectSpeed;
+	// Saving writes the values just applied into the chosen slot, and makes it the one in
+	// use: the same two things the deck's own Save Preset does.
+	if (command == SettingsCommand::SaveSlot && wantedSlot < Config::kPresetCount) {
+		presetStore_.data().presets[wantedSlot] = preset;
+		presetStore_.setLastPreset(wantedSlot);
+		selectedPresetSlot_ = wantedSlot;
+	}
 	const bool saved = presetStore_.save();
 	needsFullRedraw_ = true;
 	sendSettingsAck(uint8_t(saved ? Result::Ok : Result::SaveFailed));
@@ -944,6 +959,7 @@ void MasterApp::sendSettings()
 	payload[uint8_t(Field::ColorB)] = channel7(preset.staticColor & 0xFF);
 	payload[uint8_t(Field::ScreenSleepMinutes)] = presetStore_.data().reserved;
 	payload[uint8_t(Field::PresetSlot)] = uint8_t(presetStore_.data().lastPreset + 1);
+	payload[uint8_t(Field::Command)] = uint8_t(SettingsCommand::None);
 	payload[kPayloadBytes - 1] = checksum(payload);
 
 	// The marker restarts the host's buffer, so one lost message costs one reply. Queued
