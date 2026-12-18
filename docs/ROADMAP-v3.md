@@ -61,10 +61,12 @@ installed; it is simply not driving.
 ### Phases
 
 **A1 — transport, auth, discovery.** Speak the v5 protocol: hello, identify with challenge
-response, request and response with ids, event subscription. Find OBS without asking: read its
-websocket settings from the OBS profile on disk and connect with the password OBS itself wrote.
-Survive OBS restarting mid-show. *Deliverable:* a diagnostics panel reporting the OBS version, scene
-and source counts — or the exact reason it could not connect.
+response, request and response with ids, event subscription. OBS is on the same machine, so discovery
+is local: read its websocket settings from the OBS profile on disk and connect with the password OBS
+itself wrote. If the server is off, say how to turn it on — the app does not write into the user's
+OBS configuration. Survive OBS restarting mid-show. *Deliverable:* a diagnostics panel reporting the
+OBS version, scene and source counts, and the request types the connected OBS actually supports —
+or the exact reason it could not connect.
 
 **A2 — the mapping model, and two emitters.** A control's target is written once, transport-neutral:
 a source's volume, a mute, a scene, a filter, a transition, a replay buffer, a group. From that one
@@ -72,10 +74,20 @@ model the app renders **two outputs** — an obs-midi-mg profile for the MIDI pa
 for the WebSocket path — and shows both, so a user can see what each transport will do before
 choosing. Faders stay source volume in decibels on both.
 
+The model has to express all **79** entries the user's plugin exposes, not the four that a first
+demo needs: a target is a thing, a field of that thing, and a value shape. Those entries, and what
+WebSocket offers for each, are listed in [PLUGIN-PARITY.md](PLUGIN-PARITY.md) — with nine marked
+VERIFY, which A1's capability report settles at run time rather than by guesswork.
+
 **A3 — feedback, and who owns it.** Subscribe to mute, scene and volume events and drive the six
 lamps, the sixteen pixels and the mixer screen from them — in WebSocket mode. In MIDI mode the
 plugin keeps doing exactly what it does today, unchanged. Switching modes stops the other driver's
 feedback rather than layering it.
+
+One open question sits inside this phase: the user's plugin build has a **Scene status change**
+output that stock obs-midi-mg does not, and it is what makes the lamps behave the way they do now.
+What it reports has to be asked before the WebSocket feedback is designed, because the answer
+decides whether per-key colours can follow scene state or only mute and volume.
 
 **A4 — equivalence and migration.** Import an obs-midi-mg profile into the neutral model and render
 it straight back out, so an existing setup can be edited once and then used either way. Report
@@ -223,8 +235,14 @@ D runs throughout and is never the reason a milestone slips.
 | 3 | Where the bridge runs | **The app, in the system tray** — one process, window closed, bridge alive | A5 is tray work, not a service: simpler, and one fewer failure mode |
 | 4 | Keypad colours | **Per key, chosen by the user**, exactly as now | The editor stays; each key's base and active colour follow the state it names |
 | 5 | macOS | **Available, as a Hackintosh** | C1 keeps the build of record on a real runner; C3 has a tester, with its caveats written down |
+| 6 | Where OBS runs | **The same machine as the app** | A1 is local-only: no host field, no remote auth. The setting exists but stays unshown until someone needs it |
+| 7 | OBS's WebSocket switched off | **Ask the user**, never edit their OBS config | A1 detects it and shows the steps; the app does not write into `obs-studio` |
+| 8 | Feature scope | **Parity with the user's own plugin build** — 79 entries | A2's model is shaped for the whole list, not four targets; the list is `docs/PLUGIN-PARITY.md` |
+| 9 | Both drivers installed | **Warn, and ask which one to use** | The mode switch is a question with a consequence explained, not a silent preference |
+| 10 | The encoder | **Deck control only** — never an OBS target | Nothing to map; it keeps walking the deck's own screens |
 
-Three of these make the release smaller: no signing work, no second binary, no new colour model.
+Three of these make the release smaller: no signing work, no second binary, no new colour model. The
+rest shape A1 and A2 before the first line of code exists.
 
 ---
 
