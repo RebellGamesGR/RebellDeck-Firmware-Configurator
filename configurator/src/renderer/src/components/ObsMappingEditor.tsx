@@ -196,10 +196,11 @@ export function ObsMappingEditor({
                     }}
                   >
                     <SelectTrigger className="h-8 text-xs" aria-label={`Action for ${controlLabel(ref, layout)}`}>
-                      <SelectValue>{spec ? actionLabel(spec) : 'Not bound'}</SelectValue>
+                      <SelectValue>{binding?.action === 'none.action' ? 'No action (LED only)' : spec ? actionLabel(spec) : 'Not bound'}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NONE}>Not bound</SelectItem>
+                      {hasLed ? <SelectItem value="none.action">No action (LED only)</SelectItem> : null}
                       {actions.map((action) => (
                         <SelectItem key={action.id} value={action.id}>
                           {actionLabel(action)}
@@ -233,7 +234,11 @@ export function ObsMappingEditor({
                     suggestions={suggestions}
                     onChange={(target) => write(ref, tidy({ ...binding, target }))}
                   />
-                  {spec.note ? <p className="text-[10px] leading-snug text-muted-foreground">{spec.note}</p> : null}
+                  {binding.action === 'none.action' ? (
+                    <p className="text-[10px] leading-snug text-muted-foreground">No action on press — this control only shows its LED.</p>
+                  ) : spec.note ? (
+                    <p className="text-[10px] leading-snug text-muted-foreground">{spec.note}</p>
+                  ) : null}
                   {missing.length ? (
                     <p className="flex items-center gap-1.5 text-[10px] text-amber-500">
                       <AlertTriangle className="h-3 w-3" />

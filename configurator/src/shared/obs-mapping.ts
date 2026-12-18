@@ -783,6 +783,8 @@ export function planBinding(
   if (!binding) return { requests: [], skipped: 'unbound' }
   const spec = actionSpec(binding.action)
   if (!spec) return { requests: [], skipped: 'unknown action' }
+  // A key or button can be bound with no action at all when only its LED is wanted.
+  if (spec.id === 'none.action') return { requests: [], skipped: 'no action: LED only' }
   if (spec.support !== 'bridge') return { requests: [], skipped: spec.support === 'none' ? 'not reachable over WebSocket' : `handled as ${spec.support}` }
   const missing = incompleteFields(spec, binding.target)
   if (missing.length) return { requests: [], skipped: `target incomplete: ${missing.join(', ')}` }

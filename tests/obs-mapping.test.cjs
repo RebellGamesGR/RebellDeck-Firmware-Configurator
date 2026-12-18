@@ -210,6 +210,12 @@ async function main() {
     for (const [action, led] of Object.entries(M.DEFAULT_LED)) {
       assert.ok(M.ledStateSpec(led), `default LED for ${action} (${led}) is a real LED state`)
     }
+    // LED-only control: no action, the LED still shows a state; pressing it sends nothing.
+    const ledOnly = { control: 'key.10', action: 'none.action', lamp: 'scenes.statusChange', lampTarget: { name: 'Game' } }
+    assert.strictEqual(M.ledStateOf(ledOnly), 'scenes.statusChange', 'an LED-only binding still shows its state')
+    assert.strictEqual(M.planBinding({ bindings: [ledOnly] }, 'key.10', 127).requests.length, 0, 'and its press sends no request')
+    assert.strictEqual(M.planBinding({ bindings: [ledOnly] }, 'key.10', 127).skipped, 'no action: LED only')
+    assert.strictEqual(M.normaliseObsMapping({ bindings: [ledOnly] }).bindings.length, 1, 'none.action is a valid action id')
   }
 
   let plan = M.planBinding(mapping, 'fader.0', 64)
