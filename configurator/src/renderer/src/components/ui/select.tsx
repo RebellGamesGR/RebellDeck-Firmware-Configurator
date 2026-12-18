@@ -10,7 +10,32 @@ const SelectContext = React.createContext<{
   open: boolean
   setOpen: (open: boolean) => void
   disabled?: boolean
+  /** What each value is called. The trigger shows the name, never the raw value. */
+  labels: Record<string, string>
 } | null>(null)
+
+/** The text of a SelectItem's children, whatever shape they arrived in. */
+function labelText(node: React.ReactNode): string | null {
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) {
+    const parts = node.map(labelText)
+    return parts.every((part) => part !== null) ? parts.join("") : null
+  }
+  return null
+}
+
+/** Every SelectItem below `node`, so the trigger can show a name for its value. */
+function collectLabels(node: React.ReactNode, out: Record<string, string>) {
+  React.Children.forEach(node, (child) => {
+    if (!React.isValidElement(child)) return
+    const props = child.props as { value?: string; children?: React.ReactNode }
+    if (child.type === SelectItem && props.value !== undefined) {
+      const text = labelText(props.children)
+      if (text !== null) out[String(props.value)] = text
+    }
+    if (props.children !== undefined) collectLabels(props.children, out)
+  })
+}
 
 function useSelectContext() {
   const context = React.useContext(SelectContext)
@@ -30,9 +55,15 @@ interface SelectProps extends React.HTMLAttributes<HTMLDivElement> {
 const Select = React.forwardRef<HTMLDivElement, SelectProps>(
   ({ value, onValueChange, disabled, children, className, ...props }, ref) => {
     const [open, setOpen] = React.useState(false)
+    // Memoised on the children, which are static in every call site here.
+    const labels = React.useMemo(() => {
+      const out: Record<string, string> = {}
+      collectLabels(children, out)
+      return out
+    }, [children])
 
     return (
-      <SelectContext.Provider value={{ value, onValueChange, open, setOpen, disabled }}>
+      <SelectContext.Provider value={{ value, onValueChange, open, setOpen, disabled, labels }}>
         <div
           ref={ref}
           className={cn("relative inline-block w-full", className)}
@@ -81,7 +112,7 @@ interface SelectValueProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 const SelectValue = React.forwardRef<HTMLSpanElement, SelectValueProps>(
   ({ className, children, placeholder, ...props }, ref) => {
-    const { value } = useSelectContext()
+    const { value, labels } = useSelectContext()
 
     return (
       <span
@@ -89,7 +120,7 @@ const SelectValue = React.forwardRef<HTMLSpanElement, SelectValueProps>(
         className={cn("line-clamp-1", className)}
         {...props}
       >
-        {children ?? value ?? placeholder}
+        {children ?? labels[value] ?? placeholder ?? value}
       </span>
     )
   }

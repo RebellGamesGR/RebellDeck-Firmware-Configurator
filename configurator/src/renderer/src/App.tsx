@@ -47,6 +47,7 @@ const ARCHITECTURES = [
 // The config shape and its defaults live in ./lib/default-config so the export
 // script that produces contract/default-configs can share one definition.
 import { ARCH_IDS, createDefaultConfig } from './lib/default-config'
+import { saveText, filenameStem } from './lib/download'
 import type { ArchitectureId, BaseConfig, BoardComponents, Config, MasterConfig, SlaveConfig } from './lib/default-config'
 export type { Config, ArchitectureId }
 
@@ -1101,7 +1102,7 @@ export default function App() {
                   <p className="text-xs text-muted-foreground leading-relaxed mt-2">{a.desc}</p>
                   <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground mt-3 pt-2 border-t border-border/40 w-full">
                     <span className="flex items-center gap-1"><Microchip className="h-3.5 w-3.5" />{a.chips}</span>
-                    <span>\u2022</span>
+                    <span aria-hidden="true">{'·'}</span>
                     <span className="flex items-center gap-1"><LayoutDashboard className="h-3.5 w-3.5" />{a.boardCount} Board{a.boardCount > 1 ? 's' : ''}</span>
                   </div>
                 </Button>
@@ -2467,16 +2468,12 @@ export default function App() {
             </div>
 
             {/* Bottom Controls Bar */}
-            <div className="p-4 border-t border-border bg-card/60 backdrop-blur-sm flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => {
-                  const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' })
-                  const url = URL.createObjectURL(blob)
-                  const a = document.createElement('a')
-                  a.href = url
-                  a.download = `${config.metadata.name || 'rebelldeck_config'}.json`
-                  a.click()
-                  URL.revokeObjectURL(url)
+            <div className="p-4 border-t border-border bg-card/60 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => { void saveText(
+                    `${filenameStem(config.metadata.name, 'rebelldeck_config')}.json`,
+                    JSON.stringify(config, null, 2),
+                  )
                 }}><FileJson className="h-3.5 w-3.5 mr-1.5" />Export</Button>
                 <Button variant="outline" size="sm" onClick={() => {
                   const input = document.createElement('input')
@@ -2507,25 +2504,16 @@ export default function App() {
                   }
                   input.click()
                 }}><FolderOpen className="h-3.5 w-3.5 mr-1.5" />Import</Button>
-                <Button variant="outline" size="sm" title="Open a printable wiring sheet" onClick={() => {
-                  const html = buildWiringSheet(config)
-                  const blob = new Blob([html], { type: 'text/html' })
-                  const url = URL.createObjectURL(blob)
-                  const a = document.createElement('a')
-                  a.href = url
-                  a.download = `${(config.metadata.name || 'rebelldeck').replace(/\s+/g, '_')}_wiring.html`
-                  a.click()
-                  URL.revokeObjectURL(url)
+                <Button variant="outline" size="sm" title="Open a printable wiring sheet" onClick={() => { void saveText(
+                    `${filenameStem(config.metadata.name, 'rebelldeck')}_wiring.html`,
+                    buildWiringSheet(config),
+                    'text/html',
+                  )
                 }}><Grid3X3 className="h-3.5 w-3.5 mr-1.5" />Wiring</Button>
-                <Button variant="outline" size="sm" title="Export an obs-midi-mg profile: every control is bound; faders drive volume once you pick a source, buttons wait for a scene or source" onClick={() => {
-                  const json = JSON.stringify(buildObsProfile(config), null, 2)
-                  const blob = new Blob([json], { type: 'application/json' })
-                  const url = URL.createObjectURL(blob)
-                  const a = document.createElement('a')
-                  a.href = url
-                  a.download = `${(config.metadata.name || 'rebelldeck').replace(/\s+/g, '_')}_obs-midi-mg.json`
-                  a.click()
-                  URL.revokeObjectURL(url)
+                <Button variant="outline" size="sm" title="Export an obs-midi-mg profile: every control is bound; faders drive volume once you pick a source, buttons wait for a scene or source" onClick={() => { void saveText(
+                    `${filenameStem(config.metadata.name, 'rebelldeck')}_obs-midi-mg.json`,
+                    JSON.stringify(buildObsProfile(config), null, 2),
+                  )
                 }}><Radio className="h-3.5 w-3.5 mr-1.5" />OBS</Button>
                 <Button variant="outline" size="sm" onClick={undo} title="Undo (Ctrl+Z)">
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -2548,7 +2536,7 @@ export default function App() {
                 </Button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
                 {step > 0 && (
                   <Button variant="outline" size="sm" onClick={goBack} className="gap-1.5">
                     <ArrowLeft className="h-3.5 w-3.5" />Back
