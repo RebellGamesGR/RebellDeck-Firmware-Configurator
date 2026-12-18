@@ -81,9 +81,15 @@ feedback rather than layering it.
 it straight back out, so an existing setup can be edited once and then used either way. Report
 honestly what could not be mapped: filters, transitions and plugin-specific actions.
 
-**A5 — running it.** Two modes for the bridge: inside the app for a first setup, and as a small
-background service so the deck works with the window closed. Service mode is opt-in, per user, with
-autostart, and the app says plainly whether it is running. MIDI mode needs neither.
+**A5 — running it, from the tray.** The bridge is the app itself, and the app lives in the system
+tray: closing the window hides it, and the deck keeps working. One process, one thing to install,
+one place to see whether it is connected. The tray menu carries the status line, the transport in
+use, a way to open the window, and a real Quit. Autostart at login is opt-in.
+
+**A0 — the first run asks.** A new install is asked which transport to use — MIDI through
+obs-midi-mg, or WebSocket direct — with a *remember this* box that makes the choice stick, and the
+same switch in Deck settings for later. Nothing is guessed: an install that never answered shows the
+question again rather than picking for the user.
 
 ### Acceptance
 
@@ -101,11 +107,15 @@ not download or install. Finishing it means download, verify, install, and a way
 
 - **B1 — install in place**, Windows NSIS and Linux AppImage and deb. The portable build stays
   manual on purpose: it lives on a stick and must never touch itself.
-- **B2 — signing.** Without a Windows code-signing certificate every installer and every update
-  shows SmartScreen, which teaches users to click through warnings. Decide: buy a certificate, use
-  Azure Trusted Signing, or ship unsigned and say so plainly. **This is a decision, not a task.**
-- **B3 — release plumbing.** Per-arch feed, release notes in the dialog, a changelog link, and a
-  channel so a bad build can be pulled for new users without deleting the release.
+- **B2 — unsigned, and honest about it.** No certificate for 3.0: an OV certificate costs more per
+  year than this project earns, so every download is unsigned, SmartScreen warns once per version,
+  and the app says so plainly — in the update dialog and in the README — instead of leaving the user
+  to wonder. What replaces a signature is provable provenance: a published SHA256 for every asset,
+  and builds that come from the tagged commit in CI, so anyone can compare the file they downloaded
+  with the file that was built.
+- **B3 — release plumbing.** Per-arch feed, release notes in the dialog, a changelog link, a
+  channel so a bad build can be pulled for new users without deleting the release, and the checksum
+  file as a first-class asset.
 - **B4 — safety.** Keep the previous installer, and if a newly installed build fails to start
   twice, offer the previous version in the update dialog rather than leaving the user to find a
   download page.
@@ -122,14 +132,18 @@ a deliberately broken build rolls back to the previous one without the user edit
 The app is Electron and the firmware is PlatformIO, so macOS is a target and a QA problem rather
 than a rewrite.
 
-- **C1 — build and sign-notarise nothing.** arm64 and x64 dmg, unsigned, with the documented
-  right-click-open path, and a CI job on a macOS runner that proves the bundle is built from the
-  current source.
+- **C1 — build unsigned, on a real macOS runner.** arm64 and x64 dmg, with the right-click-open
+  path documented. The build of record runs on GitHub's macOS runner so it is reproducible from the
+  tagged commit; a self-hosted runner on the user's own machine is the option for repeat builds
+  without spending minutes.
 - **C2 — flashing.** UF2 copy to `/Volumes/RPI-RP2` (the mechanism already exists for Windows
   drives), PlatformIO under macOS with a python3 that exists on a clean machine, and serial
   permission notes for the identity read.
-- **C3 — a tester.** This cannot be verified on the development machine. It needs one person with a
-  Mac, a deck and a cable, and a checklist of ten minutes of work.
+- **C3 — the tester exists.** A Hackintosh, which is macOS in userland and kernel extensions both,
+  so Electron, PlatformIO and the USB stack behave as they do on Apple hardware with one caveat:
+  GPU and power management are less predictable, and a failure there is the machine, not the app. It
+  cannot be the runner of record, but it is the only honest way to answer "does it launch and flash
+  on a Mac" before release.
 
 ### Acceptance
 
@@ -152,11 +166,12 @@ boards, reads the identity back, and the deck appears to OBS through the new Web
 
 ## Sequence
 
-1. **Milestone 1 — the bridge speaks.** A1 and A2. A deck that sets volume and mutes a source over
-   WebSocket, in the app — and the same mapping exporting both files, so the MIDI path is provably
-   untouched.
+1. **Milestone 1 — the bridge speaks.** A0, A1 and A2. A first run that asks which transport to use,
+   a deck that sets volume and mutes a source over WebSocket, and the same mapping exporting both
+   files so the MIDI path is provably untouched.
 2. **Milestone 2 — the bridge behaves.** A3 and A5. Lamps follow OBS in WebSocket mode, still follow
-   the plugin in MIDI mode, the service runs without the window, reconnect is boring.
+   the plugin in MIDI mode, the app hides in the tray and keeps the deck working with the window
+   closed, reconnect is boring.
 3. **Milestone 3 — equivalence and release.** A4, then B. An existing profile can be edited once and
    used either way, and the app maintains itself.
 4. **Milestone 4 — the third platform.** C, with a tester in the loop from the start.
@@ -167,12 +182,13 @@ D runs throughout and is never the reason a milestone slips.
 
 | Item | Size | Note |
 | --- | --- | --- |
+| A0 the first-run question | small | A dialog, a stored preference, and a switch in settings |
 | A1 transport and discovery | medium | Protocol is documented; auth and reconnect are the fiddly parts |
 | A2 mapping model and two emitters | medium to large | Touches the schema, the wizard, and both exports |
 | A3 feedback | small | Event subscription plus the existing lamp paths |
 | A4 equivalence and migration | medium | Depends how much of a profile can be translated honestly |
-| A5 service mode | medium | Packaging, autostart, and a second thing that can fail |
-| B auto-update | small | Mostly plumbing, plus the signing decision |
+| A5 tray mode | small to medium | Tray icon and menu per platform; the Linux tray is the awkward one |
+| B auto-update | small | Mostly plumbing; unsigned updates need no certificate work |
 | C macOS | medium | Little code, a lot of not-being-able-to-test |
 | D hardening | small, in pieces | — |
 
@@ -184,8 +200,10 @@ D runs throughout and is never the reason a milestone slips.
   capability at connect, and never assume a request exists.
 - **Migration is the feature.** Users who have a working obs-midi-mg setup will not switch for
   elegance. If A4 is weak, A is a second option rather than a replacement.
-- **Unsigned software.** Auto-update without signing trains users to ignore warnings; the decision
-  in B2 should be made before B1 ships.
+- **Unsigned software, accepted.** Auto-update without a signature trains users to click through
+  warnings, and that cost is paid on purpose. Checksums and reproducible builds mitigate it without
+  curing it; if SmartScreen starts generating support questions, Trusted Signing is cheap enough to
+  revisit in 3.1.
 - **A service is a new failure mode.** Two processes that must both be running is worse than one,
   so service mode has to be invisible when it works and loud when it does not.
 - **Two transports can drift.** An export that renders from a shared model is only as good as the
@@ -196,17 +214,35 @@ D runs throughout and is never the reason a milestone slips.
 
 ---
 
-## Decisions wanted before work starts
+## Decisions taken
 
-1. **Windows signing:** buy a certificate, use Azure Trusted Signing, or ship unsigned with a
-   warning? Everything in B depends on the answer.
-2. **Which mode a new install starts in:** MIDI through the plugin, because it is the proven path, or
-   WebSocket, because it is the point of the release? Either way both are offered.
-3. **Bridge default:** service running in the background, or only while the app is open? The first
-   is what a live show needs; the second is simpler to explain.
-4. **Keypad colours:** keep the per-key base and active colours and map them to source states, or
-   move to a colour per scene? The current editor assumes the first.
-5. **macOS:** is there a Mac available to test on, or does this wait until there is?
+| # | Question | Answer | What it changes |
+| --- | --- | --- | --- |
+| 1 | Windows signing | **None for 3.0** — a certificate costs more than it earns right now | B ships unsigned, with published checksums and a stated warning; see B2 |
+| 2 | Which transport a new install uses | **Asked on first run**, remembered if the user asks, changeable in settings | New A0; the transport is a setting, never a guess |
+| 3 | Where the bridge runs | **The app, in the system tray** — one process, window closed, bridge alive | A5 is tray work, not a service: simpler, and one fewer failure mode |
+| 4 | Keypad colours | **Per key, chosen by the user**, exactly as now | The editor stays; each key's base and active colour follow the state it names |
+| 5 | macOS | **Available, as a Hackintosh** | C1 keeps the build of record on a real runner; C3 has a tester, with its caveats written down |
+
+Three of these make the release smaller: no signing work, no second binary, no new colour model.
+
+---
+
+## What access would help, and what it changes
+
+Two machines were offered — the Mac and a Linux box — and both are useful in different ways.
+
+- **The Linux box, as a self-hosted runner.** The AppImage and deb are built on Ubuntu in CI today,
+  a few hosted minutes each run. A runner registered on that machine with the label
+  `self-hosted-linux` turns those into local builds: faster, free, and it can also run the firmware
+  host suites under a real Linux toolchain instead of only under Windows. Needed: either SSH access
+  to install and register it, or a runner registration token and four commands run by hand.
+- **The Mac, as a hardware-in-the-loop tester.** A Hackintosh cannot be the build of record, but it
+  answers the questions no runner can: does the dmg launch, does PlatformIO find a toolchain, does
+  flashing over `/Volumes/RPI-RP2` work, does the deck appear to OBS through the new path. Needed: a
+  build for that arch, a deck, and ten minutes with someone at the keyboard.
+- **Nothing is blocked while waiting.** A0, A1, A2, A3, B and D proceed without either machine. Only
+  C3 and the firmware-on-Linux check wait for access, and neither is on the critical path.
 
 ---
 

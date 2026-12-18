@@ -227,13 +227,14 @@ positions, button states, which board answered, and the version running.
 ## Roadmap — what is deliberately not in version 2
 
 Version two is the stable, supported release. Three things are agreed and deferred to 3.0, in
-this order — and the full plan, with milestones, acceptance criteria and the five decisions it needs
-from you, is in [docs/ROADMAP-v3.md](docs/ROADMAP-v3.md):
+this order — and the full plan, with milestones, acceptance criteria and the decisions already taken,
+is in [docs/ROADMAP-v3.md](docs/ROADMAP-v3.md):
 
 - **WebSocket control — as a second path, not a replacement.** Today the deck reaches OBS through
   obs-midi-mg, and that keeps working exactly as it does now. A WebSocket path, the same one OBS
   itself speaks, is added alongside it, driven by the same mapping, so a user may install no plugin
-  at all — or keep the one they have.
+  at all — or keep the one they have. A new install is asked which it wants, and the app will stay
+  in the system tray so the deck keeps working with the window closed.
 - **An unsigned macOS build.** Windows and Linux ship today; macOS needs its own target and a
   signing story, and it is the piece that cannot be tested on the development machine.
 - **Auto-update.** The app checks the release feed at startup and offers the new version; it
