@@ -1327,6 +1327,11 @@ export default function App() {
             <FormGrid>
               <NumberInput label="Fader Count" value={m.faders.count} onChange={(v) => updateConfig('master.faders.count', v)} min={0} max={8} />
               <NumberInput label="ADC Resolution (bits)" value={m.faders.adc_bits} onChange={(v) => updateConfig('master.faders.adc_bits', v)} min={8} max={16} step={2} />
+              <NumberInput label="Min Raw ADC" value={m.faders.calibration.min_raw} onChange={(v) => updateConfig('master.faders.calibration.min_raw', v)} min={0} max={65535} />
+              <NumberInput label="Max Raw ADC" value={m.faders.calibration.max_raw} onChange={(v) => updateConfig('master.faders.calibration.max_raw', v)} min={0} max={65535} />
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
+                The raw reading at the bottom and the top of the travel. The build maps that span onto the full 0 to 127 range, so a fader that reads 64 at the bottom and 4030 at the top uses all of its travel.
+              </p>
               
               {/* Pin Grid for Fader Pins - REPLACED comma input */}
               <PinGrid
@@ -1364,10 +1369,6 @@ export default function App() {
                   Set per fader. An inverted fader reads 127 with the slider at the bottom, so the travel your hand makes is the travel that is reported.
                 </p>
               </div>
-
-              
-              <NumberInput label="Min Raw ADC Value" value={m.faders.calibration.min_raw} onChange={(v) => updateConfig('master.faders.calibration.min_raw', v)} min={0} max={65535} />
-              <NumberInput label="Max Raw ADC Value" value={m.faders.calibration.max_raw} onChange={(v) => updateConfig('master.faders.calibration.max_raw', v)} min={0} max={65535} />
             </FormGrid>
 
             {/* Noise Filter / Capacitor Options - NEW */}
@@ -1567,7 +1568,12 @@ export default function App() {
           <StepContent title="Slave Faders Config" icon={SlidersHorizontal} description="ADC analog channels for faders on Slave Board">
             <FormGrid>
               <NumberInput label="Fader Count" value={s.faders.count} onChange={(v) => updateConfig('slave.faders.count', v)} min={0} max={8} />
-              <NumberInput label="ADC Bits" value={s.faders.adc_bits} onChange={(v) => updateConfig('slave.faders.adc_bits', v)} min={8} max={16} step={2} />
+              <NumberInput label="ADC Resolution (bits)" value={s.faders.adc_bits} onChange={(v) => updateConfig('slave.faders.adc_bits', v)} min={8} max={16} step={2} />
+              <NumberInput label="Min Raw ADC" value={s.faders.calibration.min_raw} onChange={(v) => updateConfig('slave.faders.calibration.min_raw', v)} min={0} max={65535} />
+              <NumberInput label="Max Raw ADC" value={s.faders.calibration.max_raw} onChange={(v) => updateConfig('slave.faders.calibration.max_raw', v)} min={0} max={65535} />
+              <p className="sm:col-span-2 text-xs text-muted-foreground">
+                The raw reading at the bottom and the top of the travel. The build maps that span onto the full 0 to 127 range, so a fader that reads 64 at the bottom and 4030 at the top uses all of its travel.
+              </p>
               
               {/* Pin Grid for Fader Pins - REPLACED comma input */}
               <PinGrid
@@ -1605,10 +1611,6 @@ export default function App() {
                   Set per fader. An inverted fader reads 127 with the slider at the bottom, so the travel your hand makes is the travel that is reported.
                 </p>
               </div>
-
-              
-              <NumberInput label="Cal Min" value={s.faders.calibration.min_raw} onChange={(v) => updateConfig('slave.faders.calibration.min_raw', v)} min={0} max={65535} />
-              <NumberInput label="Cal Max" value={s.faders.calibration.max_raw} onChange={(v) => updateConfig('slave.faders.calibration.max_raw', v)} min={0} max={65535} />
             </FormGrid>
 
             {/* Noise Filter / Capacitor Options - NEW */}

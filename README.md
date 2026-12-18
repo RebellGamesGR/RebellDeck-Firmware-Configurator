@@ -256,6 +256,21 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v2.8.2
+
+Two steps tidied, nothing else touched.
+
+- **The fader calibration sits with the ADC settings.** Min Raw ADC and Max Raw ADC were at the bottom
+  of both fader steps, below the pin grid and the invert section, which put two numbers that describe
+  the ADC as far from the ADC fields as the page allowed. They now follow ADC Resolution directly, in
+  a two-by-two block, with one line saying what the span does — the build maps it onto the full 0 to
+  127 range.
+- **The two boards now use the same words.** The slave step called its ADC field *ADC Bits* and its
+  calibration *Cal Min* and *Cal Max* while the master said *ADC Resolution (bits)*, *Min Raw ADC* and
+  *Max Raw ADC*. Same fields, same names, either board.
+
+**Nothing to flash** — this is the window only.
+
 ## What's New in v2.8.1
 
 A pass over the window with the app open and the panel inspected, rather than over the code. Four
