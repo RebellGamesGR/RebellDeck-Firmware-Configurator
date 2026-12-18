@@ -304,8 +304,15 @@ export interface ObsSnapshot {
     availableRequests: string[]
     fetchedAt: number
   }
-  scenes: null | { count: number; names: string[]; programScene: string | null; programSceneItems: number | null }
-  sources: null | { count: number; items: Array<{ name: string; kind: string }> }
+  scenes: null | {
+    count: number
+    names: string[]
+    /** scene name → scene UUID, which is what obs-midi-mg matches a scene on */
+    uuids: Record<string, string>
+    programScene: string | null
+    programSceneItems: number | null
+  }
+  sources: null | { count: number; items: Array<{ name: string; kind: string; uuid: string }> }
   events: { total: number; last: null | { type: string; at: number }; counts: Record<string, number> }
   requests: { nextId: number; sent: number; matched: number; unmatched: number; pending: number; numericIdsEchoed: number }
   updatedAt: number

@@ -15,6 +15,8 @@ import {
 } from '../shared/obs-transport'
 import type { ObsSnapshot } from '../shared/obs-transport'
 import { ObsService } from './obs-service'
+import { ObsBridge } from './obs-bridge'
+import { normaliseObsMapping } from '../shared/obs-mapping'
 import { autoUpdater } from 'electron-updater'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -158,6 +160,7 @@ let existingInstall = false
 let existingInstallMarkerName: string | null = null
 let transportSettings: TransportSettings = { transport: null, remembered: false }
 let obsService: ObsService | null = null
+let obsBridge: ObsBridge | null = null
 let obsStatus: ObsSnapshot | null = null
 
 function transportInfo(): TransportInfo {
@@ -300,6 +303,11 @@ app.whenReady().then(() => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('obs:status', snapshot)
   })
   obsStatus = obsService.getSnapshot()
+  obsBridge = new ObsBridge({
+    send: (requestType, requestData) => (obsService ? obsService.send(requestType, requestData) : Promise.resolve({ ok: false, code: -1, comment: 'no OBS service' })),
+    getConnected: () => Boolean(obsService && obsService.isConnected()),
+    log: (line) => console.log(line),
+  })
   createWindow()
   installMenu()
   setupUpdater()
@@ -565,3 +573,18 @@ ipcMain.handle('obs:refresh', async () => {
   if (!obsService) return obsStatus
   return obsService.refresh()
 })
+
+// A2 — the bridge: the renderer pushes the active mapping and forwards the deck's
+// control messages (it is the side that owns Web MIDI); the plan and the requests
+// live here, next to the connection.
+ipcMain.handle('bridge:configure', (_, mapping) => {
+  if (!obsBridge) return null
+  return obsBridge.setMapping(normaliseObsMapping(mapping))
+})
+
+ipcMain.handle('bridge:deck', async (_, control, value) => {
+  if (!obsBridge) return { control: String(control), sent: 0, skipped: 'bridge not ready', ok: false }
+  return obsBridge.handle(control, value)
+})
+
+ipcMain.handle('bridge:status', () => (obsBridge ? obsBridge.getStatus() : null))

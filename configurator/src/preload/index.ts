@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { TransportInfo, TransportMode, ObsSnapshot } from '../shared/obs-transport'
+import type { BridgeStatus } from '../shared/obs-mapping'
 
 contextBridge.exposeInMainWorld('electron', {
   dialog: {
@@ -68,6 +69,13 @@ contextBridge.exposeInMainWorld('electron', {
     },
   },
   // A1 — the OBS WebSocket link, owned by the main process.
+  // A2 — the bridge: the renderer hands over the active mapping and the deck's
+  // control messages (Web MIDI lives in the page); main plans and sends the requests.
+  bridge: {
+    configure: (mapping: unknown) => ipcRenderer.invoke('bridge:configure', mapping),
+    deck: (control: string, value: number) => ipcRenderer.invoke('bridge:deck', control, value),
+    status: () => ipcRenderer.invoke('bridge:status'),
+  },
   obs: {
     status: () => ipcRenderer.invoke('obs:status'),
     refresh: () => ipcRenderer.invoke('obs:refresh'),
@@ -151,6 +159,11 @@ declare global {
         status: () => Promise<ObsSnapshot | null>
         refresh: () => Promise<ObsSnapshot | null>
         onStatus: (callback: (snapshot: ObsSnapshot) => void) => () => void
+      }
+      bridge: {
+        configure: (mapping: unknown) => Promise<BridgeStatus | null>
+        deck: (control: string, value: number) => Promise<{ control: string; sent: number; skipped: string | null; ok: boolean }>
+        status: () => Promise<BridgeStatus | null>
       }
     }
   }

@@ -9,6 +9,7 @@ import {
   type ObsSnapshot,
   type TransportInfo,
 } from '../../../shared/obs-transport'
+import type { BridgeStatus } from '../../../shared/obs-mapping'
 
 /**
  * A1's deliverable: the OBS link diagnostics.
@@ -89,6 +90,7 @@ export function ObsDiagnosticsDialog({
   transport: TransportInfo | null
 }) {
   const [snapshot, setSnapshot] = useState<ObsSnapshot | null>(null)
+  const [bridge, setBridge] = useState<BridgeStatus | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [filter, setFilter] = useState('')
 
@@ -96,6 +98,8 @@ export function ObsDiagnosticsDialog({
     try {
       const current = await window.electron.obs.status()
       if (current) setSnapshot(current)
+      const status = await window.electron.bridge.status()
+      if (status) setBridge(status)
     } catch {
       /* older preload: the panel stays empty rather than throwing */
     }
@@ -132,6 +136,7 @@ export function ObsDiagnosticsDialog({
     } catch {
       /* keep what is on screen */
     } finally {
+      await pull()
       setRefreshing(false)
     }
   }
@@ -282,6 +287,27 @@ export function ObsDiagnosticsDialog({
               />
               <Row label="Events received" value={`${snapshot?.events.total ?? 0}${snapshot?.events.last ? ` — last ${snapshot.events.last.type}` : ''}`} />
               <Row label="Subscribed to" value="all events except high-volume (mask 2047)" />
+            </Section>
+
+            <Section title="Bridge (A2)" icon={Radio}>
+              <Row label="Bindings in the active mapping" value={bridge ? bridge.bindings : '—'} mono />
+              <Row label="Deck controls answered" value={bridge ? `${bridge.executed} request${bridge.executed === 1 ? '' : 's'}` : '—'} mono />
+              <Row label="Failed" value={bridge ? bridge.failed : '—'} mono />
+              <Row
+                label="Last control"
+                value={
+                  bridge?.last
+                    ? `${bridge.last.control} → ${bridge.last.action} ${bridge.last.ok ? '· ok' : `· code ${bridge.last.code ?? '—'}`}`
+                    : 'nothing sent yet'
+                }
+              />
+              <Row label="Last request" value={bridge?.last?.requests?.join(', ') || '—'} mono />
+              {bridge?.lastIgnored ? <Row label="Last ignored" value={bridge.lastIgnored} mono /> : null}
+              <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                The renderer hears the deck&rsquo;s MIDI (Web MIDI) and forwards each control message; main plans the request
+                from the mapping and sends it on this connection. A control bound to nothing, a release, or a fader that did
+                not cross the middle is counted as ignored, not as a failure.
+              </p>
             </Section>
           </div>
 

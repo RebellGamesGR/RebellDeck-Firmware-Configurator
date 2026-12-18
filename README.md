@@ -259,6 +259,40 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.2
+
+A2: the bridge now drives the deck, and one mapping renders both OBS transports.
+
+- **OBS Mapping (Advanced step).** One row per control — master and slave faders, the six buttons,
+  the sixteen keys; the encoder is deck-only and has no row. Each row picks an action from the
+  79-entry parity catalog (led by the four that matter: source volume, mute, scene switch, media)
+  and the target form is generated from the action: a source name with the live scene/source
+  names offered while connected, a filter name beside its source, a scene item id and axis for
+  transforms, the media action, JSON for custom settings. Nothing is sent for a binding whose
+  target is incomplete, and the row says which field is missing.
+- **Both outputs, shown side by side (OBS Outputs).** The same binding renders the obs-midi-mg
+  profile and the WebSocket bridge config. With OBS connected the profile carries real actions —
+  Volume (dB), Mute Status, Scene switch, Streaming / Recording / Pause toggles — with source and
+  scene **UUIDs filled in from OBS** (the plugin matches UUIDs, not names); everything the plugin
+  template does not cover stays its placeholder action for you to pick after import. The bridge
+  config lists, per control, the request type, the value range and a concrete example request.
+- **The deck drives OBS in WebSocket mode.** The renderer hears the deck's MIDI (Web MIDI) and
+  forwards each control message; the bridge in the main process plans the op-6 request from the
+  mapping and sends it on the live connection. Faders send volume in decibels (sixty across the
+  travel, as the MIDI profile does), buttons and keys fire on the press only (a release never
+  double-toggles), fader-bound toggles fire once on the rising edge, and switches follow the
+  middle of the travel. Every message is counted in OBS Link → Bridge: answered, failed, or
+  ignored (unbound, a release, no edge), with the last request named.
+- **Nothing changes for the MIDI transport.** An unmapped config exports the 2.8.2 profile byte
+  for byte, the config revision does not move when the OBS mapping changes, and the generator
+  never reads the `obs` block.
+- **Schema:** a new optional top-level `obs` block with `bindings[]` (`control`, `action`,
+  `target { name, filter, field, itemId, min, max }`); the shipped defaults and templates carry an
+  empty list.
+
+**Not yet:** feedback (A3 — lamps, keypad colours, the mixer from OBS events), the tray (A5), and
+profile import (A4). **Nothing to reflash** unless you want the deck to report 3.0.2.
+
 ## What's New in v3.0.0-beta.1
 
 Version 3 begins: the app can now reach OBS a second way — directly over OBS's WebSocket server —

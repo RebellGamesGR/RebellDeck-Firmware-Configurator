@@ -1,4 +1,5 @@
 import type { Config } from './default-config'
+import { bindingFor, mappingOf, midiOutputKind, type ObsBinding } from '../../../shared/obs-mapping'
 
 // obs-midi-mg v3 configuration (file_version 4). These ids come from a real
 // export of the plugin: a CC message, a Note On message, and the placeholder
@@ -98,7 +99,14 @@ export function assertProfileIsLive(profile: Record<string, unknown>): void {
   }
 }
 
-export function buildObsProfile(config: Config, savedate?: string): Record<string, unknown> {
+export interface ObsNameResolution {
+  /** scene name → scene UUID, from the connected OBS's GetSceneList */
+  scenes?: Record<string, string>
+  /** source (input) name → input UUID, from the connected OBS's GetInputList */
+  sources?: Record<string, string>
+}
+
+export function buildObsProfile(config: Config, savedate?: string, resolve?: ObsNameResolution): Record<string, unknown> {
   const device = config.midi?.usb_product_name || OBS_DEVICE_NAME
   const placeholder = () => ({
     id: OBS_ACTION_PLACEHOLDER,
@@ -107,6 +115,53 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     source: { state: 0, value: '' },
     visible: { state: 0, value: false },
   })
+
+  const mapping = mappingOf(config)
+  const plan = (control: string): ObsBinding | null => bindingFor(mapping, control)
+
+  // The transport-neutral mapping's MIDI rendering. Actions whose JSON was verified
+  // against a profile the plugin itself wrote carry real targets — resolved from the
+  // connected OBS's UUIDs, because the plugin matches sources and scenes by UUID, not
+  // by name; with no connection the target stays empty, exactly as 2.8.x exported it,
+  // and the user picks it in the plugin. Anything else stays the placeholder action.
+  const midiAction = (control: string, isFader: boolean, volumeAction: () => Record<string, unknown>): Record<string, unknown> => {
+    const binding = plan(control)
+    if (!binding) return isFader ? volumeAction() : placeholder()
+    const kind = midiOutputKind(binding.action)
+    const sourceUuid = binding.target?.name ? resolve?.sources?.[binding.target.name] || '' : ''
+    const sceneUuid = binding.target?.name ? resolve?.scenes?.[binding.target.name] || '' : ''
+    switch (kind) {
+      case 'volume': {
+        const action = volumeAction()
+        ;(action.source as any).value = sourceUuid
+        return action
+      }
+      case 'mute':
+        return {
+          id: 0x1302,
+          name: 'Mute Status',
+          source: { state: 0, value: sourceUuid },
+          // The plugin's list mode with [true, false] on the incoming value: the same shape
+          // the plugin itself wrote for a mute button in the owner's live profile.
+          muted: { state: 1, values: [true, false], index: 0 },
+        }
+      case 'sceneSwitch':
+        return {
+          id: 0x1101,
+          name: 'Scene switch',
+          use_preview: { state: 0, value: false },
+          scene: { state: 0, value: sceneUuid },
+        }
+      case 'streamToggle':
+        return { id: 0x0101, name: 'Streaming status', stream_state: { state: 4 } }
+      case 'recordToggle':
+        return { id: 0x0201, name: 'Recording status', record_state: { state: 4 } }
+      case 'recordPause':
+        return { id: 0x0281, name: 'Pause status', pause_state: { state: 4 } }
+      default:
+        return placeholder()
+    }
+  }
 
   // Volume in decibels, not percent.
   //
@@ -223,7 +278,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
       add(
         `Master fader ${index + 1}`,
         cc(mappings.master_faders.channel + 1, (mappings.master_faders.base_cc ?? 21) + index, `Master fader ${index + 1}`),
-        volume(),
+        midiAction(`fader.${index}`, true, volume),
       )
     }
   }
@@ -234,7 +289,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
       add(
         `Slave fader ${index + 1}`,
         cc(mappings.slave_faders.channel + 1, (mappings.slave_faders.base_cc ?? 24) + index, `Slave fader ${index + 1}`),
-        volume(),
+        midiAction(`fader.${masterFaders + index}`, true, volume),
       )
     }
   }
@@ -244,7 +299,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
     for (let index = 0; index < count; index += 1) {
       const label = `Slave button ${index + 1}`
       const number = (mappings.slave_buttons.base_note ?? 60) + index
-      add(label, note(mappings.slave_buttons.channel + 1, number, label))
+      add(label, note(mappings.slave_buttons.channel + 1, number, label), midiAction(`button.${index}`, false, volume))
 
       // Each white LED mirrors a mute state the deck is told about on the button's own note.
       addLamp(label, note(mappings.slave_buttons.channel + 1, number, label))
@@ -268,6 +323,7 @@ export function buildObsProfile(config: Config, savedate?: string): Record<strin
         add(
           `${label} -> scene ${index + 1}`,
           isCc ? cc(mappings.slave_keypad.channel + 1, value, label, 1) : note(mappings.slave_keypad.channel + 1, value, label),
+          midiAction(`key.${index}`, false, volume),
         )
         // The keypad's pixel follows the same rule as a white LED: a note (or CC) back on the
         // key's own number. The strip only draws it in the OBS effect mode.

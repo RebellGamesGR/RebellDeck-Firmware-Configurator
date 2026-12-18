@@ -55,6 +55,9 @@
     "profile_name": "RebellDeck Profile",
     "scene_collection": "Main"
   },
+  "obs": {
+    "bindings": []
+  },
   "presets": {
     "names": [
       "Preset 1",

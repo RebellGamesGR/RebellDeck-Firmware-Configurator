@@ -119,6 +119,27 @@ Against OBS **33.0.3**, obs-websocket **5.7.6**, port 4455, auth on, on the deve
 The captured list is committed as `tests/fixtures/obs-5.7.6-available-requests.json` and
 `tests/obs-transport.test.cjs` asserts the six rows against it.
 
+## How the WebSocket path covers the list (A2)
+
+`configurator/src/shared/obs-mapping.ts` holds one catalog row per entry above, in the same
+order; `tests/obs-mapping.test.cjs` parses this document and fails on any drift. Each row carries
+a thing, a field and a value shape, and one verdict:
+
+| Verdict | Rows | Meaning |
+| --- | --- | --- |
+| `bridge` | 36 | an input the bridge executes now as an op-6 request (`renderRequests`) |
+| `event` | 32 | an output a v5 event covers (A3 subscribes and drives the lamps / keypad / mixer) |
+| `poll` | 4 | no event; poll the advertised request named on the row (the four VERIFY rows above) |
+| `none` | 3 | no WebSocket surface at all: SceneItems · Scale Filtering (input and changed) and Hotkeys · Activated (experimental) |
+| `not-applicable` | 4 | No Action / No Event and the two MIDI device rows (the app reports its own transport) |
+
+For the MIDI transport the same mapping renders the obs-midi-mg profile. The plugin matches
+sources and scenes by UUID, so while the app is connected the exporter fills in real targets for
+the actions whose JSON was verified against a profile the plugin itself wrote — Volume (0x1301),
+Mute Status (0x1302), Scene switch (0x1101), Streaming status (0x0101), Recording status
+(0x0201), Pause status (0x0281). Every other action stays the plugin's placeholder for the user
+to choose after import, exactly as 2.8.x exported it.
+
 ## What this changes in the roadmap
 
 - "All the features the plugin has" is 79 entries, not four. Milestone 1 should still start with

@@ -34,6 +34,8 @@ export interface BaseConfig {
   i2c: { address: number; frequency_khz: number; sda_gpio: number; scl_gpio: number }
   midi: { usb_product_name: string; vendor_id: number; product_id: number; channel_base: number; mappings: Record<string, any> }
   obs_midi_mg: { enabled: boolean; profile_name: string; scene_collection: string }
+  /** A2: transport-neutral OBS mapping — renders both the plugin profile and the bridge config */
+  obs?: { bindings: Array<{ control: string; action: string; target?: Record<string, any> }> }
   presets: { names: string[] }
   features: Record<string, boolean>
   pullup_global: { enabled: boolean; voltage: string }
@@ -142,6 +144,7 @@ export function createDefaultConfig(arch: ArchitectureId, date = new Date().toIS
       } as any,
     },
     obs_midi_mg: { enabled: true, profile_name: 'RebellDeck Profile', scene_collection: 'Main' },
+    obs: { bindings: [] },
     presets: { names: ['Preset 1', 'Preset 2', 'Preset 3', 'Preset 4'] },
     features: {
       master_display: true, master_encoder: true, master_faders: true, master_leds: true, master_ws2812: false,

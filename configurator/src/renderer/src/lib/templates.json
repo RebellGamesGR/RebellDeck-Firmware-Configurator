@@ -66,6 +66,9 @@
         "profile_name": "RebellDeck Profile",
         "scene_collection": "Main"
       },
+      "obs": {
+        "bindings": []
+      },
       "presets": {
         "names": [
           "Preset 1",
@@ -146,8 +149,7 @@
             "enabled": true,
             "capacitor_uf": 0.1,
             "resistor_kohm": 10
-          },
-          "curve": "linear"
+          }
         },
         "leds": {
           "enabled": true,
@@ -176,7 +178,25 @@
           "cols": 4,
           "row_pins": [],
           "col_pins": [],
-          "diodes": true
+          "diodes": true,
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
         },
         "buttons": {
           "enabled": false,
@@ -240,7 +260,45 @@
           "voltage": "5V",
           "brightness_limit": 64,
           "led_zero_sacrificial": true,
-          "pixel_order": "GRB"
+          "pixel_order": "GRB",
+          "obs_colors": {
+            "base": [
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000"
+            ],
+            "active": [
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00"
+            ]
+          }
         },
         "keypad": {
           "enabled": true,
@@ -294,6 +352,24 @@
             15,
             14,
             13
+          ],
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
           ]
         },
         "buttons": {
@@ -378,6 +454,9 @@
         "profile_name": "RebellDeck Profile",
         "scene_collection": "Main"
       },
+      "obs": {
+        "bindings": []
+      },
       "presets": {
         "names": [
           "Preset 1",
@@ -458,8 +537,7 @@
             "enabled": true,
             "capacitor_uf": 0.1,
             "resistor_kohm": 10
-          },
-          "curve": "linear"
+          }
         },
         "leds": {
           "enabled": true,
@@ -488,7 +566,25 @@
           "cols": 4,
           "row_pins": [],
           "col_pins": [],
-          "diodes": true
+          "diodes": true,
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
         },
         "buttons": {
           "enabled": false,
@@ -556,7 +652,45 @@
           "voltage": "5V",
           "brightness_limit": 64,
           "led_zero_sacrificial": true,
-          "pixel_order": "GRB"
+          "pixel_order": "GRB",
+          "obs_colors": {
+            "base": [
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000"
+            ],
+            "active": [
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00"
+            ]
+          }
         },
         "keypad": {
           "enabled": false,
@@ -600,6 +734,24 @@
             15,
             14,
             13
+          ],
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
           ]
         },
         "buttons": {
@@ -675,6 +827,9 @@
         "enabled": true,
         "profile_name": "RebellDeck Profile",
         "scene_collection": "Main"
+      },
+      "obs": {
+        "bindings": []
       },
       "presets": {
         "names": [
@@ -756,8 +911,7 @@
             "enabled": true,
             "capacitor_uf": 0.1,
             "resistor_kohm": 10
-          },
-          "curve": "linear"
+          }
         },
         "leds": {
           "enabled": true,
@@ -786,7 +940,25 @@
           "cols": 4,
           "row_pins": [],
           "col_pins": [],
-          "diodes": true
+          "diodes": true,
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
         },
         "buttons": {
           "enabled": false,
@@ -850,7 +1022,45 @@
           "voltage": "5V",
           "brightness_limit": 64,
           "led_zero_sacrificial": true,
-          "pixel_order": "GRB"
+          "pixel_order": "GRB",
+          "obs_colors": {
+            "base": [
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000",
+              "#ff0000"
+            ],
+            "active": [
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00",
+              "#00ff00"
+            ]
+          }
         },
         "keypad": {
           "enabled": true,
@@ -904,6 +1114,24 @@
             14,
             15,
             16
+          ],
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
           ]
         },
         "buttons": {
@@ -988,6 +1216,9 @@
         "profile_name": "RebellDeck Profile",
         "scene_collection": "Main"
       },
+      "obs": {
+        "bindings": []
+      },
       "presets": {
         "names": [
           "Preset 1",
@@ -1068,8 +1299,7 @@
             "enabled": true,
             "capacitor_uf": 0.1,
             "resistor_kohm": 10
-          },
-          "curve": "linear"
+          }
         },
         "leds": {
           "enabled": false,
@@ -1091,7 +1321,25 @@
           "cols": 4,
           "row_pins": [],
           "col_pins": [],
-          "diodes": true
+          "diodes": true,
+          "labels": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
         },
         "buttons": {
           "enabled": false,

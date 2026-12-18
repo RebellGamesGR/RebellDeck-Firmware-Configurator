@@ -64,9 +64,9 @@ class FakeObs {
     this.programScene = options.programScene ?? 'Game'
     this.sceneItems = options.sceneItems ?? 2
     this.inputs = options.inputs ?? [
-      { inputName: 'Music', inputKind: 'ffmpeg_source' },
-      { inputName: 'Mic', inputKind: 'wasapi_input_capture' },
-      { inputName: 'alerts', inputKind: 'browser_source' },
+      { inputName: 'Music', inputKind: 'ffmpeg_source', inputUuid: 'uuid-music' },
+      { inputName: 'Mic', inputKind: 'wasapi_input_capture', inputUuid: 'uuid-mic' },
+      { inputName: 'alerts', inputKind: 'browser_source', inputUuid: 'uuid-alerts' },
     ]
     this.availableRequests =
       options.availableRequests ??
@@ -396,6 +396,8 @@ async function main() {
     assert.strictEqual(snapshot.scenes.programSceneItems, 2)
     assert.strictEqual(snapshot.sources.count, 3)
     assert.strictEqual(snapshot.sources.items[0].name, 'Music')
+    assert.strictEqual(snapshot.sources.items[0].uuid, 'uuid-music', 'the source UUID travels with the name, for the obs-midi-mg profile')
+    assert.strictEqual(snapshot.scenes.uuids.Game, 'u-1', 'the scene UUID travels with the name')
     assert.strictEqual(snapshot.stale, false)
     assert.ok(snapshot.requests.numericIdsEchoed >= 4, 'the requests were all matched by integer id')
     assert.ok(snapshot.requests.nextId >= 5)
@@ -445,16 +447,16 @@ async function main() {
         { sceneIndex: 2, sceneName: 'Lobby', sceneUuid: 'u-2' },
       ],
       inputs: [
-        { inputName: 'Music', inputKind: 'ffmpeg_source' },
-        { inputName: 'Mic', inputKind: 'wasapi_input_capture' },
-        { inputName: 'alerts', inputKind: 'browser_source' },
-        { inputName: 'Chat', inputKind: 'browser_source' },
+        { inputName: 'Music', inputKind: 'ffmpeg_source', inputUuid: 'uuid-music' },
+        { inputName: 'Mic', inputKind: 'wasapi_input_capture', inputUuid: 'uuid-mic' },
+        { inputName: 'alerts', inputKind: 'browser_source', inputUuid: 'uuid-alerts' },
+        { inputName: 'Chat', inputKind: 'browser_source', inputUuid: 'uuid-chat' },
       ],
     }).start()
     try {
       const returned = await until(() => {
         const current = service.getSnapshot()
-        return current.connection.phase === 'connected' && current.scenes.count === 3 ? current : null
+        return current.connection.phase === 'connected' && current.scenes.count === 3 && current.stale === false ? current : null
       }, 'the service reconnects to the restarted OBS and re-reads it', 8000)
       assert.strictEqual(returned.stale, false)
       assert.strictEqual(returned.sources.count, 4, 'the refreshed snapshot is the new OBS, not the stale one')

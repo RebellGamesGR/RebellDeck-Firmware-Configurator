@@ -15,7 +15,7 @@ import {
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
   LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
-  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard, PlugZap
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard, PlugZap, Layers
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { readObsColours, writeObsColours, COLOUR_SWATCHES } from './lib/obs-colours-read'
@@ -33,7 +33,11 @@ import { PinEditorDialog } from './components/PinEditorDialog'
 import { DeckSettingsDialog } from './components/DeckSettingsDialog'
 import { FirstRunDialog } from './components/FirstRunDialog'
 import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
-import type { TransportInfo, TransportMode } from '../../shared/obs-transport'
+import { ObsMappingEditor } from './components/ObsMappingEditor'
+import { ObsOutputsDialog } from './components/ObsOutputsDialog'
+import { startDeckInput } from './lib/deck-input'
+import { controlMessages, mappingOf } from '../../shared/obs-mapping'
+import type { TransportInfo, TransportMode, ObsSnapshot } from '../../shared/obs-transport'
 import { UpdateDialog } from './components/UpdateDialog'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
@@ -167,6 +171,7 @@ function mergeOntoDefaults(loaded: any): Config {
     i2c: { ...defaults.i2c, ...(loaded.i2c || {}) },
     midi: { ...defaults.midi, ...(loaded.midi || {}) },
     obs_midi_mg: { ...defaults.obs_midi_mg, ...(loaded.obs_midi_mg || {}) },
+    obs: loaded.obs && Array.isArray(loaded.obs.bindings) ? { bindings: loaded.obs.bindings } : defaults.obs,
     pullup_global: { ...defaults.pullup_global, ...(loaded.pullup_global || {}) },
     features: { ...defaults.features, ...(loaded.features || {}) },
   }
@@ -585,6 +590,70 @@ export default function App() {
   const [transportInfo, setTransportInfo] = useState<TransportInfo | null>(null)
   const [showFirstRun, setShowFirstRun] = useState(false)
   const [showObsDiagnostics, setShowObsDiagnostics] = useState(false)
+  // A2 — the live OBS snapshot gives the mapping editor its scene and source names
+  // (and, when the profile is rendered, the UUIDs the plugin matches on).
+  const [obsSnapshot, setObsSnapshot] = useState<ObsSnapshot | null>(null)
+  const [showObsOutputs, setShowObsOutputs] = useState(false)
+  const [deckInput, setDeckInput] = useState<{ ports: string[]; reason: string | null } | null>(null)
+
+  useEffect(() => {
+    try {
+      window.electron.obs.status().then((snapshot) => { if (snapshot) setObsSnapshot(snapshot) }).catch(() => {})
+      const off = window.electron.obs.onStatus((snapshot) => setObsSnapshot(snapshot))
+      return () => { if (off) off() }
+    } catch {
+      /* preload without the obs group: no suggestions, nothing else changes */
+    }
+  }, [])
+
+  // The bridge in main gets the active mapping whenever it changes, so a press is
+  // answered with the target the user just typed rather than the one from launch.
+  const mappingKey = useMemo(() => JSON.stringify(mappingOf(config)), [config])
+  useEffect(() => {
+    try {
+      void window.electron.bridge.configure(mappingOf(config))
+    } catch {
+      /* older preload */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mappingKey])
+
+  // A2 — in WebSocket mode the renderer listens to the deck's MIDI port and forwards
+  // each control message to the bridge in main. The MIDI transport does not use this
+  // path at all: the plugin owns the deck there, exactly as in 2.8.x.
+  const deckTableKey = useMemo(() => JSON.stringify(controlMessages(config)), [config])
+  useEffect(() => {
+    if (transportInfo?.effective !== 'websocket') {
+      setDeckInput(null)
+      return
+    }
+    let cancelled = false
+    let handle: { stop: () => void } | null = null
+    void (async () => {
+      try {
+        const started = await startDeckInput(config, (control, value) => {
+          void window.electron.bridge.deck(control, value).catch(() => {})
+        })
+        if (cancelled) {
+          started.stop()
+          return
+        }
+        handle = started
+        setDeckInput({ ports: started.ports, reason: started.reason })
+      } catch (error: any) {
+        if (!cancelled) setDeckInput({ ports: [], reason: String(error?.message || error) })
+      }
+    })()
+    return () => {
+      cancelled = true
+      try {
+        handle?.stop()
+      } catch {
+        /* nothing attached */
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transportInfo?.effective, deckTableKey])
 
   useEffect(() => {
     try {
@@ -2043,8 +2112,9 @@ export default function App() {
                         CC, the buttons and keypad as notes on their configured channel.
                       </p>
                       <p>
-                        Each binding ships with the plugin's placeholder action. Pick the scene or source in obs-midi-mg
-                        after importing — an action needs UUIDs that only your OBS install knows.
+                        A control bound in the OBS Mapping section below ships with a real action and its target, resolved
+                        to the UUIDs the plugin matches on from the connected OBS. Unbound controls keep the placeholder
+                        action: pick the scene or source in obs-midi-mg after importing.
                       </p>
                       <p>
                         The device name is the one Windows enumerates, so the bindings attach to the deck without editing.
@@ -2052,6 +2122,44 @@ export default function App() {
                     </div>
                   </div>
                 </FormGrid>
+              </Section>
+
+              <Section
+                title="OBS Mapping"
+                icon={Radio}
+                description="One target per control, transport-neutral: renders both the obs-midi-mg profile and the WebSocket bridge config"
+              >
+                <div className="space-y-3">
+                  <ObsMappingEditor
+                    config={config}
+                    suggestions={{
+                      scenes: obsSnapshot?.scenes?.names || [],
+                      sources: (obsSnapshot?.sources?.items || []).map((item: any) => item.name),
+                    }}
+                    onChange={(mapping) => updateConfig('obs.bindings', mapping.bindings as any)}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setShowObsOutputs(true)}>
+                      <Layers className="mr-1.5 h-3.5 w-3.5" />
+                      Preview both outputs
+                    </Button>
+                    <span className="text-[11px] text-muted-foreground">
+                      {obsSnapshot?.connection?.phase === 'connected'
+                        ? 'OBS connected — targets resolve to UUIDs'
+                        : 'OBS not connected — the profile leaves targets for the plugin'}
+                    </span>
+                  </div>
+                  {transportInfo?.effective === 'websocket' ? (
+                    <p className="text-[11px] leading-snug text-muted-foreground">
+                      WebSocket mode is active: the bridge in this app executes these bindings from the deck&rsquo;s MIDI
+                      {deckInput
+                        ? deckInput.ports.length
+                          ? ` (listening on ${deckInput.ports.join(', ')})`
+                          : ` — ${deckInput.reason || 'no deck port found'}`
+                        : '…'}.
+                    </p>
+                  ) : null}
+                </div>
               </Section>
 
               <Section title="Feature Toggles" icon={Sparkles} description="Behavioural features are compiled into the firmware or left out of it by the generated headers — a change here needs Generate Headers and a flash to take effect.">
@@ -2421,6 +2529,21 @@ export default function App() {
 
       <ObsDiagnosticsDialog open={showObsDiagnostics} onClose={() => setShowObsDiagnostics(false)} transport={transportInfo} />
 
+      <ObsOutputsDialog
+        open={showObsOutputs}
+        onClose={() => setShowObsOutputs(false)}
+        config={config}
+        connected={obsSnapshot?.connection?.phase === 'connected'}
+        resolve={
+          obsSnapshot?.scenes && obsSnapshot?.sources
+            ? {
+                scenes: obsSnapshot.scenes.uuids || {},
+                sources: Object.fromEntries((obsSnapshot.sources.items || []).map((item: any) => [item.name, item.uuid])) as Record<string, string>,
+              }
+            : null
+        }
+      />
+
       <PinEditorDialog
         open={pinEditorOpen}
         onClose={() => setPinEditorOpen(false)}
@@ -2577,6 +2700,15 @@ export default function App() {
                 >
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                   Deck Settings
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowObsOutputs(true)}
+                  title="Preview and export both OBS outputs: the obs-midi-mg profile and the WebSocket bridge config"
+                >
+                  <Layers className="mr-1.5 h-3.5 w-3.5" />
+                  OBS Outputs
                 </Button>
                 <Button
                   variant="outline"

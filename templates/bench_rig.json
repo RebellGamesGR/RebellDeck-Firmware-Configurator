@@ -55,6 +55,9 @@
     "profile_name": "RebellDeck Profile",
     "scene_collection": "Main"
   },
+  "obs": {
+    "bindings": []
+  },
   "presets": {
     "names": [
       "Preset 1",
@@ -135,8 +138,7 @@
         "enabled": true,
         "capacitor_uf": 0.1,
         "resistor_kohm": 10
-      },
-      "curve": "linear"
+      }
     },
     "leds": {
       "enabled": false,
@@ -158,7 +160,25 @@
       "cols": 4,
       "row_pins": [],
       "col_pins": [],
-      "diodes": true
+      "diodes": true,
+      "labels": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
     },
     "buttons": {
       "enabled": false,

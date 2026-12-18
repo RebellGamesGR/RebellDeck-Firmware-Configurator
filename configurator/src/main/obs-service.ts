@@ -119,6 +119,26 @@ export class ObsService {
     this.listeners.push(listener)
   }
 
+  /** True once the handshake completed on the current socket. */
+  isConnected(): boolean {
+    return this.sessionActive
+  }
+
+  /**
+   * One op-6 request on the live connection, for the bridge. Never throws: a lost
+   * connection or a timeout comes back as `{ ok: false }` with the reason, so a
+   * button press during an OBS restart is a counted failure rather than an
+   * unhandled rejection.
+   */
+  async send(requestType: string, requestData?: unknown): Promise<{ ok: boolean; code: number; comment: string | null }> {
+    try {
+      const result = await this.client.request(requestType, requestData)
+      return { ok: result.ok, code: result.code, comment: result.comment }
+    } catch (error: any) {
+      return { ok: false, code: -1, comment: String(error?.message || error) }
+    }
+  }
+
   /** Send this OBS message to every listener (the main process forwards it to the window). */
   private publish(): void {
     this.snapshot.updatedAt = this.now()
@@ -351,9 +371,14 @@ export class ObsService {
   private applyScenes(data: Record<string, any>): void {
     const raw: any[] = Array.isArray(data.scenes) ? [...data.scenes] : []
     raw.sort((a, b) => (a.sceneIndex ?? 0) - (b.sceneIndex ?? 0))
+    const uuids: Record<string, string> = {}
+    for (const scene of raw) {
+      if (typeof scene.sceneName === 'string' && typeof scene.sceneUuid === 'string') uuids[scene.sceneName] = scene.sceneUuid
+    }
     this.snapshot.scenes = {
       count: raw.length,
       names: raw.map((s) => String(s.sceneName)),
+      uuids,
       programScene: typeof data.currentProgramSceneName === 'string' ? data.currentProgramSceneName : null,
       programSceneItems: this.snapshot.scenes?.programSceneItems ?? null,
     }
@@ -363,7 +388,7 @@ export class ObsService {
     const inputs: any[] = Array.isArray(data.inputs) ? data.inputs : []
     this.snapshot.sources = {
       count: inputs.length,
-      items: inputs.map((i) => ({ name: String(i.inputName), kind: String(i.inputKind) })),
+      items: inputs.map((i) => ({ name: String(i.inputName), kind: String(i.inputKind), uuid: String(i.inputUuid ?? '') })),
     }
   }
 

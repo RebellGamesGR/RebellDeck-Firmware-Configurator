@@ -521,6 +521,64 @@
         }
       }
     },
+    "obs": {
+      "type": "object",
+      "description": "Transport-neutral OBS mapping: one binding per deck control, rendered into both the obs-midi-mg profile and the WebSocket bridge config. Ignored by the firmware generator and by the config revision.",
+      "additionalProperties": false,
+      "properties": {
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "control",
+              "action"
+            ],
+            "properties": {
+              "control": {
+                "type": "string",
+                "pattern": "^(fader|button|key)\\.[0-9]+$",
+                "description": "fader.N (0-2 master, then slave), button.N (0-5), key.N (0-15). The encoder is deck-only and never an OBS target."
+              },
+              "action": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(\\.[A-Za-z0-9]+)+$",
+                "description": "An id from the 79-entry catalog in src/shared/obs-mapping.ts (e.g. sources.volume, sources.mute, scenes.switch)."
+              },
+              "target": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "filter": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "field": {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  "itemId": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "pullup_global": {
       "type": "object",
       "description": "Global pull-up resistor settings for all input GPIOs",
