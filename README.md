@@ -274,17 +274,17 @@ A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the m
   live is on (its active colour), every other bound key is off (its base colour). One comparison
   per program change, no studio mode, and the colours are still the per-key pair stored on the
   deck.
-- **More lamps show OBS's state than mute and scene.** A key or button bound to
-  `Streaming · Streaming Status`, `Recording · Recording Status`, `Recording · Pause Status` or
-  `Replay Buffer · Replay Buffer Status` is lit while that output is active — read on connect
-  (`GetStreamStatus`, `GetRecordStatus`, `GetReplayBufferStatus`) and then followed through
-  `StreamStateChanged`, `RecordStateChanged` (paused included) and `ReplayBufferStateChanged`.
-  Pausing a recording lights the pause key and leaves the recording key lit: OBS reports
-  `outputActive: false` while paused (measured on 33.0.3), so the state is taken from
-  `outputState`, not from that flag.
-  Every bound key and button has an **LED shows** selector: it defaults to "Same as action" and
-  can be pointed at any of those six states, so a Save Replay Buffer key can still light while
-  the replay buffer is running. Keys are named **Keypad 1 to 16** (not row-column).
+- **Every button and key has its own LED choice, like the plugin's output binding.** The
+  **LED shows** selector lists all twenty OBS outputs the deck can show: streaming, recording,
+  recording pause, virtual camera, replay buffer, studio mode and its preview scene, the program
+  scene (Scene Switched / Scene status change), a scene item's visibility or lock, a source's
+  mute, monitoring or media playback, a filter's visibility, and the current transition, profile
+  or scene collection — each with its own target when it needs one (e.g. Keypad 14 can follow
+  Music's mute while Keypad 15 follows your "Fade to Color" transition). It defaults to the
+  action's own state. Quiet one-offs — Replay Buffer Saved, Screenshot Taken — flash the LED for
+  a third of a second. A LED shows a state, not a number: volume, sync offset, transforms and
+  custom settings are not offered, and the two scale-filtering rows plus the experimental
+  hotkey-activated event have no WebSocket surface at all.
 - **Hotkeys carry their group.** `Hotkeys · Activate Predefined Hotkey` takes an optional
   Hotkey group, sent as `TriggerHotkeyByName`'s `contextName`.
 - **Volume events are seen, not painted.** `InputVolumeChanged` is subscribed and counted, but

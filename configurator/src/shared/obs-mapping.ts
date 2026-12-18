@@ -59,30 +59,15 @@ export interface ObsBinding {
   action: string
   target?: ObsTarget
   /**
-   * A3 — which state the control's lamp shows when that is not its own action's
-   * state. obs-midi-mg splits input and output into two bindings; here one control
-   * is one binding, so a key that saves the replay buffer can still have its lamp
-   * follow the replay buffer's running state (`lamp: 'replaybuffer.status'`).
-   * Only feedback-capable actions make sense here (FEEDBACK_ACTIONS).
+   * The LED's own choice, independent of the action — obs-midi-mg's output binding
+   * folded into the same control. `lamp` is a row id from LED_STATES (the output
+   * catalogue: mute status changed, scene status change, filter visibility, ...).
+   * Absent = the LED follows the action's default state (DEFAULT_LED), which is
+   * itself nil for an action with no state (a hotkey, Save Replay Buffer, volume).
    */
   lamp?: string
-}
-
-/** Actions whose state the deck can show on a lamp or a keypad pixel. */
-export const FEEDBACK_ACTIONS = [
-  'sources.mute',
-  'scenes.switch',
-  'streaming.status',
-  'recording.status',
-  'recording.pause',
-  'replaybuffer.status',
-] as const
-
-/** The state action a control's lamp follows: its explicit `lamp`, else its own action. */
-export function feedbackActionOf(binding: Pick<ObsBinding, 'action' | 'lamp'>): string | null {
-  const isState = (id: unknown): id is string => typeof id === 'string' && (FEEDBACK_ACTIONS as readonly string[]).includes(id)
-  if (isState(binding.lamp)) return binding.lamp
-  return isState(binding.action) ? binding.action : null
+  /** The LED's target when it needs one different from the action's (e.g. mute another source). */
+  lampTarget?: ObsTarget
 }
 
 export interface ObsMapping {
@@ -328,6 +313,112 @@ export function actionLabel(spec: ObsActionSpec): string {
   return `${spec.category} · ${spec.entry}`
 }
 
+// ---- The LED side: which OBS output each lamp / pixel can show ----------------------------
+//
+// The plugin's output bindings, as LED choices: one per output row OBS WebSocket can
+// actually observe. Two kinds:
+//   state     — a boolean (or a name comparison) the deck shows steadily: muted, live,
+//               recording, visible, playing, ...
+//   momentary — an event with no on/off: the LED flashes briefly (Replay Buffer Saved,
+//               Screenshot Taken).
+// Rows that only carry a continuous or arbitrary value (volume, sync offset, transform
+// numbers, custom settings, the T-bar, filter order) are not LED states: an LED cannot
+// show "changed to 137". Rows with no WebSocket surface at all stay out too.
+
+export interface LedStateSpec {
+  /** the output row id from OBS_ACTIONS (eventRow ids) */
+  id: string
+  category: string
+  label: string
+  kind: 'state' | 'momentary'
+  /** the target the LED needs (source, filter, scene + item, a name), when it needs one */
+  fields?: TargetFieldSpec[]
+  note?: string
+}
+
+export const LED_STATES: LedStateSpec[] = [
+  { id: 'streaming.statusChanged', category: 'Streaming', label: 'Streaming Status Changed', kind: 'state', note: 'Lit while the stream is active.' },
+  { id: 'recording.statusChanged', category: 'Recording', label: 'Recording Status Changed', kind: 'state', note: 'Lit while recording, including while paused.' },
+  { id: 'recording.pauseChanged', category: 'Recording', label: 'Pause Status Changed', kind: 'state', note: 'Lit while the recording is paused.' },
+  { id: 'virtualcam.statusChanged', category: 'VirtualCamera', label: 'Virtual Camera Status Changed', kind: 'state', note: 'Lit while the virtual camera is active.' },
+  { id: 'replaybuffer.statusChanged', category: 'ReplayBuffer', label: 'Replay Buffer Status Changed', kind: 'state', note: 'Lit while the replay buffer is running.' },
+  { id: 'replaybuffer.saved', category: 'ReplayBuffer', label: 'Replay Buffer Saved', kind: 'momentary', note: 'Flashes when the replay buffer is saved.' },
+  { id: 'studiomode.statusChanged', category: 'StudioMode', label: 'Studio Mode Status Changed', kind: 'state', note: 'Lit while studio mode is enabled.' },
+  { id: 'studiomode.previewSceneChanged', category: 'StudioMode', label: 'Studio Mode Preview Scene Changed', kind: 'state', fields: SCENE_FIELDS, note: 'Lit while the chosen scene is the studio-mode preview scene.' },
+  { id: 'scenes.switched', category: 'Scenes', label: 'Scene Switched', kind: 'state', fields: SCENE_FIELDS, note: 'Lit while the chosen scene is the program scene.' },
+  { id: 'scenes.statusChange', category: 'Scenes', label: 'Scene status change', kind: 'state', fields: SCENE_FIELDS, note: 'Lit while the chosen scene is the program scene (the plugin\'s own output).' },
+  { id: 'scenes.screenshotTaken', category: 'Scenes', label: 'Screenshot Taken', kind: 'momentary', note: 'Flashes when OBS saves a screenshot.' },
+  { id: 'sceneitems.visibilityChanged', category: 'SceneItems', label: 'Visibility Changed', kind: 'state', fields: SCENE_ITEM_FIELDS, note: 'Lit while the scene item is visible.' },
+  { id: 'sceneitems.locked', category: 'SceneItems', label: 'Locked', kind: 'state', fields: SCENE_ITEM_FIELDS, note: 'Lit while the scene item is locked.' },
+  { id: 'sources.muteChanged', category: 'Sources', label: 'Mute Status Changed', kind: 'state', fields: SOURCE_FIELDS, note: 'Lit while the source is muted.' },
+  { id: 'sources.monitorChanged', category: 'Sources', label: 'Monitor Changed', kind: 'state', fields: SOURCE_FIELDS, note: 'Lit while monitoring is on (monitor and output, or monitor only).' },
+  { id: 'sources.mediaStatusChanged', category: 'Sources', label: 'Media Status Changed', kind: 'state', fields: SOURCE_FIELDS, note: 'Lit while the media source is playing.' },
+  { id: 'filters.visibilityChanged', category: 'Filters', label: 'Visibility Changed', kind: 'state', fields: FILTER_FIELDS, note: 'Lit while the filter is enabled.' },
+  { id: 'transitions.currentChanged', category: 'Transitions', label: 'Current Transition Changed', kind: 'state', fields: [{ key: 'name', label: 'Transition', kind: 'text', required: true, placeholder: 'transition name' }], note: 'Lit while the chosen transition is the current one.' },
+  { id: 'profiles.changed', category: 'Profiles', label: 'Profile Changed', kind: 'state', fields: [{ key: 'name', label: 'Profile', kind: 'text', required: true, placeholder: 'profile name' }], note: 'Lit while the chosen profile is the current one.' },
+  { id: 'collections.changed', category: 'Collections', label: 'Scene Collection Changed', kind: 'state', fields: [{ key: 'name', label: 'Scene collection', kind: 'text', required: true, placeholder: 'collection name' }], note: 'Lit while the chosen scene collection is the current one.' },
+]
+
+const LED_BY_ID: Map<string, LedStateSpec> = new Map(LED_STATES.map((led) => [led.id, led]))
+
+/** LED ids the first A3 build accepted (the input action ids) → the output rows they meant. */
+const LEGACY_LAMP: Record<string, string> = {
+  'sources.mute': 'sources.muteChanged',
+  'scenes.switch': 'scenes.statusChange',
+  'streaming.status': 'streaming.statusChanged',
+  'recording.status': 'recording.statusChanged',
+  'recording.pause': 'recording.pauseChanged',
+  'replaybuffer.status': 'replaybuffer.statusChanged',
+}
+
+/** The LED each action shows by default, when the LED is not chosen separately. */
+export const DEFAULT_LED: Record<string, string> = { ...LEGACY_LAMP }
+
+export function ledStateSpec(id: string): LedStateSpec | null {
+  return LED_BY_ID.get(id) || null
+}
+
+/** Accepts an LED id, a legacy id, or nothing; returns a valid LED id or null. */
+export function normaliseLedId(id: unknown): string | null {
+  if (typeof id !== 'string' || !id) return null
+  const mapped = LEGACY_LAMP[id] || id
+  return LED_BY_ID.has(mapped) ? mapped : null
+}
+
+export function ledLabel(spec: LedStateSpec): string {
+  return `${spec.category} · ${spec.label}`
+}
+
+/** Which LED state a binding shows; null = the LED stays dark. */
+export function ledStateOf(binding: Pick<ObsBinding, 'action' | 'lamp'>): string | null {
+  const chosen = normaliseLedId(binding.lamp)
+  if (chosen) return chosen
+  // No explicit choice: an action with a default state shows that, anything else is dark.
+  return normaliseLedId(DEFAULT_LED[binding.action])
+}
+
+/** The target the LED uses: its own when it has one, otherwise whatever the action targets. */
+export function ledTargetOf(binding: Pick<ObsBinding, 'target' | 'lampTarget' | 'lamp'>): ObsTarget | undefined {
+  if (binding.lamp && binding.lampTarget) return binding.lampTarget
+  return binding.lampTarget || binding.target
+}
+
+/** The LED's required fields that are still empty. */
+export function incompleteLedFields(binding: ObsBinding): string[] {
+  const spec = ledStateSpec(ledStateOf(binding) || '')
+  if (!spec || !spec.fields) return []
+  const target = ledTargetOf(binding) || {}
+  const missing: string[] = []
+  for (const field of spec.fields) {
+    if (!field.required) continue
+    const value = (target as any)[field.key]
+    if (field.key === 'itemId') {
+      if (!Number.isInteger(Number(value)) || value === undefined || value === null || (value as any) === '') missing.push(field.label)
+    } else if (value === undefined || value === null || value === '') missing.push(field.label)
+  }
+  return missing
+}
+
 // ---- The mapping object -----------------------------------------------------------------
 
 export function normaliseObsMapping(raw: any): ObsMapping {
@@ -341,8 +432,13 @@ export function normaliseObsMapping(raw: any): ObsMapping {
     if (!actionSpec(entry.action)) continue
     seen.add(entry.control)
     const target = entry.target && typeof entry.target === 'object' ? entry.target : undefined
-    const lamp = typeof entry.lamp === 'string' && actionSpec(entry.lamp) ? entry.lamp : undefined
-    bindings.push({ control: entry.control, action: entry.action, ...(target ? { target } : {}), ...(lamp ? { lamp } : {}) })
+    const lamp = normaliseLedId(entry.lamp) || undefined
+    const lampTarget = entry.lampTarget && typeof entry.lampTarget === 'object' ? entry.lampTarget : undefined
+    const binding: ObsBinding = { control: entry.control, action: entry.action }
+    if (target) binding.target = target
+    if (lamp) binding.lamp = lamp
+    if (lampTarget && lamp) binding.lampTarget = lampTarget
+    bindings.push(binding)
   }
   return { bindings }
 }
@@ -849,6 +945,12 @@ export interface FeedbackStatus {
   recordingPaused: boolean | null
   streaming: boolean | null
   replayBuffer: boolean | null
+  virtualCam: boolean | null
+  studioMode: boolean | null
+  previewScene: string | null
+  currentTransition: string | null
+  currentProfile: string | null
+  currentCollection: string | null
   volumeEvents: number
 }
 

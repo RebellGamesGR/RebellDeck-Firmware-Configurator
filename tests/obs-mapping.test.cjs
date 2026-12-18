@@ -179,13 +179,37 @@ async function main() {
   ], 'no group named: no contextName sent')
   assert.strictEqual(M.actionSpec('hotkeys.trigger').fields.some((f) => f.key === 'group' && !f.required), true, 'the hotkey group is an optional target field')
   {
-    const withLamp = M.normaliseObsMapping({ bindings: [{ control: 'key.2', action: 'replaybuffer.save', lamp: 'replaybuffer.status' }, { control: 'key.3', action: 'streaming.status', lamp: 'not.an.action' }] })
-    assert.strictEqual(withLamp.bindings[0].lamp, 'replaybuffer.status', 'a known lamp state survives normalisation')
-    assert.strictEqual(withLamp.bindings[1].lamp, undefined, 'an unknown lamp state is dropped, the binding keeps its own action')
-    assert.strictEqual(M.feedbackActionOf(withLamp.bindings[0]), 'replaybuffer.status', 'the lamp state wins over the bound action')
-    assert.strictEqual(M.feedbackActionOf(withLamp.bindings[1]), 'streaming.status', 'no lamp: the action is the state')
-    assert.strictEqual(M.feedbackActionOf({ action: 'sources.volume' }), null, 'volume is not a boolean state a lamp can show')
-    assert.deepStrictEqual([...M.FEEDBACK_ACTIONS].sort(), ['recording.pause', 'recording.status', 'replaybuffer.status', 'scenes.switch', 'sources.mute', 'streaming.status'], 'the six states the deck can show, nothing more')
+    // LED choice: every output row OBS can watch is a possible LED state, with its own target
+    const withLamp = M.normaliseObsMapping({
+      bindings: [
+        { control: 'key.2', action: 'replaybuffer.save', lamp: 'replaybuffer.status' },
+        { control: 'key.3', action: 'streaming.status', lamp: 'not.an.action' },
+        { control: 'key.4', action: 'hotkeys.trigger', target: { name: 'Some hotkey' }, lamp: 'sources.muteChanged', lampTarget: { name: 'Music' } },
+        { control: 'key.5', action: 'sources.volume', lamp: 'sources.muteChanged' },
+      ],
+    })
+    assert.strictEqual(withLamp.bindings[0].lamp, 'replaybuffer.statusChanged', 'a legacy lamp id is read as its output row')
+    assert.strictEqual(withLamp.bindings[1].lamp, undefined, 'an unknown lamp id is dropped; the LED falls back to the action default')
+    assert.deepStrictEqual(withLamp.bindings[2].lampTarget, { name: 'Music' }, 'the LED keeps its own target')
+    assert.strictEqual(withLamp.bindings[3].lamp, 'sources.muteChanged', 'a volume fader has no default LED; an explicit LED target still needs its source')
+    assert.strictEqual(M.ledStateOf(withLamp.bindings[0]), 'replaybuffer.statusChanged', 'the chosen LED state wins over the action')
+    assert.strictEqual(M.ledStateOf(withLamp.bindings[1]), 'streaming.statusChanged', 'no lamp: the action default (streaming) applies')
+    assert.strictEqual(M.ledStateOf({ action: 'sources.volume' }), null, 'volume has no LED state')
+    assert.strictEqual(M.ledStateOf({ action: 'hotkeys.trigger' }), null, 'a hotkey has no LED state of its own')
+    assert.deepStrictEqual(M.ledTargetOf({ action: 'hotkeys.trigger', lamp: 'sources.muteChanged', lampTarget: { name: 'Music' } }), { name: 'Music' }, 'the LED target is its own')
+    assert.deepStrictEqual(M.ledTargetOf({ action: 'sources.mute', target: { name: 'Mic' } }), { name: 'Mic' }, 'with no LED target the action target is shared')
+    assert.deepStrictEqual(M.incompleteLedFields({ control: 'key.4', action: 'hotkeys.trigger', lamp: 'sources.muteChanged', lampTarget: {} }), ['Source'], 'an LED that needs a source says so when it is missing')
+    assert.strictEqual(M.LED_STATES.length, 20, 'twenty output rows the deck can show as an LED')
+    const outputIds = new Set(M.OBS_ACTIONS.filter((a) => a.side === 'output').map((a) => a.id))
+    for (const led of M.LED_STATES) {
+      assert.ok(outputIds.has(led.id), `LED ${led.id} names an output row of the parity catalog`)
+      const action = M.actionSpec(led.id)
+      assert.ok(action.wsEvent || action.wsRequest, `LED ${led.id} has a WebSocket event or a polled request`)
+    }
+    assert.deepStrictEqual(M.LED_STATES.filter((l) => l.kind === 'momentary').map((l) => l.id).sort(), ['replaybuffer.saved', 'scenes.screenshotTaken'], 'the two momentary outputs')
+    for (const [action, led] of Object.entries(M.DEFAULT_LED)) {
+      assert.ok(M.ledStateSpec(led), `default LED for ${action} (${led}) is a real LED state`)
+    }
   }
 
   let plan = M.planBinding(mapping, 'fader.0', 64)

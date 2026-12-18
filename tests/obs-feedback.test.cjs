@@ -51,11 +51,22 @@ function makeHarness(T, options = {}) {
   const obs = {
     mutes: { Music: false, Mic: false, ...(options.mutes || {}) },
     programScene: options.programScene ?? 'Game',
+    previewScene: 'Game',
     recording: false,
     recordingPaused: false,
     streaming: false,
+    virtualCam: false,
+    studioMode: false,
     // null = OBS answers 604 (replay buffer not running at all)
     replayBuffer: null,
+    sceneItems: { ['Game\u00007']: true },
+    sceneItemsLocked: { ['Game\u00007']: false },
+    filters: { ['Music\u0000Compressor']: false },
+    monitor: { Music: 'OBS_MONITORING_TYPE_NONE' },
+    media: { Music: 'OBS_MEDIA_STATE_STOPPED' },
+    transition: 'Fade',
+    profile: 'Untitled',
+    collection: 'Main',
   }
   const calls = []
   const notes = []
@@ -71,6 +82,29 @@ function makeHarness(T, options = {}) {
         if (obs.replayBuffer === null) return { ok: false, code: 604, comment: 'The replay buffer is not active.', data: null }
         return { ok: true, code: 100, comment: null, data: { outputActive: obs.replayBuffer } }
       }
+      if (requestType === 'GetVirtualCamStatus') return { ok: true, code: 100, comment: null, data: { outputActive: obs.virtualCam } }
+      if (requestType === 'GetStudioModeEnabled') return { ok: true, code: 100, comment: null, data: { studioModeEnabled: obs.studioMode } }
+      if (requestType === 'GetCurrentPreviewScene') return { ok: true, code: 100, comment: null, data: { sceneName: obs.previewScene } }
+      if (requestType === 'GetSceneItemEnabled') {
+        const key = `${requestData.sceneName}\u0000${requestData.sceneItemId}`
+        if (!(key in obs.sceneItems)) return { ok: false, code: 600, comment: 'No scene item', data: null }
+        return { ok: true, code: 100, comment: null, data: { sceneItemEnabled: obs.sceneItems[key] } }
+      }
+      if (requestType === 'GetSceneItemLocked') {
+        const key = `${requestData.sceneName}\u0000${requestData.sceneItemId}`
+        if (!(key in obs.sceneItemsLocked)) return { ok: false, code: 600, comment: 'No scene item', data: null }
+        return { ok: true, code: 100, comment: null, data: { sceneItemLocked: obs.sceneItemsLocked[key] } }
+      }
+      if (requestType === 'GetInputAudioMonitorType') return { ok: true, code: 100, comment: null, data: { monitorType: obs.monitor[requestData.inputName] || 'OBS_MONITORING_TYPE_NONE' } }
+      if (requestType === 'GetMediaInputStatus') return { ok: true, code: 100, comment: null, data: { mediaState: obs.media[requestData.inputName] || 'OBS_MEDIA_STATE_NONE' } }
+      if (requestType === 'GetSourceFilter') {
+        const key = `${requestData.sourceName}\u0000${requestData.filterName}`
+        if (!(key in obs.filters)) return { ok: false, code: 600, comment: 'No filter', data: null }
+        return { ok: true, code: 100, comment: null, data: { filterEnabled: obs.filters[key] } }
+      }
+      if (requestType === 'GetCurrentSceneTransition') return { ok: true, code: 100, comment: null, data: { transitionName: obs.transition } }
+      if (requestType === 'GetProfileList') return { ok: true, code: 100, comment: null, data: { currentProfileName: obs.profile } }
+      if (requestType === 'GetSceneCollectionList') return { ok: true, code: 100, comment: null, data: { currentSceneCollectionName: obs.collection } }
       return { ok: false, code: 204, comment: 'not handled by the fake', data: null }
     },
     emitNote: (note) => notes.push(note),
@@ -310,6 +344,106 @@ async function main() {
     assert.deepStrictEqual(noteFor(notes, 'key.0'), [127])
     assert.deepStrictEqual(noteFor(notes, 'key.3'), [127])
     assert.deepStrictEqual(noteFor(notes, 'key.4'), [127])
+  }
+
+  // 9d. The full LED catalogue: every output row the deck can show, each with its own target --
+  {
+    const { feedback, notes, obs, calls } = makeHarness(T)
+    feedback.setOwner(true)
+    feedback.setMapping({
+      bindings: [
+        { control: 'key.0', action: 'streaming.status', lamp: 'sources.mediaStatusChanged', lampTarget: { name: 'Music' } },
+        { control: 'key.1', action: 'scenes.switch', target: { name: 'Game' }, lamp: 'filters.visibilityChanged', lampTarget: { name: 'Music', filter: 'Compressor' } },
+        { control: 'key.2', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'sceneitems.visibilityChanged', lampTarget: { name: 'Game', itemId: 7 } },
+        { control: 'key.3', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'sceneitems.locked', lampTarget: { name: 'Game', itemId: 7 } },
+        { control: 'key.4', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'sources.monitorChanged', lampTarget: { name: 'Music' } },
+        { control: 'key.5', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'transitions.currentChanged', lampTarget: { name: 'Fade' } },
+        { control: 'key.6', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'profiles.changed', lampTarget: { name: 'Untitled' } },
+        { control: 'key.7', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'collections.changed', lampTarget: { name: 'Main' } },
+        { control: 'key.8', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'replaybuffer.saved' },
+        { control: 'key.9', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'studiomode.statusChanged' },
+        { control: 'key.10', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'studiomode.previewSceneChanged', lampTarget: { name: 'Lobby' } },
+        { control: 'key.11', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'virtualcam.statusChanged' },
+        { control: 'key.12', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'scenes.screenshotTaken' },
+        { control: 'key.13', action: 'hotkeys.trigger', target: { name: 'x' }, lamp: 'sceneitems.visibilityChanged', lampTarget: { name: 'Nowhere', itemId: 99 } },
+        { control: 'button.0', action: 'sources.volume', target: { name: 'Music' } },
+      ],
+    })
+    await feedback.onConnected()
+    const read = (type) => calls.filter((c) => c.requestType === type)
+    assert.strictEqual(read('GetVirtualCamStatus').length, 1, 'virtual camera state is read once')
+    assert.strictEqual(read('GetStudioModeEnabled').length, 1, 'studio mode state is read once')
+    assert.strictEqual(read('GetCurrentPreviewScene').length, 1, 'preview scene is read for the one LED that shows it')
+    assert.ok(read('GetSceneItemEnabled').length >= 2, 'scene item visibility is read per bound item')
+    assert.ok(read('GetSourceFilter').some((c) => c.requestData.filterName === 'Compressor'), 'filter visibility is read for the bound filter')
+    assert.strictEqual(read('GetInputMute').length, 0, 'no mute LED is bound: no mute reads')
+
+    // Initial paint: states that are known light; momentary stay silent; the unknown item stays dark.
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0], 'media stopped: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [0], 'filter disabled: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [127], 'scene item visible: lit')
+    assert.deepStrictEqual(noteFor(notes, 'key.3'), [0], 'scene item unlocked: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.4'), [0], 'monitoring off: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.5'), [127], 'current transition is Fade: lit')
+    assert.deepStrictEqual(noteFor(notes, 'key.6'), [127], 'current profile is Untitled: lit')
+    assert.deepStrictEqual(noteFor(notes, 'key.7'), [127], 'current collection is Main: lit')
+    assert.deepStrictEqual(noteFor(notes, 'key.8'), [], 'a momentary LED has no steady state: no note on paint')
+    assert.deepStrictEqual(noteFor(notes, 'key.9'), [0], 'studio mode off: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.10'), [0], 'preview scene is Game, LED names Lobby: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.11'), [0], 'virtual camera off: dark')
+    assert.deepStrictEqual(noteFor(notes, 'key.12'), [], 'screenshot momentary: no paint')
+    assert.deepStrictEqual(noteFor(notes, 'key.13'), [], 'the scene item could not be read: LED stays unknown, never guessed')
+    assert.deepStrictEqual(noteFor(notes, 'button.0'), [], 'a button with a volume action has no LED state')
+
+    // Events move the LEDs.
+    notes.length = 0
+    feedback.onEvent({ eventType: 'MediaInputPlaybackStarted', eventIntent: 8, eventData: { inputName: 'Music' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [127], 'media playing: LED on')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'MediaInputPlaybackEnded', eventIntent: 8, eventData: { inputName: 'Music' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0], 'media ended: LED off')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'SourceFilterEnableStateChanged', eventIntent: 8, eventData: { sourceName: 'Music', filterName: 'Compressor', filterEnabled: true } })
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [127], 'filter enabled: LED on')
+    assert.match(notes[0].reason, /filter Compressor on Music enabled/)
+    notes.length = 0
+    feedback.onEvent({ eventType: 'SceneItemEnableStateChanged', eventIntent: 8, eventData: { sceneName: 'Game', sceneItemId: 7, sceneItemEnabled: false } })
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [0], 'scene item hidden: LED off')
+    feedback.onEvent({ eventType: 'SceneItemLockStateChanged', eventIntent: 8, eventData: { sceneName: 'Game', sceneItemId: 7, sceneItemLocked: true } })
+    assert.deepStrictEqual(noteFor(notes, 'key.3'), [127], 'scene item locked: LED on')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'InputAudioMonitorTypeChanged', eventIntent: 8, eventData: { inputName: 'Music', monitorType: 'OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.4'), [127], 'monitoring on: LED on')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'CurrentSceneTransitionChanged', eventIntent: 2, eventData: { transitionName: 'Cut' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.5'), [0], 'the named transition is no longer current: LED off')
+    feedback.onEvent({ eventType: 'CurrentProfileChanged', eventIntent: 2, eventData: { profileName: 'Other' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.6'), [0])
+    feedback.onEvent({ eventType: 'CurrentSceneCollectionChanged', eventIntent: 2, eventData: { sceneCollectionName: 'Other' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.7'), [0])
+    notes.length = 0
+    feedback.onEvent({ eventType: 'StudioModeStateChanged', eventIntent: 2, eventData: { studioModeEnabled: true } })
+    assert.deepStrictEqual(noteFor(notes, 'key.9'), [127], 'studio mode on: LED on')
+    feedback.onEvent({ eventType: 'CurrentPreviewSceneChanged', eventIntent: 2, eventData: { sceneName: 'Lobby' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.10'), [127], 'Lobby is the preview scene: LED on')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'VirtualcamStateChanged', eventIntent: 2, eventData: { outputActive: true } })
+    assert.deepStrictEqual(noteFor(notes, 'key.11'), [127], 'virtual camera on: LED on')
+
+    // Momentary outputs flash: on, then off by themselves.
+    notes.length = 0
+    feedback.onEvent({ eventType: 'ReplayBufferSaved', eventIntent: 4, eventData: { savedReplayPath: 'x.mkv' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.8'), [127], 'replay saved: LED flashes on at once')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.deepStrictEqual(noteFor(notes, 'key.8'), [127, 0], 'and clears itself afterwards')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'ScreenshotSaved', eventIntent: 2, eventData: { savedScreenshotPath: 'x.png' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.12'), [127], 'screenshot taken: LED flashes on')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    assert.deepStrictEqual(noteFor(notes, 'key.12'), [127, 0], 'and clears')
+    // A flash on the last press must not land on a control with a steady LED of the same state
+    assert.strictEqual(noteFor(notes, 'key.0').length, 0, 'only controls whose LED is the momentary output flash')
+    void obs
   }
 
   // 10. A mapping with no feedback actions sends nothing ------------------------------------------

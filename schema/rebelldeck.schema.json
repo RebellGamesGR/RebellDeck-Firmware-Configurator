@@ -549,7 +549,17 @@
               "lamp": {
                 "type": "string",
                 "pattern": "^[a-z0-9]+(\\.[A-Za-z0-9]+)+$",
-                "description": "Optional: the state action this control's lamp shows when it differs from the action (e.g. a key bound to replaybuffer.save whose lamp follows replaybuffer.status). One of sources.mute, scenes.switch, streaming.status, recording.status, recording.pause, replaybuffer.status."
+                "description": "Optional: the OBS output row (an LED_STATES id in src/shared/obs-mapping.ts) this control's LED shows, independent of the action. Absent: the LED follows the action's default state (or stays dark when the action has none). Legacy ids from the first A3 build (e.g. replaybuffer.status, sources.mute) are accepted and read as their output row."
+              },
+              "lampTarget": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The LED's own target when it needs one different from the action's (source, filter, scene + itemId, name).",
+                "properties": {
+                  "name": { "type": "string", "maxLength": 160 },
+                  "filter": { "type": "string", "maxLength": 160 },
+                  "itemId": { "type": "integer", "minimum": 0 }
+                }
               },
               "target": {
                 "type": "object",

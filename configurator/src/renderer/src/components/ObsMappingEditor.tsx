@@ -6,7 +6,8 @@ import { Label } from './ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { cn } from '../lib/utils'
 import {
-  FEEDBACK_ACTIONS,
+  DEFAULT_LED,
+  LED_STATES,
   actionLabel,
   actionSpec,
   bindableActions,
@@ -15,9 +16,13 @@ import {
   controlMessages,
   controlRefs,
   incompleteFields,
+  incompleteLedFields,
   layoutOf,
+  ledLabel,
+  ledStateSpec,
   mappingOf,
   messageFor,
+  normaliseLedId,
   type ObsBinding,
   type ObsMapping,
   type ObsTarget,
@@ -25,12 +30,16 @@ import {
 } from '../../../shared/obs-mapping'
 
 /**
- * A2 — the mapping editor: one row per deck control, one transport-neutral target.
+ * A2/A3 — the mapping editor: one row per deck control, one transport-neutral target.
  *
  * The action list is the input side of the 79-entry catalog (shared/obs-mapping.ts);
  * the target form is generated from the action's own field spec, so a filter asks for
  * a source and a filter filter, a scene item asks for its id, a transform asks for the
  * axis, and nothing here hard-codes what an action needs.
+ *
+ * The LED is its own choice, like obs-midi-mg's output binding: every bound button and
+ * key shows the action's default state unless pointed at another row of the LED
+ * catalogue (shared/obs-mapping.ts LED_STATES), with its own target when it needs one.
  */
 
 const NONE = '__none__'
@@ -44,15 +53,13 @@ function BindingFields({
   onChange,
 }: {
   control: string
-  spec: ReturnType<typeof actionSpec>
+  spec: { id: string; fields?: TargetFieldSpec[] } | null
   target: ObsTarget
   suggestions: { scenes: string[]; sources: string[] }
   onChange: (next: ObsTarget) => void
 }) {
   const fields = spec?.fields || []
-  if (fields.length === 0) {
-    return <p className="text-[11px] text-muted-foreground">This action needs no target — the request carries everything.</p>
-  }
+  if (fields.length === 0) return null
   const set = (key: TargetFieldSpec['key'], value: any) => {
     const next: ObsTarget = { ...target }
     if (value === '' || value === undefined || value === null) delete (next as any)[key]
@@ -95,7 +102,7 @@ function BindingFields({
             <Input
               id={id}
               value={value === undefined || value === null ? '' : String(value)}
-              onChange={(e) => set(field.key, field.kind === 'number' ? e.target.value : e.target.value)}
+              onChange={(e) => set(field.key, e.target.value)}
               placeholder={field.placeholder || ''}
               type={field.kind === 'number' ? 'number' : 'text'}
               list={list.length ? `obs-suggest-${id}` : undefined}
@@ -141,21 +148,22 @@ export function ObsMappingEditor({
     onChange({ bindings: ordered })
   }
 
-  // A3 — the state actions a lamp can show (for controls whose own action has none)
-  const lampOptions = FEEDBACK_ACTIONS.map((id) => ({ id, label: actionLabel(actionSpec(id)) }))
-  const withLamp = (binding: ObsBinding, lamp: string | undefined): ObsBinding => {
-    const next: ObsBinding = { control: binding.control, action: binding.action, ...(binding.target ? { target: binding.target } : {}) }
-    // Faders have no lamp: never carry a lamp override on one.
-    if (lamp && (binding.control.startsWith('key.') || binding.control.startsWith('button.'))) next.lamp = lamp
+  /** A binding keeping only the fields it actually has (no empty target / lamp clutter). */
+  const tidy = (binding: ObsBinding): ObsBinding => {
+    const next: ObsBinding = { control: binding.control, action: binding.action }
+    if (binding.target && Object.keys(binding.target).length) next.target = binding.target
+    if (binding.lamp) next.lamp = binding.lamp
+    if (binding.lampTarget && Object.keys(binding.lampTarget).length) next.lampTarget = binding.lampTarget
     return next
   }
 
   return (
     <div className="space-y-2">
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        One target per control, written once. The same mapping renders the obs-midi-mg profile and the WebSocket
+        One action per control, written once. The same mapping renders the obs-midi-mg profile and the WebSocket
         bridge config; the encoder is deck-only and has no row here. <span className="text-foreground">{bound}</span> of{' '}
-        {refs.length} controls bound.
+        {refs.length} controls bound. Every button and key also chooses its own LED state, like the plugin&rsquo;s
+        output binding: the action&rsquo;s state by default, or any OBS output.
       </p>
       {refs.length === 0 ? (
         <p className="text-xs text-muted-foreground">This configuration declares no faders, buttons or keys to bind.</p>
@@ -166,7 +174,13 @@ export function ObsMappingEditor({
           const spec = binding ? actionSpec(binding.action) : null
           const message = messageFor(messages, ref)
           const missing = binding && spec ? incompleteFields(spec, binding.target) : []
+          const hasLed = ref.startsWith('key.') || ref.startsWith('button.')
+          const defaultLed = binding ? normaliseLedId(DEFAULT_LED[binding.action]) : null
+          const chosenLed = binding?.lamp || null
+          const ledSpec = chosenLed ? ledStateSpec(chosenLed) : defaultLed ? ledStateSpec(defaultLed) : null
+          const ledMissing = binding ? incompleteLedFields(binding) : []
           const messageLabel = message ? `${message.type === 'cc' ? 'CC' : 'Note'} ${message.number}${message.channel ? ` · ch ${message.channel + 1}` : ''}` : '—'
+          const ledName = ref.startsWith('key.') ? 'LED shows' : 'Lamp shows'
           return (
             <div key={ref} className="rounded-md border border-border/70 p-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -177,12 +191,8 @@ export function ObsMappingEditor({
                     value={binding ? binding.action : NONE}
                     onValueChange={(value) => {
                       if (value === NONE) write(ref, null)
-                      else {
-                        // Changing the action drops a lamp override that the new action makes redundant.
-                        const ownState = (FEEDBACK_ACTIONS as readonly string[]).includes(value)
-                        const lamp = ownState ? undefined : binding?.lamp
-                        write(ref, { control: ref, action: value, target: binding?.target || {}, ...(lamp ? { lamp } : {}) })
-                      }
+                      else if (binding) write(ref, tidy({ ...binding, action: value }))
+                      else write(ref, { control: ref, action: value })
                     }}
                   >
                     <SelectTrigger className="h-8 text-xs" aria-label={`Action for ${controlLabel(ref, layout)}`}>
@@ -221,57 +231,76 @@ export function ObsMappingEditor({
                     spec={spec}
                     target={binding.target || {}}
                     suggestions={suggestions}
-                    onChange={(target) => write(ref, withLamp(binding, binding.lamp))}
+                    onChange={(target) => write(ref, tidy({ ...binding, target }))}
                   />
-                  {ref.startsWith('key.') || ref.startsWith('button.') ? (
-                    (() => {
-                      const ownState = (FEEDBACK_ACTIONS as readonly string[]).includes(binding.action)
-                      const lampLabel = ref.startsWith('key.') ? 'LED shows' : 'Lamp shows'
-                      const lampValue = binding.lamp || (ownState ? AUTO : NONE)
-                      return (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Label className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">{lampLabel}</Label>
-                          <Select
-                            value={lampValue}
-                            onValueChange={(value) => {
-                              // "Same as action" is the absence of an override; picking the action's own state is the same thing.
-                              const lamp = value === AUTO || value === NONE || value === binding.action ? undefined : value
-                              write(ref, withLamp(binding, lamp))
-                            }}
-                          >
-                            <SelectTrigger className="h-8 w-[240px] text-xs" aria-label={`${lampLabel} for ${controlLabel(ref, layout)}`}>
-                              <SelectValue>
-                                {binding.lamp
-                                  ? actionLabel(actionSpec(binding.lamp))
-                                  : ownState
-                                    ? `Same as action (${actionLabel(actionSpec(binding.action))})`
-                                    : 'No state (stays dark)'}
-                              </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                              {ownState ? (
-                                <SelectItem value={AUTO}>Same as action ({actionLabel(actionSpec(binding.action))})</SelectItem>
-                              ) : (
-                                <SelectItem value={NONE}>No state (stays dark)</SelectItem>
-                              )}
-                              {lampOptions.map((option) => (
-                                <SelectItem key={option.id} value={option.id}>
-                                  {option.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <span className="text-[10px] text-muted-foreground">Which OBS state this control shows. Defaults to the action&rsquo;s own state.</span>
-                        </div>
-                      )
-                    })()
-                  ) : null}
                   {spec.note ? <p className="text-[10px] leading-snug text-muted-foreground">{spec.note}</p> : null}
                   {missing.length ? (
                     <p className="flex items-center gap-1.5 text-[10px] text-amber-500">
                       <AlertTriangle className="h-3 w-3" />
                       Still needed: {missing.join(', ')} — the bridge sends nothing until it is filled in.
                     </p>
+                  ) : null}
+                  {hasLed ? (
+                    <div className="space-y-2 rounded-md border border-border/50 bg-muted/20 p-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Label className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">{ledName}</Label>
+                        <Select
+                          value={chosenLed || (defaultLed ? AUTO : NONE)}
+                          onValueChange={(value) => {
+                            if (value === AUTO || value === NONE || value === defaultLed) {
+                              const next = tidy({ ...binding })
+                              delete next.lamp
+                              delete next.lampTarget
+                              write(ref, next)
+                            } else {
+                              write(ref, tidy({ ...binding, lamp: value, lampTarget: undefined }))
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-8 w-[280px] text-xs" aria-label={`${ledName} for ${controlLabel(ref, layout)}`}>
+                            <SelectValue>
+                              {chosenLed
+                                ? ledLabel(ledStateSpec(chosenLed) || ledStateSpec('')!)
+                                : defaultLed && ledStateSpec(defaultLed)
+                                  ? `Same as action (${ledLabel(ledStateSpec(defaultLed)!)})`
+                                  : 'No state (stays dark)'}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {defaultLed && ledStateSpec(defaultLed) ? (
+                              <SelectItem value={AUTO}>Same as action ({ledLabel(ledStateSpec(defaultLed)!)})
+                              </SelectItem>
+                            ) : (
+                              <SelectItem value={NONE}>No state (stays dark)</SelectItem>
+                            )}
+                            {LED_STATES.map((led) => (
+                              <SelectItem key={led.id} value={led.id}>
+                                {ledLabel(led)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {ledSpec?.note ? <span className="text-[10px] text-muted-foreground">{ledSpec.note}</span> : null}
+                      </div>
+                      {binding.lamp && ledSpec?.fields?.length ? (
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-medium text-muted-foreground">LED target</p>
+                          <BindingFields
+                            control={ref}
+                            spec={{ id: `led-${binding.lamp}`, fields: ledSpec.fields }}
+                            target={binding.lampTarget || {}}
+                            suggestions={suggestions}
+                            onChange={(lampTarget) => write(ref, tidy({ ...binding, lampTarget }))}
+                          />
+                        </div>
+                      ) : null}
+                      {ledMissing.length ? (
+                        <p className="flex items-center gap-1.5 text-[10px] text-amber-500">
+                          <AlertTriangle className="h-3 w-3" />
+                          LED still needs: {ledMissing.join(', ')}
+                        </p>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               ) : null}

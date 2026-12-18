@@ -313,6 +313,8 @@ export function ObsDiagnosticsDialog({
                         typeof feedback.recording === 'boolean' ? `recording ${feedback.recording ? (feedback.recordingPaused ? 'paused' : 'on') : 'off'}` : null,
                         typeof feedback.streaming === 'boolean' ? `streaming ${feedback.streaming ? 'on' : 'off'}` : null,
                         typeof feedback.replayBuffer === 'boolean' ? `replay buffer ${feedback.replayBuffer ? 'active' : 'inactive'}` : null,
+                        typeof feedback.virtualCam === 'boolean' ? `virtual camera ${feedback.virtualCam ? 'on' : 'off'}` : null,
+                        typeof feedback.studioMode === 'boolean' ? `studio mode ${feedback.studioMode ? 'on' : 'off'}` : null,
                       ]
                         .filter(Boolean)
                         .join(' · ') || 'none read yet'
