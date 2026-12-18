@@ -142,6 +142,15 @@ inline constexpr uint8_t kKeypadNotes[16] = {
     kBoard1KeypadNoteMap[12], kBoard1KeypadNoteMap[13], kBoard1KeypadNoteMap[14], kBoard1KeypadNoteMap[15]
 };
 
+// Short names for the keypad map, from slave.keypad.labels: what each key does is decided
+// in OBS, so the deck can only be told.
+inline constexpr const char *kKeypadLabels[16] = {
+    kBoard1KeypadLabels[0],  kBoard1KeypadLabels[1],  kBoard1KeypadLabels[2],  kBoard1KeypadLabels[3],
+    kBoard1KeypadLabels[4],  kBoard1KeypadLabels[5],  kBoard1KeypadLabels[6],  kBoard1KeypadLabels[7],
+    kBoard1KeypadLabels[8],  kBoard1KeypadLabels[9],  kBoard1KeypadLabels[10], kBoard1KeypadLabels[11],
+    kBoard1KeypadLabels[12], kBoard1KeypadLabels[13], kBoard1KeypadLabels[14], kBoard1KeypadLabels[15]
+};
+
 // ===== OBS Integration =====
 inline constexpr uint8_t kSceneFeedbackNotes[4] = {
     kObsFb0Color & 0xFF,  // placeholder - would need proper mapping

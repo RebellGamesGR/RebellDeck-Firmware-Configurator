@@ -303,6 +303,20 @@ def config_revision(config: dict) -> int:
 KEYPAD_LED_DEFAULT = [1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 12, 16, 15, 14, 13]
 
 
+MAX_KEYPAD_LABEL = 11
+
+
+def keypad_labels(config: dict) -> list:
+    """Short names shown on the deck's keypad map: slave.keypad.labels, blank by default."""
+    keypad = (config.get("slave") or {}).get("keypad") or {}
+    explicit = keypad.get("labels") or []
+    labels = []
+    for index in range(16):
+        text = str(explicit[index]) if index < len(explicit) else ""
+        labels.append(text.strip()[:MAX_KEYPAD_LABEL])
+    return labels
+
+
 def keypad_note_map(config: dict, count: int = 16) -> list:
     """Per-key MIDI notes: slave.keypad.key_notes, else base_note + index."""
     base = int(_mapping(config, "slave_keypad", "base_note", 36) or 36)
@@ -586,6 +600,14 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     led_map = keypad_led_map(config)
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadNoteMap[16] = {{{_fmt_list(note_map)}}};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadLedMap[16] = {{{_fmt_list(led_map)}}};")
+    # Short names for the keypad map page. The deck cannot know what a key does - that
+    # meaning lives in the OBS plugin - so the configuration says it.
+    labels = keypad_labels(config)
+    lines.append(f"constexpr char kBoard{board_idx}KeypadLabels[16][12] = {{")
+    for row in range(0, 16, 4):
+        text = ", ".join('"' + c_string(labels[i])[:11] + '"' for i in range(row, row + 4))
+        lines.append("    " + text + ",")
+    lines.append("};")
     lines.append("")
 
     # ---- Buttons (firmware maps 6) ----

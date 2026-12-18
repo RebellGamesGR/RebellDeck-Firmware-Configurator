@@ -1024,6 +1024,15 @@
             "maximum": 63
           },
           "maxItems": 16
+        },
+        "labels": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "maxLength": 11
+          },
+          "description": "Up to sixteen short names shown on the deck's keypad map, in reading order. The deck cannot know what a key does - that lives in the OBS plugin - so this is where the configuration says it. Blank entries fall back to the scene name, then to the MIDI note."
         }
       }
     },

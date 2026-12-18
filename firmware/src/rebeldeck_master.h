@@ -161,6 +161,8 @@ private:
 	bool encoderPressIgnored_ = false;
 	/** What the map was last drawn for, so it is only redrawn when something moved. */
 	uint32_t keypadMapSignature_ = 0;
+	/** The page the last frame drew: opening or closing one is a change of screen. */
+	uint8_t lastRenderedPage_ = 0;
 	/** True while the bring-up page is what the panel is showing. */
 	bool showingDiagnostics() const
 	{

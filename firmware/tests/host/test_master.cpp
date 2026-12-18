@@ -780,6 +780,12 @@ void the_keypad_map_says_what_each_key_does(){
  require(printed(RebelDeck::Config::kSceneLabels[2]),"a scene key is named by its scene");
  require(printed("N41"),"a plain key shows the note it sends");
 
+ // A key going down says so, and its cell is redrawn for it.
+ a.keypadPressed_[4]=true;a.keypadMapSignature_=0;
+ g_tft.prints.clear();a.renderKeypadMapView();
+ require(printed("DOWN"),"a held key is drawn as held");
+ a.keypadPressed_[4]=false;a.keypadMapSignature_=0;
+
  // The knob walks the map.
  const uint8_t before=a.keypadCursor_;
  detentOn(a,a.encoderPinA(),a.encoderPinB(),+1);

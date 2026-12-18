@@ -164,7 +164,25 @@
       "cols": 4,
       "row_pins": [],
       "col_pins": [],
-      "diodes": true
+      "diodes": true,
+      "labels": [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
     },
     "buttons": {
       "enabled": false,

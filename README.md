@@ -173,6 +173,23 @@ The last three are below. Everything earlier is on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases); every tag
 is still in the repository.
 
+## What's New in v2.7.2
+
+The keypad map page, corrected — four faults the panel showed that the suite could not.
+
+- **Keys can be named.** `slave.keypad.labels` in the configuration: up to sixteen short names,
+  edited in the Keypad step. The page shows the name, else the scene that note selects, else
+  the note itself — because what a key *does* is decided in OBS and the deck can only be told.
+- **A key that is down says so.** The cell fills with the key's active colour and reads DOWN,
+  and a press now asks for a repaint at all — before, nothing asked, so nothing changed.
+- **The selector no longer leaves ghosts.** The cursor ring is drawn outside the cell border and
+  the cell is cleared two pixels wider before it is drawn, so walking the pad no longer paints
+  a museum of rings.
+- **Leaving the page no longer blends into the mixer.** Opening or closing a service page is a
+  change of screen, exactly as changing view is, so the panel is wiped before the mixer draws.
+
+**Flash both boards**, then name your keys in the app and rebuild.
+
 ## What's New in v2.7.1
 
 Two things removed rather than added.

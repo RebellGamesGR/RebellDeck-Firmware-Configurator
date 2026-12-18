@@ -678,8 +678,13 @@ void MasterApp::pollSlave()
 	// A press is reported and nothing more. The lamps show what OBS says they should show:
 	// a key that lit itself on press contradicted the feedback for every binding whose state
 	// comes from elsewhere, a mute among them.
-	for (uint8_t i = 0; i < 16; ++i)
-		keypadPressed_[i] = (slaveState_.keypadMask >> i) & 0x01;
+	bool keypadMoved = false;
+	for (uint8_t i = 0; i < 16; ++i) {
+		const bool pressed = (slaveState_.keypadMask >> i) & 0x01;
+		if (pressed != keypadPressed_[i]) keypadMoved = true;
+		keypadPressed_[i] = pressed;
+	}
+	if (keypadMoved) needsFullRedraw_ = true;
 
 	requestDiagnosticsRepaint();
 }
@@ -1596,7 +1601,13 @@ void MasterApp::render()
 	lastUiRefreshAt_ = millis();
 	needsFullRedraw_ = false;
 
-	const bool viewChanged = !hasRenderedMainUi_ || lastRenderedView_ != state_.activeView;
+	// A service page opening or closing replaces everything on the panel, so it is a change
+	// of screen in the same sense a change of view is. Without this the page underneath kept
+	// its pixels and the two read as blended together on the way back.
+	const uint8_t pageNow = uint8_t((keypadMapOpen_ ? 1 : 0) | (showingDiagnostics() ? 2 : 0));
+	const bool pageChanged = !hasRenderedMainUi_ || lastRenderedPage_ != pageNow;
+	lastRenderedPage_ = pageNow;
+	const bool viewChanged = pageChanged || lastRenderedView_ != state_.activeView;
 	const bool menuChanged = !hasRenderedMainUi_ || lastRenderedMenuOpen_ != menuOpen_;
 	if (viewChanged) {
 		g_tft.fillScreen(ST77XX_BLACK);
@@ -1933,17 +1944,22 @@ void MasterApp::renderDetailView()
 
 void MasterApp::renderKeypadMapView()
 {
-	// Sixteen unlabelled keys and now sixteen configurable colours: this page says what each
-	// one does and lights the one OBS says is selected, in the colours the strip is using.
+	// Sixteen unlabelled keys: this page says what each one does and shows what it is doing.
+	// The name comes from the configuration, because only the configuration knows; the colour
+	// comes from the palette, so the page and the strip always agree.
 	const int16_t width = int16_t(Config::kDisplayWidth);
 	const int16_t cellW = int16_t((width - 8) / 4);
 	const int16_t cellH = 42;
 	const MidiMap &map = presetStore_.currentPreset().midiMap;
 	char buffer[40];
 
-	// Repaint the grid only when something it shows has moved.
-	uint32_t signature = uint32_t(state_.activeScene) + (sceneFeedbackKnown_ ? 32u : 0u) +
-						 (uint32_t(keypadCursor_) << 8) + (uint32_t(map.channel) << 16);
+	// Repaint the grid only when something it shows has moved - including a key going down.
+	uint32_t pressedMask = 0;
+	for (uint8_t i = 0; i < 16; ++i)
+		if (keypadPressed_[i]) pressedMask |= uint32_t(1) << i;
+	uint32_t signature = pressedMask * 2654435761u + uint32_t(state_.activeScene) +
+						 (sceneFeedbackKnown_ ? 32u : 0u) + (uint32_t(keypadCursor_) << 8) +
+						 (uint32_t(map.channel) << 16);
 	for (uint8_t i = 0; i < 16; ++i) signature = signature * 31u + map.keypadNotes[i];
 	if (signature == keypadMapSignature_ && hasRenderedMainUi_) {
 		renderStatusIcons();
@@ -1963,33 +1979,45 @@ void MasterApp::renderKeypadMapView()
 	for (uint8_t i = 0; i < 16; ++i) {
 		const int16_t x = int16_t(4 + (i % 4) * cellW);
 		const int16_t y = int16_t(36 + (i / 4) * (cellH + 2));
+
 		int scene = -1;
 		for (uint8_t n = 0; n < 4; ++n)
 			if (map.sceneNotes[n] == map.keypadNotes[i]) scene = int(n);
-		const bool on = scene >= 0 && sceneFeedbackKnown_ && state_.activeScene == uint8_t(scene);
+		const bool held = keypadPressed_[i];
+		const bool live = scene >= 0 && sceneFeedbackKnown_ && state_.activeScene == uint8_t(scene);
+		const bool on = held || live;
 		const uint32_t rgb = on ? paletteStore_.palette().active[i] : paletteStore_.palette().base[i];
 		const uint16_t colour = rgb565(rgb);
 		const bool bright = (((rgb >> 16) & 0xff) + ((rgb >> 8) & 0xff) + (rgb & 0xff)) > 0x170;
+		const uint16_t text = on ? (bright ? ST77XX_BLACK : ST77XX_WHITE) : ST77XX_WHITE;
 
+		// The whole footprint is cleared first, one pixel wider than the cell: the cursor
+		// ring is drawn outside the border, and a ring left behind is a ghost of the last
+		// cell the knob was on.
+		g_tft.fillRect(int16_t(x - 2), int16_t(y - 2), int16_t(cellW), int16_t(cellH + 4), ST77XX_BLACK);
 		g_tft.fillRect(x, y, int16_t(cellW - 2), cellH, on ? colour : ST77XX_BLACK);
 		g_tft.drawRect(x, y, int16_t(cellW - 2), cellH, colour);
 
-		const uint16_t text = on ? (bright ? ST77XX_BLACK : ST77XX_WHITE) : ST77XX_WHITE;
 		g_tft.setTextColor(text);
 		snprintf(buffer, sizeof(buffer), "K%u", unsigned(i + 1));
-		g_tft.setCursor(int16_t(x + 4), int16_t(y + 4));
+		g_tft.setCursor(int16_t(x + 4), int16_t(y + 3));
 		g_tft.print(buffer);
-		snprintf(buffer, sizeof(buffer), "%s", scene >= 0 ? Config::kSceneLabels[scene] : "");
-		if (scene < 0) snprintf(buffer, sizeof(buffer), "N%u", unsigned(map.keypadNotes[i]));
+		// The configuration's name, else the scene this note selects, else the note itself.
+		const char *label = Config::kKeypadLabels[i];
+		snprintf(buffer, sizeof(buffer), "%s", label[0] ? label : (scene >= 0 ? Config::kSceneLabels[scene] : ""));
+		if (!buffer[0]) snprintf(buffer, sizeof(buffer), "N%u", unsigned(map.keypadNotes[i]));
 		g_tft.setCursor(int16_t(x + 4), int16_t(y + 16));
 		g_tft.print(buffer);
-		if (scene >= 0) {
+		if (held) {
 			g_tft.setCursor(int16_t(x + 4), int16_t(y + 28));
-			g_tft.print(F("SCENE"));
+			g_tft.print(F("DOWN"));
+		} else if (live) {
+			g_tft.setCursor(int16_t(x + 4), int16_t(y + 28));
+			g_tft.print(F("LIVE"));
 		}
 
-		// The key the knob is on, so the map can be walked.
-		if (i == keypadCursor_) g_tft.drawRect(int16_t(x - 1), int16_t(y - 1), int16_t(cellW), int16_t(cellH + 2), 0x2DE7);
+		if (i == keypadCursor_)
+			g_tft.drawRect(int16_t(x - 1), int16_t(y - 1), int16_t(cellW), int16_t(cellH + 2), 0x2DE7);
 	}
 }
 

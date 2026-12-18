@@ -1506,6 +1506,34 @@ export default function App() {
             >
               <KeypadMapEditor config={config} updateConfig={updateConfig} />
             </Section>
+
+            <Section
+              title="Key Labels"
+              icon={Keyboard}
+              description="What each key does, in a word or two. The deck's Keypad Map page shows these, because the meaning of a key lives in OBS and the deck can only be told."
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {Array.from({ length: 16 }).map((_, index) => {
+                  const labels: string[] = s.keypad.labels ?? Array(16).fill('')
+                  return (
+                    <div key={index} className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Key {index + 1}</Label>
+                      <Input
+                        maxLength={11}
+                        value={labels[index] ?? ''}
+                        placeholder={`note ${s.keypad.key_notes?.[index] ?? 36 + index}`}
+                        className="h-8 text-xs"
+                        onChange={(event) => {
+                          const next = Array.from({ length: 16 }, (_, i) => labels[i] ?? '')
+                          next[index] = event.target.value.slice(0, 11)
+                          updateConfig('slave.keypad.labels', next)
+                        }}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </Section>
           </StepContent>
         )
       }
