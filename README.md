@@ -279,6 +279,9 @@ A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the m
   `Replay Buffer · Replay Buffer Status` is lit while that output is active — read on connect
   (`GetStreamStatus`, `GetRecordStatus`, `GetReplayBufferStatus`) and then followed through
   `StreamStateChanged`, `RecordStateChanged` (paused included) and `ReplayBufferStateChanged`.
+  Pausing a recording lights the pause key and leaves the recording key lit: OBS reports
+  `outputActive: false` while paused (measured on 33.0.3), so the state is taken from
+  `outputState`, not from that flag.
   Every bound key and button has an **LED shows** selector: it defaults to "Same as action" and
   can be pointed at any of those six states, so a Save Replay Buffer key can still light while
   the replay buffer is running. Keys are named **Keypad 1 to 16** (not row-column).
