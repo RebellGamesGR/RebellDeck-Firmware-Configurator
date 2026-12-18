@@ -100,6 +100,8 @@ export function DeckSettingsDialog({
   const [source, setSource] = useState<Source>('defaults')
   const [busy, setBusy] = useState<'reading' | 'sending' | null>(null)
   const [status, setStatus] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null)
+  // A5: opt-in start at login (a per-machine preference; the tray menu has the same checkbox).
+  const [autostart, setAutostart] = useState<boolean | null>(null)
 
   const read = useCallback(async () => {
     setBusy('reading')
@@ -121,6 +123,17 @@ export function DeckSettingsDialog({
     if (!open) return
     void read()
   }, [open, read])
+
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    try {
+      void window.electron.app.getAutostart().then((value) => { if (live) setAutostart(Boolean(value)) }).catch(() => {})
+    } catch {
+      /* older preload: no autostart switch */
+    }
+    return () => { live = false }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -414,6 +427,34 @@ export function DeckSettingsDialog({
                   OBS link diagnostics
                 </Button>
               ) : null}
+            </div>
+          ) : null}
+
+          {/* A5 — the app lives in the tray: closing the window keeps the bridge and the deck running. */}
+          {autostart !== null ? (
+            <div className="space-y-1.5 rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold">Startup &amp; tray</span>
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">saved in the app, not on the deck</span>
+              </div>
+              <label className="flex items-start gap-2 text-[11px] text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={autostart === true}
+                  disabled={busy !== null}
+                  onChange={(event) => {
+                    const next = event.target.checked
+                    setAutostart(next)
+                    void window.electron.app.setAutostart(next).then((value) => setAutostart(Boolean(value))).catch(() => {})
+                  }}
+                />
+                <span>Start RebellDeck when I sign in — it opens in the tray with the bridge running and no window.</span>
+              </label>
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                Closing the window hides RebellDeck to the system tray; the bridge, the deck and the LEDs keep working.
+                Open the window from the tray icon, or quit for real from its menu.
+              </p>
             </div>
           ) : null}
 

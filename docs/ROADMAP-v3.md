@@ -121,6 +121,23 @@ tray: closing the window hides it, and the deck keeps working. One process, one 
 one place to see whether it is connected. The tray menu carries the status line, the transport in
 use, a way to open the window, and a real Quit. Autostart at login is opt-in.
 
+**Shipped in 3.0.0-beta.4.** `main/index.ts`: a `Tray` (icon from `resources/icon.png`, shipped
+via `extraResources` in the common and Windows lists) whose menu is rebuilt on every status
+change — status line, transport, Open RebellDeck, Start at login, Quit RebellDeck; `close` on the
+window is intercepted and hides it (`isQuitting` set by `before-quit` lets File → Quit and the
+tray's Quit through); `requestSingleInstanceLock` + `second-instance` bring the window back;
+the mapping is written to `userData/obs-mapping.json` by `bridge:configure` and read by
+`applyMapping(readStoredMapping(), false)` at startup, so the bridge and the LEDs work with no
+window at all; `--hidden` launches straight into the tray (used by autostart). Autostart is
+written directly as an `HKCU\...\Run` value named `RebellDeck Configurator` whose data is `"<exe>" --hidden` (quoted)
+on Windows (Electron's own `setLoginItemSettings` leaves the path unquoted, which breaks an
+install path with spaces), an XDG `.desktop` on Linux, `setLoginItemSettings` on macOS.
+Deck Settings has a Startup & tray box. Proven live on the dev build: WM_CLOSE hides the window
+(0 visible windows, CDP target alive), OBS still streaming feedback lines into the log while
+hidden (Music mute → `button.4 on`), a second launch re-shows the single window; an autostart
+toggle wrote `"…electron.exe" --hidden`, read back true, and cleared cleanly; `--hidden` start
+left 0 windows visible with the bridge connected. Test: `tests/tray-mode.test.cjs`.
+
 **A0 — the first run asks.** A new install is asked which transport to use — MIDI through
 obs-midi-mg, or WebSocket direct — with a *remember this* box that makes the choice stick, and the
 same switch in Deck settings for later. Nothing is guessed: an install that never answered shows the

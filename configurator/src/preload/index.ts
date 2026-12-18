@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld('electron', {
   },
   app: {
     getPaths: () => ipcRenderer.invoke('app:getPaths'),
+    // A5 — the tray and autostart: the app hides to the tray on close and can start with Windows.
+    getAutostart: () => ipcRenderer.invoke('app:autostart'),
+    setAutostart: (enabled: boolean) => ipcRenderer.invoke('app:setAutostart', enabled),
+    trayInfo: () => ipcRenderer.invoke('app:trayInfo'),
+    hideToTray: () => ipcRenderer.invoke('app:hideToTray'),
   },
   // Text size, applied to the web contents by the main process and saved in the
   // user's data directory.
@@ -141,6 +146,11 @@ declare global {
           platform: string
           portable: boolean
         }>
+        /** A5: whether the app starts at login, and the tray's state for diagnostics. */
+        getAutostart: () => Promise<boolean>
+        setAutostart: (enabled: boolean) => Promise<boolean>
+        trayInfo: () => Promise<{ created: boolean; status: string; autostart: boolean; mappingFile: string }>
+        hideToTray: () => Promise<boolean>
       }
       ui: {
         getZoom: () => Promise<{ percent: number; presets: number[] }>

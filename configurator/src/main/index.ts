@@ -1,8 +1,8 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, Tray, nativeImage } from 'electron'
 import { join, dirname, sep as pathSep } from 'path'
 import { homedir } from 'os'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, cpSync } from 'fs'
-import { spawn } from 'child_process'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, cpSync, unlinkSync } from 'fs'
+import { spawn, execFileSync } from 'child_process'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT, normaliseZoomPercent, stepZoomPercent, zoomFactor } from '../shared/ui-zoom'
 import {
   effectiveTransport,
@@ -17,7 +17,7 @@ import type { ObsSnapshot } from '../shared/obs-transport'
 import { ObsService } from './obs-service'
 import { ObsBridge } from './obs-bridge'
 import { ObsFeedback } from './obs-feedback'
-import { normaliseObsMapping } from '../shared/obs-mapping'
+import { normaliseObsMapping, type ObsMapping } from '../shared/obs-mapping'
 import { autoUpdater } from 'electron-updater'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -201,7 +201,7 @@ function applyZoom(percent: unknown, persist = true): number {
 
 let mainWindow: BrowserWindow | null = null
 
-function createWindow() {
+function createWindow(showOnReady = true) {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -231,7 +231,8 @@ function createWindow() {
   })
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show()
+    // A5: launched at login with --hidden — the app waits in the tray with no window.
+    if (showOnReady) mainWindow?.show()
     if (isDev) mainWindow?.webContents.openDevTools()
   })
 
@@ -241,9 +242,220 @@ function createWindow() {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
+  // A5: closing hides to the tray; the bridge, the deck and the LEDs keep working.
+  // Quit lives in the tray menu (and File → Quit), which sets isQuitting first.
+  mainWindow.on('close', (event) => {
+    if (isQuitting || !tray) return
+    event.preventDefault()
+    hideWindowToTray()
+  })
+
   mainWindow.on('closed', () => {
     mainWindow = null
   })
+}
+
+// ---- A5: the tray, a bridge that outlives the window, and autostart -------------------
+
+let tray: Tray | null = null
+let isQuitting = false
+const launchHidden = process.argv.includes('--hidden')
+
+/** The mapping file main reads itself: the bridge and the LEDs run with no window open. */
+function mappingFile(): string {
+  return join(app.getPath('userData'), 'obs-mapping.json')
+}
+
+function readStoredMapping(): ObsMapping {
+  try {
+    return normaliseObsMapping(JSON.parse(readFileSync(mappingFile(), 'utf-8')))
+  } catch {
+    return { bindings: [] }
+  }
+}
+
+function writeStoredMapping(mapping: ObsMapping): void {
+  try {
+    mkdirSync(app.getPath('userData'), { recursive: true })
+    writeFileSync(mappingFile(), JSON.stringify(mapping, null, 2), 'utf-8')
+  } catch {
+    /* a mapping that cannot be saved must not stop the bridge */
+  }
+}
+
+function applyMapping(raw: unknown, persist: boolean) {
+  const normalised = normaliseObsMapping(raw)
+  if (persist) writeStoredMapping(normalised)
+  obsFeedback?.setMapping(normalised)
+  const status = obsBridge ? obsBridge.setMapping(normalised) : null
+  refreshTray()
+  return status
+}
+
+function trayIconImage(): Electron.NativeImage {
+  const candidates = [
+    join(__dirname, '../../build-resources/icon.png'), // dev: configurator/build-resources
+    join(process.resourcesPath, 'icon.png'), // packaged: resources/icon.png
+  ]
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate)) {
+        const image = nativeImage.createFromPath(candidate)
+        if (!image.isEmpty()) return image.resize({ width: 16, height: 16 })
+      }
+    } catch {
+      /* try the next candidate */
+    }
+  }
+  try {
+    return nativeImage.createFromPath(app.getPath('exe')).resize({ width: 16, height: 16 })
+  } catch {
+    return nativeImage.createEmpty()
+  }
+}
+
+function trayStatusLine(): string {
+  const snapshot = obsService?.getSnapshot() || obsStatus
+  const phase = snapshot?.connection?.phase || 'connecting'
+  const detail = snapshot?.connection?.detail
+  const obs =
+    phase === 'connected'
+      ? `OBS connected${snapshot?.obs?.version ? ` · ${snapshot.obs.version}` : ''}`
+      : phase === 'reconnecting'
+        ? 'OBS reconnecting…'
+        : `OBS not connected${detail ? ` — ${detail}` : ''}`
+  const transport = effectiveTransport(transportSettings, existingInstall) === 'websocket' ? 'WebSocket bridge' : 'MIDI via obs-midi-mg'
+  return `${obs} · ${transport}`
+}
+
+function showWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow(true)
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function hideWindowToTray(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide()
+  console.log('tray: window hidden; the bridge keeps running')
+}
+
+function refreshTray(): void {
+  if (!tray) return
+  const websocket = effectiveTransport(transportSettings, existingInstall) === 'websocket'
+  const feedback = obsFeedback?.getStatus()
+  const status = trayStatusLine()
+  const fed = websocket && feedback ? ` · ${feedback.controlled} LED${feedback.controlled === 1 ? '' : 's'} fed` : ''
+  tray.setToolTip(`RebellDeck — ${status}`)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: status + fed, enabled: false },
+      { label: websocket ? 'Transport: WebSocket (built into the app)' : 'Transport: MIDI (obs-midi-mg)', enabled: false },
+      { type: 'separator' },
+      { label: 'Open RebellDeck', click: () => showWindow() },
+      {
+        label: 'Start at login',
+        type: 'checkbox',
+        checked: getAutostartEnabled(),
+        click: (item) => {
+          setAutostart(Boolean(item.checked))
+          refreshTray()
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'Quit RebellDeck',
+        click: () => {
+          isQuitting = true
+          app.quit()
+        },
+      },
+    ]),
+  )
+}
+
+function createTray(): void {
+  if (tray) return
+  try {
+    tray = new Tray(trayIconImage())
+    tray.setToolTip('RebellDeck')
+    tray.on('click', () => showWindow())
+    tray.on('double-click', () => showWindow())
+    refreshTray()
+    console.log('tray: created')
+  } catch (error: any) {
+    // A desktop with no tray (some Linux sessions) must not lose the app: closing quits then.
+    tray = null
+    console.log(`tray: unavailable (${String(error?.message || error)})`)
+  }
+}
+
+function linuxAutostartFile(): string {
+  const base = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+  return join(base, 'autostart', 'rebelldeck-configurator.desktop')
+}
+
+// Windows autostart is written straight to the Run key: Electron's setLoginItemSettings
+// leaves the executable path unquoted there, which breaks as soon as the install path
+// has a space in it (ours does: "RebellDeck Firmware Configurator"). reg.exe gets the
+// quoted command line, and --hidden tells the app to start in the tray with no window.
+const WIN_RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+const WIN_AUTOSTART_NAME = 'RebellDeck Configurator'
+
+function autostartExecutable(): string {
+  // A portable copy must point at its own exe (the extraction folder is temporary).
+  return process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe')
+}
+
+function getAutostartEnabled(): boolean {
+  try {
+    if (process.platform === 'linux') return existsSync(linuxAutostartFile())
+    if (process.platform === 'win32') {
+      execFileSync('reg', ['query', WIN_RUN_KEY, '/v', WIN_AUTOSTART_NAME], { stdio: 'ignore' })
+      return true
+    }
+    if (process.platform === 'darwin') return Boolean(app.getLoginItemSettings().openAtLogin)
+  } catch {
+    /* missing = off */
+  }
+  return false
+}
+
+function setAutostart(enabled: boolean): boolean {
+  try {
+    if (process.platform === 'linux') {
+      const file = linuxAutostartFile()
+      if (enabled) {
+        mkdirSync(dirname(file), { recursive: true })
+        const executable = process.env.APPIMAGE || autostartExecutable()
+        writeFileSync(
+          file,
+          `[Desktop Entry]\nType=Application\nName=RebellDeck Configurator\nComment=OBS bridge and deck configurator\nExec="${executable}" --hidden\nX-GNOME-Autostart-enabled=true\n`,
+          'utf-8',
+        )
+      } else if (existsSync(file)) {
+        unlinkSync(file)
+      }
+    } else if (process.platform === 'win32') {
+      if (enabled) {
+        execFileSync('reg', ['add', WIN_RUN_KEY, '/v', WIN_AUTOSTART_NAME, '/t', 'REG_SZ', '/d', `"${autostartExecutable()}" --hidden`, '/f'], { stdio: 'ignore' })
+      } else {
+        try {
+          execFileSync('reg', ['delete', WIN_RUN_KEY, '/v', WIN_AUTOSTART_NAME, '/f'], { stdio: 'ignore' })
+        } catch {
+          /* already gone */
+        }
+      }
+    } else if (process.platform === 'darwin') {
+      app.setLoginItemSettings({ openAtLogin: enabled, openAsHidden: true, args: ['--hidden'] })
+    }
+  } catch (error: any) {
+    console.log(`autostart: could not change (${String(error?.message || error)})`)
+  }
+  return getAutostartEnabled()
 }
 
 /**
@@ -286,7 +498,22 @@ function installMenu() {
   )
 }
 
+// A5 — one copy of the app. Launching it again (or clicking its icon) brings the window of
+// the copy already running in the tray to the front instead of starting a second bridge.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    showWindow()
+  })
+}
+
+app.on('before-quit', () => {
+  isQuitting = true
+})
+
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return
   // Web MIDI is how the renderer asks the deck what it is running. Electron refuses
   // the request by default, and SysEx needs its own permission, so grant the MIDI
   // ones and nothing else.
@@ -312,6 +539,7 @@ app.whenReady().then(() => {
   obsService.onEvent((event) => obsFeedback?.onEvent(event))
   obsService.onStatus((snapshot) => {
     obsStatus = snapshot
+    refreshTray()
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('obs:status', snapshot)
     // A3 — a fresh session repaints the deck: read the state it should show, then
     // send every controlled control. A lost connection stops feedback until it is back.
@@ -329,7 +557,11 @@ app.whenReady().then(() => {
     getConnected: () => Boolean(obsService && obsService.isConnected()),
     log: (line) => console.log(line),
   })
-  createWindow()
+  // A5 — the mapping comes from the file main keeps, not only from the window: the bridge
+  // has targets and LEDs before the renderer has even loaded, and keeps them with it closed.
+  applyMapping(readStoredMapping(), false)
+  createWindow(!launchHidden)
+  createTray()
   installMenu()
   setupUpdater()
   obsService.start()
@@ -345,7 +577,9 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  // A5 — the window is hidden, not closed; if a window truly goes away with no tray to live
+  // in, the app still exits like before.
+  if (process.platform !== 'darwin' && !tray) app.quit()
 })
 
 // IPC Handlers
@@ -583,6 +817,7 @@ ipcMain.handle('transport:set', (_, mode, remembered) => {
   writeAppSettings(transportSettings)
   // A3 — one driver owns feedback: moving to MIDI hands the deck back to the plugin.
   obsFeedback?.setOwner(effectiveTransport(transportSettings, existingInstall) === 'websocket')
+  refreshTray()
   broadcastTransport()
   return transportInfo()
 })
@@ -601,10 +836,29 @@ ipcMain.handle('obs:refresh', async () => {
 // control messages (it is the side that owns Web MIDI); the plan and the requests
 // live here, next to the connection.
 ipcMain.handle('bridge:configure', (_, mapping) => {
-  if (!obsBridge) return null
-  const normalised = normaliseObsMapping(mapping)
-  obsFeedback?.setMapping(normalised)
-  return obsBridge.setMapping(normalised)
+  // A5: pushing the mapping also stores it, so the bridge runs from the file when no window exists.
+  return applyMapping(mapping, true)
+})
+
+// A5 — tray and autostart
+ipcMain.handle('app:autostart', () => getAutostartEnabled())
+
+ipcMain.handle('app:setAutostart', (_, enabled) => {
+  const value = setAutostart(Boolean(enabled))
+  refreshTray()
+  return value
+})
+
+ipcMain.handle('app:trayInfo', () => ({
+  created: Boolean(tray),
+  status: trayStatusLine(),
+  autostart: getAutostartEnabled(),
+  mappingFile: mappingFile(),
+}))
+
+ipcMain.handle('app:hideToTray', () => {
+  hideWindowToTray()
+  return true
 })
 
 ipcMain.handle('feedback:status', () => (obsFeedback ? obsFeedback.getStatus() : null))

@@ -259,6 +259,24 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.4
+
+A5: RebellDeck now lives in the system tray, and the bridge keeps running with the window closed.
+
+- **Closing the window hides it.** The bridge, the deck input and the LED feedback continue while
+  RebellDeck sits in the tray — the tick in the tray icon is the app still working. Launching the
+  app again (or clicking its icon) brings the window back instead of starting a second copy.
+- **Tray menu:** a status line (OBS connected / version, or why it is not connected) and the
+  transport in use on top, then Open RebellDeck, a **Start at login** checkbox, and a real
+  **Quit RebellDeck**. Clicking the tray icon opens the window.
+- **The mapping is a file the app reads itself** (`userData/obs-mapping.json`). It is written as
+  the mapping changes, so the bridge has its targets and the LEDs their states from the moment
+  the app starts — even at login, in the tray, with no window ever opened.
+- **Start at login is opt-in** (tray menu or Deck Settings → Startup & tray). It launches the app
+  in the tray with `--hidden`; on Windows the Run entry is written with the executable path
+  properly quoted, on Linux as an XDG autostart file, on macOS as a login item.
+- **One instance.** A second launch while the app is in the tray shows the running window.
+
 ## What's New in v3.0.0-beta.3
 
 A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the mixer's mute column.
