@@ -106,7 +106,7 @@ engine also paints recording, pause, streaming and replay-buffer state (`RecordS
 `StreamStateChanged`, `ReplayBufferStateChanged`, initial reads with `GetRecordStatus` /
 `GetStreamStatus` / `GetReplayBufferStatus`), and a binding whose action has no state of its own
 carries an optional `lamp` naming the state its lamp follows (the editor's **Lamp shows**).
-`hotkeys.trigger` gained an optional `group` → `contextName`. Proven live against OBS 33.0.3 /
+`hotkeys.trigger` gained an optional `group` → `contextName`. The LED side became the full output catalogue: `LED_STATES` in `obs-mapping.ts` (20 rows — every steady or momentary output OBS can watch, each with its own `lampTarget`), chosen independently per control with the editor's **LED shows** selector; momentary outputs flash for 350 ms. Proven live against OBS 33.0.3 /
 obs-websocket 5.7.6 with the deck on the bench (telemetry showed lamp 1 light on the mute and
 clear on the unmute; the program change moved the lit key; with the plugin switched off, lamp 2
 lit alone on Microphone's mute). Tests: `tests/obs-feedback.test.cjs` plus a service-level

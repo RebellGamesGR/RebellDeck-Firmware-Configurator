@@ -133,11 +133,14 @@ can actually show, and only in WebSocket mode (obs-midi-mg owns it in MIDI mode)
 | `ReplayBufferStateChanged` | a key bound to `Replay Buffer · Replay Buffer Status` — or whose `lamp` names it — is on while the buffer is running (initial state from `GetReplayBufferStatus`; 604 reads as inactive) |
 | `InputVolumeChanged` | observed and counted, never painted: the faders have no motors and the mixer's fader rows are the user's own positions |
 
-Every bound key or button has an optional `lamp` field (the editor's **LED shows** selector):
-unset it follows the action's own state, set it names one of the six states above. A control
-whose action has no state of its own (`Save Replay Buffer`, a hotkey) uses it to show a state
-anyway, and a control with a state can point its LED at another. The remaining `event`-class rows are subscribed and
-counted in diagnostics and their actions can be bound, but they do not paint anything yet.
+Every bound key or button also chooses its LED independently of its action (the binding's
+optional `lamp` field, the editor's **LED shows** selector, with its own `lampTarget` when it
+needs one): unset it follows the action's default state, set it names one of the twenty output
+rows OBS can observe — `LED_STATES` in `src/shared/obs-mapping.ts`, each naming an event or
+polled request from the table above. Steady outputs light the LED; the two momentary ones
+(`Replay Buffer Saved`, `Screenshot Taken`) flash it briefly. Outputs that carry only a
+continuous or arbitrary value (volume, sync offset, transforms, custom settings, T-bar, filter
+order) are not LED states, and the three rows with no WebSocket surface cannot be watched.
 
 ## How the WebSocket path covers the list (A2)
 
