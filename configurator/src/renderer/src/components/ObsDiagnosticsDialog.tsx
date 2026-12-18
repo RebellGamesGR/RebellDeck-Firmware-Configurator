@@ -307,7 +307,13 @@ export function ObsDiagnosticsDialog({
                 label="Tracked state"
                 value={
                   feedback
-                    ? [feedback.programScene ? `program ${feedback.programScene}` : null, ...Object.entries(feedback.muted || {}).map(([name, muted]) => `${name} ${muted ? 'muted' : 'unmuted'}`)]
+                    ? [
+                        feedback.programScene ? `program ${feedback.programScene}` : null,
+                        ...Object.entries(feedback.muted || {}).map(([name, muted]) => `${name} ${muted ? 'muted' : 'unmuted'}`),
+                        typeof feedback.recording === 'boolean' ? `recording ${feedback.recording ? (feedback.recordingPaused ? 'paused' : 'on') : 'off'}` : null,
+                        typeof feedback.streaming === 'boolean' ? `streaming ${feedback.streaming ? 'on' : 'off'}` : null,
+                        typeof feedback.replayBuffer === 'boolean' ? `replay buffer ${feedback.replayBuffer ? 'active' : 'inactive'}` : null,
+                      ]
                         .filter(Boolean)
                         .join(' · ') || 'none read yet'
                     : '—'
@@ -316,10 +322,11 @@ export function ObsDiagnosticsDialog({
               <Row label="Volume events seen" value={feedback ? feedback.volumeEvents : '—'} mono />
               {feedback?.lastIgnored ? <Row label="Last ignored" value={feedback.lastIgnored} mono /> : null}
               <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
-                In WebSocket mode the bridge reads OBS&rsquo;s state (GetInputMute, GetCurrentProgramScene) when the session
-                connects, then follows InputMuteStateChanged and CurrentProgramSceneChanged and sends a note on the control&rsquo;s
-                own number: the button lamps and the mixer&rsquo;s mute column follow the source&rsquo;s mute, and each scene key
-                is on only while its scene is the program scene. In MIDI mode none of this runs — obs-midi-mg drives the deck.
+                In WebSocket mode the bridge reads the state the bound controls show (GetInputMute, GetCurrentProgramScene,
+                GetRecordStatus, GetStreamStatus, GetReplayBufferStatus) when the session connects, then follows the OBS events and
+                sends a note on the control&rsquo;s own number: button lamps follow their source&rsquo;s mute, a scene key is on only
+                while its scene is the program scene, and a key bound to recording, pause, streaming or the replay buffer shows that
+                state (or the state named by the binding&rsquo;s lamp). In MIDI mode none of this runs — obs-midi-mg drives the deck.
               </p>
             </Section>
 

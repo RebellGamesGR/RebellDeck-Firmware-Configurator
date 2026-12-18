@@ -171,6 +171,22 @@ async function main() {
   })
   assert.strictEqual(mapping.bindings.length, 7)
   assert.strictEqual(M.normaliseObsMapping({ bindings: [{ control: 'fader.0', action: 'nope.nope' }, { control: 'encoder.0', action: 'sources.mute' }, null] }).bindings.length, 0, 'unknown actions, the encoder and garbage are dropped')
+  assert.deepStrictEqual(M.renderRequests(M.actionSpec('hotkeys.trigger'), { name: "Soundboard: 'AGHHHHHH!'", group: 'Frontend' }, 127), [
+    { requestType: 'TriggerHotkeyByName', requestData: { hotkeyName: "Soundboard: 'AGHHHHHH!'", contextName: 'Frontend' } },
+  ], 'a hotkey groups travels as TriggerHotkeyByName\'s contextName')
+  assert.deepStrictEqual(M.renderRequests(M.actionSpec('hotkeys.trigger'), { name: 'OBSBasic.StartStreaming' }, 127), [
+    { requestType: 'TriggerHotkeyByName', requestData: { hotkeyName: 'OBSBasic.StartStreaming' } },
+  ], 'no group named: no contextName sent')
+  assert.strictEqual(M.actionSpec('hotkeys.trigger').fields.some((f) => f.key === 'group' && !f.required), true, 'the hotkey group is an optional target field')
+  {
+    const withLamp = M.normaliseObsMapping({ bindings: [{ control: 'key.2', action: 'replaybuffer.save', lamp: 'replaybuffer.status' }, { control: 'key.3', action: 'streaming.status', lamp: 'not.an.action' }] })
+    assert.strictEqual(withLamp.bindings[0].lamp, 'replaybuffer.status', 'a known lamp state survives normalisation')
+    assert.strictEqual(withLamp.bindings[1].lamp, undefined, 'an unknown lamp state is dropped, the binding keeps its own action')
+    assert.strictEqual(M.feedbackActionOf(withLamp.bindings[0]), 'replaybuffer.status', 'the lamp state wins over the bound action')
+    assert.strictEqual(M.feedbackActionOf(withLamp.bindings[1]), 'streaming.status', 'no lamp: the action is the state')
+    assert.strictEqual(M.feedbackActionOf({ action: 'sources.volume' }), null, 'volume is not a boolean state a lamp can show')
+    assert.deepStrictEqual([...M.FEEDBACK_ACTIONS].sort(), ['recording.pause', 'recording.status', 'replaybuffer.status', 'scenes.switch', 'sources.mute', 'streaming.status'], 'the six states the deck can show, nothing more')
+  }
 
   let plan = M.planBinding(mapping, 'fader.0', 64)
   assert.deepStrictEqual(plan.requests[0], { requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -29.8 } }, 'a fader range sends on every change')

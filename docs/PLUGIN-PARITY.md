@@ -128,12 +128,15 @@ can actually show, and only in WebSocket mode (obs-midi-mg owns it in MIDI mode)
 | --- | --- |
 | `InputMuteStateChanged` | a button or key bound to `Sources · Mute Status` gets its own note: 127 muted, 0 unmuted (white lamp + mixer mute box; a mute-bound key follows the same rule) |
 | `CurrentProgramSceneChanged` | one comparison per program change: keys bound to `Scenes · Switch Scene` are on only while their scene is the program scene (active colour vs base colour) |
+| `StreamStateChanged` | a key bound to `Streaming · Streaming Status` is on while the stream is active (initial state from `GetStreamStatus`) |
+| `RecordStateChanged` | `Recording · Recording Status` follows `outputActive`; `Recording · Pause Status` follows `outputState` being `OBS_WEBSOCKET_OUTPUT_PAUSED` (initial state from `GetRecordStatus`) |
+| `ReplayBufferStateChanged` | a key bound to `Replay Buffer · Replay Buffer Status` — or whose `lamp` names it — is on while the buffer is running (initial state from `GetReplayBufferStatus`; 604 reads as inactive) |
 | `InputVolumeChanged` | observed and counted, never painted: the faders have no motors and the mixer's fader rows are the user's own positions |
 
-Those two are the only event rows that paint the deck today: the deck shows mute lamps, keypad
-colours and the mixer's mute column, and nothing else in its OBS effect. The rest of the
-`event`-class rows are subscribed and counted in diagnostics, and the mapping editor already
-offers their actions, but they do not drive feedback yet.
+A binding whose action has no state of its own (`Save Replay Buffer`, a hotkey) can name one of
+the six states above in its optional `lamp` field — the mapping editor's **Lamp shows** selector
+— and its control then shows that state. The remaining `event`-class rows are subscribed and
+counted in diagnostics and their actions can be bound, but they do not paint anything yet.
 
 ## How the WebSocket path covers the list (A2)
 

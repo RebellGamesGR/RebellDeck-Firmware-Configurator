@@ -48,7 +48,15 @@ const MAPPING = {
 function makeHarness(T, options = {}) {
   // The fake OBS's own state: events in the test mutate it exactly as OBS would, so a
   // reconnect that re-reads it sees what happened while the link was down.
-  const obs = { mutes: { Music: false, Mic: false, ...(options.mutes || {}) }, programScene: options.programScene ?? 'Game' }
+  const obs = {
+    mutes: { Music: false, Mic: false, ...(options.mutes || {}) },
+    programScene: options.programScene ?? 'Game',
+    recording: false,
+    recordingPaused: false,
+    streaming: false,
+    // null = OBS answers 604 (replay buffer not running at all)
+    replayBuffer: null,
+  }
   const calls = []
   const notes = []
   const feedback = new T.ObsFeedback({
@@ -57,6 +65,12 @@ function makeHarness(T, options = {}) {
       if (options.failing && options.failing.includes(requestData?.inputName)) return { ok: false, code: 600, comment: 'No source', data: null }
       if (requestType === 'GetInputMute') return { ok: true, code: 100, comment: null, data: { inputMuted: Boolean(obs.mutes[requestData?.inputName]) } }
       if (requestType === 'GetCurrentProgramScene') return { ok: true, code: 100, comment: null, data: { currentProgramSceneName: obs.programScene } }
+      if (requestType === 'GetRecordStatus') return { ok: true, code: 100, comment: null, data: { outputActive: obs.recording, outputPaused: obs.recordingPaused } }
+      if (requestType === 'GetStreamStatus') return { ok: true, code: 100, comment: null, data: { outputActive: obs.streaming } }
+      if (requestType === 'GetReplayBufferStatus') {
+        if (obs.replayBuffer === null) return { ok: false, code: 604, comment: 'The replay buffer is not active.', data: null }
+        return { ok: true, code: 100, comment: null, data: { outputActive: obs.replayBuffer } }
+      }
       return { ok: false, code: 204, comment: 'not handled by the fake', data: null }
     },
     emitNote: (note) => notes.push(note),
@@ -213,6 +227,81 @@ async function main() {
     const painted = Object.fromEntries(notes.map((note) => [note.control, note.velocity]))
     assert.deepStrictEqual(painted, { 'button.0': 127, 'key.0': 127 }, 'Music is muted and Game is the program scene: both light, without waiting for an event')
     void obs
+  }
+
+  // 9c. The other boolean states a lamp can show: recording, pause, streaming, replay buffer,
+  //     and a binding whose lamp shows a different state from its own action ------------------
+  {
+    const { feedback, notes, obs, calls } = makeHarness(T)
+    feedback.setOwner(true)
+    feedback.setMapping({
+      bindings: [
+        { control: 'key.0', action: 'recording.status' },
+        { control: 'key.1', action: 'recording.pause' },
+        { control: 'key.2', action: 'replaybuffer.save', lamp: 'replaybuffer.status' },
+        { control: 'key.3', action: 'streaming.status' },
+        { control: 'key.4', action: 'sources.mute', target: { name: 'Music' }, lamp: 'streaming.status' },
+        { control: 'key.5', action: 'hotkeys.trigger', target: { name: 'Some hotkey' } },
+      ],
+    })
+    await feedback.onConnected()
+    assert.deepStrictEqual(calls.filter((c) => c.requestType === 'GetRecordStatus').length, 1, 'recording state is read once for status and pause together')
+    assert.ok(calls.some((c) => c.requestType === 'GetStreamStatus'), 'streaming state is read')
+    assert.ok(calls.some((c) => c.requestType === 'GetReplayBufferStatus'), 'replay buffer state is read')
+    assert.strictEqual(calls.filter((c) => c.requestType === 'GetInputMute').length, 0, 'no mute-bound control: no mute reads')
+    assert.strictEqual(notes.length, 5, 'five controlled keys (key.5 is a hotkey trigger: no state, no note)')
+    assert.ok(notes.every((n) => n.velocity === 0), 'everything is off at start; 604 counts as "replay buffer inactive"')
+    const status = feedback.getStatus()
+    assert.strictEqual(status.recording, false)
+    assert.strictEqual(status.streaming, false)
+    assert.strictEqual(status.replayBuffer, false)
+    assert.strictEqual(status.controlled, 5)
+
+    // Record: active → key.0 on; paused → key.1 on; stopped → both off.
+    notes.length = 0
+    obs.recording = true
+    feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_STARTED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [127], 'recording on lights the recording key')
+    assert.match(notes.find((n) => n.control === 'key.0').reason, /recording on/)
+    notes.length = 0
+    obs.recordingPaused = true
+    feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_PAUSED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [127], 'paused lights the pause key')
+    assert.strictEqual(notes.length, 1, 'only the pause key changed: the recording key stays on')
+    notes.length = 0
+    obs.recording = false
+    obs.recordingPaused = false
+    feedback.onEvent({ eventType: 'RecordStateChanged', eventIntent: 2, eventData: { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_STOPPED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0])
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [0], 'stopping clears both the recording and the pause key')
+
+    // Streaming: key.3 follows it; key.4 names streaming as its lamp even though it toggles a mute.
+    notes.length = 0
+    feedback.onEvent({ eventType: 'StreamStateChanged', eventIntent: 2, eventData: { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_STARTED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.3'), [127])
+    assert.deepStrictEqual(noteFor(notes, 'key.4'), [127], 'a lamp override follows the named state, not the bound action')
+    assert.match(notes.find((n) => n.control === 'key.4').reason, /streaming on/)
+    assert.strictEqual(notes.length, 2)
+
+    // Replay buffer: key.2 saves it (no state of its own) but its lamp shows the buffer's running state.
+    notes.length = 0
+    feedback.onEvent({ eventType: 'ReplayBufferStateChanged', eventIntent: 2, eventData: { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_STARTED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [127], 'the save key lights while the buffer is running')
+    assert.match(notes.find((n) => n.control === 'key.2').reason, /replay buffer active/)
+    notes.length = 0
+    feedback.onEvent({ eventType: 'ReplayBufferStateChanged', eventIntent: 2, eventData: { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_STOPPED' } })
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [0])
+
+    // A replay buffer already running when the session connects reads true (not 604).
+    notes.length = 0
+    obs.replayBuffer = true
+    obs.recording = true
+    obs.streaming = true
+    await feedback.onConnected()
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [127])
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [127])
+    assert.deepStrictEqual(noteFor(notes, 'key.3'), [127])
+    assert.deepStrictEqual(noteFor(notes, 'key.4'), [127])
   }
 
   // 10. A mapping with no feedback actions sends nothing ------------------------------------------

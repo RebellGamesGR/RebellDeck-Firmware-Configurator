@@ -50,12 +50,39 @@ export interface ObsTarget {
   /** range endpoints, when the action's default travel is wrong for the user's canvas */
   min?: number
   max?: number
+  /** hotkey group (the plugin's "hotkey group"; obs-websocket's contextName) */
+  group?: string
 }
 
 export interface ObsBinding {
   control: string
   action: string
   target?: ObsTarget
+  /**
+   * A3 — which state the control's lamp shows when that is not its own action's
+   * state. obs-midi-mg splits input and output into two bindings; here one control
+   * is one binding, so a key that saves the replay buffer can still have its lamp
+   * follow the replay buffer's running state (`lamp: 'replaybuffer.status'`).
+   * Only feedback-capable actions make sense here (FEEDBACK_ACTIONS).
+   */
+  lamp?: string
+}
+
+/** Actions whose state the deck can show on a lamp or a keypad pixel. */
+export const FEEDBACK_ACTIONS = [
+  'sources.mute',
+  'scenes.switch',
+  'streaming.status',
+  'recording.status',
+  'recording.pause',
+  'replaybuffer.status',
+] as const
+
+/** The state action a control's lamp follows: its explicit `lamp`, else its own action. */
+export function feedbackActionOf(binding: Pick<ObsBinding, 'action' | 'lamp'>): string | null {
+  const isState = (id: unknown): id is string => typeof id === 'string' && (FEEDBACK_ACTIONS as readonly string[]).includes(id)
+  if (isState(binding.lamp)) return binding.lamp
+  return isState(binding.action) ? binding.action : null
 }
 
 export interface ObsMapping {
@@ -63,7 +90,7 @@ export interface ObsMapping {
 }
 
 export interface TargetFieldSpec {
-  key: 'name' | 'filter' | 'field' | 'itemId' | 'min' | 'max'
+  key: 'name' | 'filter' | 'field' | 'itemId' | 'min' | 'max' | 'group'
   label: string
   kind: 'text' | 'number' | 'choice' | 'json'
   choices?: Array<{ value: string; label: string }>
@@ -273,7 +300,7 @@ export const OBS_ACTIONS: ObsActionSpec[] = [
   eventRow('filters.reordered', 'Filters', 'Filters Reordered', 'filter', 'index', null, 'GetSourceFilterList', 'No event; re-read GetSourceFilterList and compare index order.'),
   eventRow('filters.customSettingsChanged', 'Filters', 'Custom Filter Settings Changed', 'filter', 'settings', null, 'GetSourceFilter', 'No event; re-read GetSourceFilter and compare settings.'),
 
-  { id: 'hotkeys.trigger', category: 'Hotkeys', entry: 'Activate Predefined Hotkey', side: 'input', thing: 'hotkey', field: 'trigger', shape: 'trigger', support: 'bridge', wsRequest: 'TriggerHotkeyByName', wsEvent: null, fields: [{ key: 'name', label: 'Hotkey name', kind: 'text', required: true, placeholder: 'from Settings → Hotkeys' }] },
+  { id: 'hotkeys.trigger', category: 'Hotkeys', entry: 'Activate Predefined Hotkey', side: 'input', thing: 'hotkey', field: 'trigger', shape: 'trigger', support: 'bridge', wsRequest: 'TriggerHotkeyByName', wsEvent: null, fields: [{ key: 'name', label: 'Hotkey name', kind: 'text', required: true, placeholder: 'from Settings → Hotkeys' }, { key: 'group', label: 'Hotkey group (optional)', kind: 'text', required: false, placeholder: 'Frontend' }] },
   eventRow('hotkeys.activated', 'Hotkeys', 'Hotkey Activated (Experimental)', 'hotkey', 'trigger', null, null, 'No v5 event exists — this is why the plugin calls it experimental.'),
 
   { id: 'profiles.change', category: 'Profiles', entry: 'Change Profiles', side: 'input', thing: 'profile', field: 'current', shape: 'trigger', support: 'bridge', wsRequest: 'SetCurrentProfile', wsEvent: null, fields: [{ key: 'name', label: 'Profile', kind: 'text', required: true, placeholder: 'profile name' }] },
@@ -314,7 +341,8 @@ export function normaliseObsMapping(raw: any): ObsMapping {
     if (!actionSpec(entry.action)) continue
     seen.add(entry.control)
     const target = entry.target && typeof entry.target === 'object' ? entry.target : undefined
-    bindings.push({ control: entry.control, action: entry.action, ...(target ? { target } : {}) })
+    const lamp = typeof entry.lamp === 'string' && actionSpec(entry.lamp) ? entry.lamp : undefined
+    bindings.push({ control: entry.control, action: entry.action, ...(target ? { target } : {}), ...(lamp ? { lamp } : {}) })
   }
   return { bindings }
 }
@@ -596,7 +624,7 @@ export function renderRequests(spec: ObsActionSpec, target: ObsTarget | undefine
       return [{ requestType: 'SetSourceFilterSettings', requestData: { sourceName: t.name, filterName: t.filter, filterSettings: settings, overlay: true } }]
     }
     case 'hotkeys.trigger':
-      return [{ requestType: 'TriggerHotkeyByName', requestData: { hotkeyName: t.name } }]
+      return [{ requestType: 'TriggerHotkeyByName', requestData: { hotkeyName: t.name, ...(t.group ? { contextName: t.group } : {}) } }]
     case 'profiles.change':
       return [{ requestType: 'SetCurrentProfile', requestData: { profileName: t.name } }]
     case 'collections.change':
@@ -815,6 +843,11 @@ export interface FeedbackStatus {
   lastIgnored: string | null
   programScene: string | null
   muted: Record<string, boolean>
+  /** the other boolean states the deck can show; null = not read yet */
+  recording: boolean | null
+  recordingPaused: boolean | null
+  streaming: boolean | null
+  replayBuffer: boolean | null
   volumeEvents: number
 }
 

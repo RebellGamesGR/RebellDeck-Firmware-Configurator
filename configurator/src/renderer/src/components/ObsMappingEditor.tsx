@@ -6,6 +6,7 @@ import { Label } from './ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { cn } from '../lib/utils'
 import {
+  FEEDBACK_ACTIONS,
   actionLabel,
   actionSpec,
   bindableActions,
@@ -139,6 +140,15 @@ export function ObsMappingEditor({
     onChange({ bindings: ordered })
   }
 
+  // A3 — the state actions a lamp can show (for controls whose own action has none)
+  const lampOptions = FEEDBACK_ACTIONS.map((id) => ({ id, label: actionLabel(actionSpec(id)) }))
+  const withLamp = (binding: ObsBinding, lamp: string | undefined): ObsBinding => {
+    const next: ObsBinding = { control: binding.control, action: binding.action, ...(binding.target ? { target: binding.target } : {}) }
+    // Faders have no lamp: never carry a lamp override on one.
+    if (lamp && (binding.control.startsWith('key.') || binding.control.startsWith('button.'))) next.lamp = lamp
+    return next
+  }
+
   return (
     <div className="space-y-2">
       <p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -166,7 +176,12 @@ export function ObsMappingEditor({
                     value={binding ? binding.action : NONE}
                     onValueChange={(value) => {
                       if (value === NONE) write(ref, null)
-                      else write(ref, { control: ref, action: value, target: binding?.target || {} })
+                      else {
+                        // Changing the action drops a lamp override that the new action makes redundant.
+                        const ownState = (FEEDBACK_ACTIONS as readonly string[]).includes(value)
+                        const lamp = ownState ? undefined : binding?.lamp
+                        write(ref, { control: ref, action: value, target: binding?.target || {}, ...(lamp ? { lamp } : {}) })
+                      }
                     }}
                   >
                     <SelectTrigger className="h-8 text-xs" aria-label={`Action for ${controlLabel(ref, layout)}`}>
@@ -205,8 +220,32 @@ export function ObsMappingEditor({
                     spec={spec}
                     target={binding.target || {}}
                     suggestions={suggestions}
-                    onChange={(target) => write(ref, { control: ref, action: binding.action, target })}
+                    onChange={(target) => write(ref, withLamp(binding, binding.lamp))}
                   />
+                  {ref.startsWith('key.') || ref.startsWith('button.') ? (
+                    !(FEEDBACK_ACTIONS as readonly string[]).includes(binding.action) ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Label className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Lamp shows</Label>
+                      <Select
+                        value={binding.lamp || NONE}
+                        onValueChange={(value) => write(ref, withLamp(binding, value === NONE ? undefined : value))}
+                      >
+                        <SelectTrigger className="h-8 w-[220px] text-xs" aria-label={`Lamp state for ${controlLabel(ref, layout)}`}>
+                          <SelectValue>{binding.lamp ? actionLabel(actionSpec(binding.lamp)) : 'No state (stays dark)'}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>No state (stays dark)</SelectItem>
+                          {lampOptions.map((option) => (
+                            <SelectItem key={option.id} value={option.id}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <span className="text-[10px] text-muted-foreground">This action has no state of its own; pick which OBS state its lamp follows.</span>
+                    </div>
+                    ) : null
+                  ) : null}
                   {spec.note ? <p className="text-[10px] leading-snug text-muted-foreground">{spec.note}</p> : null}
                   {missing.length ? (
                     <p className="flex items-center gap-1.5 text-[10px] text-amber-500">

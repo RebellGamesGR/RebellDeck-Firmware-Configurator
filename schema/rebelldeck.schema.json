@@ -546,6 +546,11 @@
                 "pattern": "^[a-z0-9]+(\\.[A-Za-z0-9]+)+$",
                 "description": "An id from the 79-entry catalog in src/shared/obs-mapping.ts (e.g. sources.volume, sources.mute, scenes.switch)."
               },
+              "lamp": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(\\.[A-Za-z0-9]+)+$",
+                "description": "Optional: the state action this control's lamp shows when it differs from the action (e.g. a key bound to replaybuffer.save whose lamp follows replaybuffer.status). One of sources.mute, scenes.switch, streaming.status, recording.status, recording.pause, replaybuffer.status."
+              },
               "target": {
                 "type": "object",
                 "additionalProperties": false,
@@ -571,6 +576,11 @@
                   },
                   "max": {
                     "type": "number"
+                  },
+                  "group": {
+                    "type": "string",
+                    "maxLength": 160,
+                    "description": "Hotkey group (obs-midi-mg's hotkey group; obs-websocket's contextName)."
                   }
                 }
               }

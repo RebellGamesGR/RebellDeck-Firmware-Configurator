@@ -274,6 +274,16 @@ A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the m
   live is on (its active colour), every other bound key is off (its base colour). One comparison
   per program change, no studio mode, and the colours are still the per-key pair stored on the
   deck.
+- **More lamps show OBS's state than mute and scene.** A key or button bound to
+  `Streaming · Streaming Status`, `Recording · Recording Status`, `Recording · Pause Status` or
+  `Replay Buffer · Replay Buffer Status` is lit while that output is active — read on connect
+  (`GetStreamStatus`, `GetRecordStatus`, `GetReplayBufferStatus`) and then followed through
+  `StreamStateChanged`, `RecordStateChanged` (paused included) and `ReplayBufferStateChanged`.
+  An action with no state of its own — `Save Replay Buffer`, a hotkey — can say which state its
+  lamp follows in the row's new **Lamp shows** selector, so a Save-replay key can still light
+  while the replay buffer is running.
+- **Hotkeys carry their group.** `Hotkeys · Activate Predefined Hotkey` takes an optional
+  Hotkey group, sent as `TriggerHotkeyByName`'s `contextName`.
 - **Volume events are seen, not painted.** `InputVolumeChanged` is subscribed and counted, but
   the faders have no motors, so the deck is not told anything about OBS's volume — the mixer's
   fader rows remain the user's hands.
