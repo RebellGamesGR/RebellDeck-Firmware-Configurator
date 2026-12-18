@@ -147,6 +147,20 @@ how the configurator finds it unasked; nothing needs to be bound to it.
 The deck's diagnostics screen and the app's status panel show what the deck believes: fader
 positions, button states, which board answered, and the version running.
 
+## Roadmap — what is deliberately not in version 2
+
+Version two is the stable, supported release. Three things are agreed and deferred to 3.0, in
+this order:
+
+- **WebSocket control.** Today the deck reaches OBS through obs-midi-mg. A WebSocket path, the
+  same one OBS itself speaks, will become the second and perhaps the preferred method, so a
+  user need not install a MIDI plugin to drive the desk.
+- **An unsigned macOS build.** Windows and Linux ship today; macOS needs its own target and a
+  signing story, and it is the piece that cannot be tested on the development machine.
+- **Auto-update.** The app checks the release feed at startup and offers the new version; it
+  does not download or install on its own (`autoDownload` and `autoInstallOnAppQuit` are both
+  off). Full auto-update — download, verify, install — arrives with 3.0.
+
 ## Schematics
 
 **Coming soon.** The panel layout, the wiring between the two boards and the LED supply will be
