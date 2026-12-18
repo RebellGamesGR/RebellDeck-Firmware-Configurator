@@ -147,12 +147,43 @@ The settings that live on the deck rather than in the build, so they survive a r
 channel, the view the deck opens on, how long before the screen sleeps, display and lamp
 brightness, the LED power ceiling, and the light effect and its speed.
 
-**Profiles** are the four stored setups. Load one to work on it, change anything, then save it
-back into a slot — the same two steps as the deck's own menu, without walking a menu with a knob.
-The slot in use is marked.
-
 **Read from deck** asks the deck for its current values; **Send to deck** writes what is on screen.
 Both are honest when no deck answers, and say so rather than waiting.
+
+### Profiles
+
+Four of these settings sets live in the deck at once, in four slots. Each slot holds the whole
+picture — brightness of screen and lamps, the power ceiling, the effect, its speed and colour, the
+startup view, and the MIDI channel with the control mappings and per-fader inversion. So a profile
+is a complete way for the deck to behave, not an overlay on top of the current one.
+
+They do **not** hold what you build: pins, which parts exist, key labels and OBS bindings come
+from a flash and an export. A profile only changes how a running deck behaves.
+
+Load one, change anything above it, save it back into a slot:
+
+1. Open **Deck settings** and press **Load** on a slot. The app asks the deck for that profile and
+   the dialog fills in with what it holds.
+2. Change whichever settings you want — brightness, effect, startup view, channel.
+3. Press **Save here** on the slot you want those values in. That slot becomes the one in use, and
+   the list marks it.
+
+For a second profile, load the second slot, adjust, and save it. Each slot keeps its own answer,
+and the same two verbs exist on the deck itself, as Save Preset and Load Preset in its settings
+menu.
+
+A worked pair, which is what most decks end up with:
+
+- **Slot 1, "dark room".** Screen brightness 30, lamps 25, effect Breath at speed 8, colour a deep
+  amber, startup view Mixer. Comfortable at night without a glowing rectangle in your eye.
+- **Slot 2, "daylight".** Screen 90, lamps 80, effect OBS status, startup view Keypad. Readable in
+  a lit room, and the pad shows what OBS is actually doing.
+
+Then switching is two presses instead of walking a menu with a knob, and both profiles survive a
+reflash.
+
+One caution: a profile is a snapshot, not a layer. Loading one over unsaved changes discards them,
+so save what matters before you load.
 
 ## Making it work with OBS
 
