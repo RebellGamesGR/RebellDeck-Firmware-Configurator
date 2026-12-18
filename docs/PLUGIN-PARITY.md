@@ -108,6 +108,6 @@ able to drive, or a reason why it cannot.
   this installation rather than a stock download.
 - "Scene status change" is the user's own addition: it reports each scene's status, and that
   is what lights the keys today. So A3's feedback follows scene state, not only mute and volume —
-  each key's base colour when its scene is not live, its active colour when it is. The detail to
-  settle at implementation is studio mode: whether 'live' means the program scene only, or the
-  preview scene as well, since a key can only show one of them.
+  each key's base colour when its scene is not live, its active colour when it is. The user does
+  not use studio mode, so 'live' is the program scene and nothing else - one comparison per
+  program change, no preview handling to disambiguate.
