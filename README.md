@@ -227,7 +227,8 @@ positions, button states, which board answered, and the version running.
 ## Roadmap — what is deliberately not in version 2
 
 Version two is the stable, supported release. Three things are agreed and deferred to 3.0, in
-this order:
+this order — and the full plan, with milestones, acceptance criteria and the four decisions it needs
+from you, is in [docs/ROADMAP-v3.md](docs/ROADMAP-v3.md):
 
 - **WebSocket control.** Today the deck reaches OBS through obs-midi-mg. A WebSocket path, the
   same one OBS itself speaks, will become the second and perhaps the preferred method, so a
