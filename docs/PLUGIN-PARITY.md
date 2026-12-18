@@ -39,7 +39,7 @@ able to drive, or a reason why it cannot.
 | Scenes | Input | Take Screenshot | SaveSourceScreenshot |  |
 | Scenes | Output | Scene Switched | CurrentProgramSceneChanged |  |
 | Scenes | Output | Screenshot Taken | ScreenshotSaved |  |
-| Scenes | Output | Scene status change | CurrentProgramSceneChanged | VERIFY — this is the user's custom addition; ask what it reports before mapping it |
+| Scenes | Output | Scene status change | CurrentProgramSceneChanged (+ scene list) | the user's custom output: it reports each scene's status and that is what lights the keys. Confirmed by the user, 2026-12-18 |
 | SceneItems | Input | Position | SetSceneItemTransform (positionX/Y) |  |
 | SceneItems | Input | Visibility | SetSceneItemEnabled |  |
 | SceneItems | Input | Locking | SetSceneItemLocked |  |
@@ -106,6 +106,8 @@ able to drive, or a reason why it cannot.
 - The custom build is a dependency of the MIDI path. If it is rebuilt and a scene-status
   behaviour changes, the MIDI route changes with it, so the equivalence test must run against
   this installation rather than a stock download.
-- "Scene status change" is the one entry with no obvious v5 counterpart, and it is the reason
-  the lamps work as they do today. Ask the user what it reports before designing the feedback
-  side (A3), because the answer decides whether per-key colours can follow scene state.
+- "Scene status change" is the user's own addition: it reports each scene's status, and that
+  is what lights the keys today. So A3's feedback follows scene state, not only mute and volume —
+  each key's base colour when its scene is not live, its active colour when it is. The detail to
+  settle at implementation is studio mode: whether 'live' means the program scene only, or the
+  preview scene as well, since a key can only show one of them.

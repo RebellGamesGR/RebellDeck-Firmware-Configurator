@@ -84,10 +84,14 @@ lamps, the sixteen pixels and the mixer screen from them — in WebSocket mode. 
 plugin keeps doing exactly what it does today, unchanged. Switching modes stops the other driver's
 feedback rather than layering it.
 
-One open question sits inside this phase: the user's plugin build has a **Scene status change**
-output that stock obs-midi-mg does not, and it is what makes the lamps behave the way they do now.
-What it reports has to be asked before the WebSocket feedback is designed, because the answer
-decides whether per-key colours can follow scene state or only mute and volume.
+The keypad follows **scene state**, because that is what the user's own build already does: its
+**Scene status change** output reports each scene's status, and each key shows its base colour when
+its scene is not live and its active colour when it is. So A3 is not only mute and volume — it is
+also one scene-to-key comparison, on every program change, with the key's own two colours.
+
+One detail is left open, and it is a studio-mode question: a key can show one state, so does "live"
+mean the program scene only, or the preview scene as well when studio mode is on? Ask before wiring
+the comparison; everything else about the feedback is now settled.
 
 **A4 — equivalence and migration.** Import an obs-midi-mg profile into the neutral model and render
 it straight back out, so an existing setup can be edited once and then used either way. Report
