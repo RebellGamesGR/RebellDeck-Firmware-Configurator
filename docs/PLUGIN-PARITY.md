@@ -7,11 +7,14 @@ list below is taken from that installation's own `data/locale/en-US.ini`, not fr
 project or from memory. Every action and every event the plugin exposes appears once.
 
 The right-hand column is what OBS WebSocket v5 offers for it. Entries marked **VERIFY** could
-not be matched with confidence and must be settled at implementation time, against the runtime
-itself: `DescribeRequest` returns every request type the connected OBS actually has, which is
-better evidence than any document, including this one. Do not treat a mapping here as proven.
+not be matched with confidence; they were settled in A1 against the live runtime, not by guesswork.
+There is no `DescribeRequest` on obs-websocket 5.7.6 (that name answers code 204, "Your request
+type is not valid"); the request-type list is `GetVersion`'s `availableRequests`, which returned
+**151** entries on OBS 33.0.3 with obs-websocket 5.7.6. That list is captured in
+`tests/fixtures/obs-5.7.6-available-requests.json`, and the app's OBS link diagnostics panel
+(3.0.0-beta.1) re-checks each VERIFY row against whichever OBS it is connected to.
 
-**79 entries**, 7 needing verification. This is the acceptance list for A2 and A3, not
+**79 entries**, 6 VERIFY rows (settled below). This is the acceptance list for A2 and A3, not
 a plan: each row is a target the mapping model must be able to express and the bridge must be
 able to drive, or a reason why it cannot.
 
@@ -46,7 +49,7 @@ able to drive, or a reason why it cannot.
 | SceneItems | Input | Crop | SetSceneItemTransform (crop*) |  |
 | SceneItems | Input | Alignment | SetSceneItemTransform (alignment) |  |
 | SceneItems | Input | Scale | SetSceneItemTransform (scaleX/Y) |  |
-| SceneItems | Input | Scale Filtering | VERIFY | no obvious v5 request; check DescribeRequest on 33.0.3 |
+| SceneItems | Input | Scale Filtering | none | not reachable over WebSocket: no v5 request sets it, and `GetSceneItemTransform` carries no `scaleFilter` field (settled on 33.0.3 / 5.7.6) |
 | SceneItems | Input | Rotation | SetSceneItemTransform (rotation) |  |
 | SceneItems | Input | Bounding Box Type | SetSceneItemTransform (boundsType) |  |
 | SceneItems | Input | Bounding Box Size | SetSceneItemTransform (bounds*) |  |
@@ -58,7 +61,7 @@ able to drive, or a reason why it cannot.
 | SceneItems | Output | Crop Changed | SceneItemTransformChanged |  |
 | SceneItems | Output | Realigned | SceneItemTransformChanged |  |
 | SceneItems | Output | Scale Changed | SceneItemTransformChanged |  |
-| SceneItems | Output | Scale Filtering Changed | VERIFY | no obvious v5 event; may need polling |
+| SceneItems | Output | Scale Filtering Changed | none | not reachable: no event exists, and the value cannot be read to poll it |
 | SceneItems | Output | Rotated | SceneItemTransformChanged |  |
 | SceneItems | Output | Bounding Box Type Changed | SceneItemTransformChanged |  |
 | SceneItems | Output | Bounding Box Resized | SceneItemTransformChanged |  |
@@ -75,19 +78,19 @@ able to drive, or a reason why it cannot.
 | Sources | Output | Sync Offset Changed | InputAudioSyncOffsetChanged |  |
 | Sources | Output | Monitor Changed | InputAudioMonitorTypeChanged |  |
 | Sources | Output | Media Status Changed | MediaInputPlaybackStarted / MediaInputPlaybackEnded | plus polling for position |
-| Sources | Output | Custom Source Settings Changed | VERIFY | may need polling via GetInputSettings |
+| Sources | Output | Custom Source Settings Changed | GetInputSettings (poll) | no event; poll and compare `inputSettings` — advertised by 5.7.6 |
 | Transitions | Input | Change Current Transition | SetCurrentSceneTransition |  |
 | Transitions | Input | Set Transition Bar (Studio Mode) | SetTBarPosition |  |
 | Transitions | Input | Custom Transition Settings | SetCurrentSceneTransitionSettings |  |
 | Transitions | Output | Current Transition Changed | CurrentSceneTransitionChanged |  |
-| Transitions | Output | Transition Bar Moved (Studio Mode) | VERIFY | no v5 event; poll GetCurrentSceneTransitionCursor |
+| Transitions | Output | Transition Bar Moved (Studio Mode) | GetCurrentSceneTransitionCursor (poll) | no event; poll the cursor — advertised by 5.7.6, answers `transitionCursor` |
 | Transitions | Output | Custom Transition Settings Changed | CurrentSceneTransitionDurationChanged | duration only; full settings need polling |
 | Filters | Input | Visibility | SetSourceFilterEnabled |  |
 | Filters | Input | Reorder Filter Appearance | SetSourceFilterIndex |  |
 | Filters | Input | Custom Filter Settings | SetSourceFilterSettings | JSON |
 | Filters | Output | Visibility Changed | SourceFilterEnableStateChanged |  |
-| Filters | Output | Filters Reordered | VERIFY | no v5 event; re-read GetSourceFilterList |
-| Filters | Output | Custom Filter Settings Changed | VERIFY | no v5 event; re-read GetSourceFilter |
+| Filters | Output | Filters Reordered | GetSourceFilterList (poll) | no event; re-read and compare index order — advertised by 5.7.6 |
+| Filters | Output | Custom Filter Settings Changed | GetSourceFilter (poll) | no event; re-read and compare settings — advertised by 5.7.6 |
 | Hotkeys | Input | Activate Predefined Hotkey | TriggerHotkeyByName |  |
 | Hotkeys | Output | Hotkey Activated (Experimental) | none | no v5 event — this is why it was experimental |
 | Profiles | Input | Change Profiles | SetCurrentProfile |  |
@@ -96,6 +99,25 @@ able to drive, or a reason why it cannot.
 | Collections | Output | Scene Collection Changed | CurrentSceneCollectionChanged |  |
 | MIDI | Input | Device Connection | not applicable | the bridge's own transport status replaces it |
 | MIDI | Output | Device Connection Changed | not applicable | reported by the app, not by OBS |
+
+## How the VERIFY rows were settled (A1, 2026-12-18)
+
+Against OBS **33.0.3**, obs-websocket **5.7.6**, port 4455, auth on, on the development box:
+
+- The Hello carried `obsStudioVersion: "33.0.3"`, `obsWebSocketVersion: "5.7.6"`, `rpcVersion: 1`.
+- `GetVersion` answered with an `availableRequests` array of **151** request names. A
+  `DescribeRequest` request answers `requestStatus.code: 204` ("Your request type is not valid"),
+  so the list above comes from `GetVersion` rather than from a self-describe call.
+- Integer `requestId`s are accepted and echoed back as JSON numbers.
+- Of the six VERIFY rows, four are covered by polling an advertised request (listed above) and
+  two — SceneItems · Scale Filtering and its Changed event — have no WebSocket surface at all:
+  `GetSceneItemTransform` returns 20 fields and none of them is a scale filter.
+- The app's OBS link diagnostics (`ObsDiagnosticsDialog`, 3.0.0-beta.1) reads the same list from
+  the connected OBS and shows this verdict per row, so it is re-checked at run time rather than
+  trusted from this document.
+
+The captured list is committed as `tests/fixtures/obs-5.7.6-available-requests.json` and
+`tests/obs-transport.test.cjs` asserts the six rows against it.
 
 ## What this changes in the roadmap
 

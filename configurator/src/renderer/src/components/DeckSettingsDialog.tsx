@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Loader2, RefreshCw, Send, SlidersHorizontal, X } from 'lucide-react'
+import { AlertTriangle, Check, Loader2, PlugZap, RefreshCw, Send, SlidersHorizontal, Wifi, X } from 'lucide-react'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { cn } from '../lib/utils'
+import { TRANSPORT_DESCRIPTIONS, TRANSPORT_LABELS, type TransportInfo, type TransportMode } from '../../../shared/obs-transport'
 import {
   RGB_MODES,
   VIEW_NAMES,
@@ -81,11 +83,18 @@ export function DeckSettingsDialog({
   open,
   onClose,
   presetNames = [],
+  transport = null,
+  onTransportChange,
+  onOpenObsDiagnostics,
 }: {
   open: boolean
   onClose: () => void
   /** The four profile names from the configuration: the deck carries them, the app knows them. */
   presetNames?: string[]
+  /** A0: the app-level transport choice, and whether obs-midi-mg is also installed. */
+  transport?: TransportInfo | null
+  onTransportChange?: (mode: TransportMode, remember: boolean) => Promise<void> | void
+  onOpenObsDiagnostics?: () => void
 }) {
   const [settings, setSettings] = useState<DeckSettings>(DEFAULTS)
   const [source, setSource] = useState<Source>('defaults')
@@ -337,6 +346,76 @@ export function DeckSettingsDialog({
               </span>
             </div>
           </div>
+
+          {/* A0 — the same switch the first run asked, for later. It is an app
+              setting: it lives in the app's user data and is never sent to the
+              deck, unlike everything above it. */}
+          {transport ? (
+            <div className="space-y-2 rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold">
+                  <Wifi className="h-3.5 w-3.5 text-primary-soft" />
+                  OBS connection
+                </span>
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">saved in the app, not on the deck</span>
+              </div>
+              <div role="radiogroup" aria-label="OBS transport" className="grid gap-1.5 sm:grid-cols-2">
+                {(['midi', 'websocket'] as TransportMode[]).map((mode) => {
+                  const active = transport.effective === mode
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={busy !== null}
+                      onClick={() => void onTransportChange?.(mode, transport.remembered)}
+                      className={cn(
+                        'flex flex-col gap-0.5 rounded-md border p-2 text-left transition-colors',
+                        active ? 'border-primary bg-primary/10 ring-1 ring-primary/40' : 'border-border/70 hover:bg-accent/40',
+                      )}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs font-medium">
+                        {TRANSPORT_LABELS[mode]}
+                        {active ? <Check className="ml-auto h-3.5 w-3.5 text-primary-soft" /> : null}
+                      </span>
+                      <span className="text-[10px] leading-snug text-muted-foreground">{TRANSPORT_DESCRIPTIONS[mode]}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <label className="flex items-start gap-2 text-[11px] text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={transport.remembered}
+                  disabled={busy !== null || !transport.transport}
+                  onChange={(event) => {
+                    if (transport.transport) void onTransportChange?.(transport.transport, event.target.checked)
+                  }}
+                />
+                <span>
+                  Remember this choice — unticked, the app asks again next launch
+                  {transport.transport ? '' : ' (choose a transport first)'}.
+                </span>
+              </label>
+              {transport.effective === 'websocket' && transport.pluginInstalled ? (
+                <div className="flex gap-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] leading-snug">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                  <span className="text-muted-foreground">
+                    Two drivers are installed: obs-midi-mg is in OBS and the app is set to WebSocket. Switch the RebellDeck device off in
+                    obs-midi-mg so only one driver answers the deck, or the lamps will flicker between them.
+                  </span>
+                </div>
+              ) : null}
+              {onOpenObsDiagnostics ? (
+                <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={onOpenObsDiagnostics}>
+                  <PlugZap className="mr-1.5 h-3.5 w-3.5" />
+                  OBS link diagnostics
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
 
           <p className="rounded-lg border border-border/60 bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
             These live on the deck, not in the build, so they survive a reflash — including the ones you change

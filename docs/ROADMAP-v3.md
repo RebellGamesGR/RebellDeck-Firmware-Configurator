@@ -76,8 +76,9 @@ choosing. Faders stay source volume in decibels on both.
 
 The model has to express all **79** entries the user's plugin exposes, not the four that a first
 demo needs: a target is a thing, a field of that thing, and a value shape. Those entries, and what
-WebSocket offers for each, are listed in [PLUGIN-PARITY.md](PLUGIN-PARITY.md) — with nine marked
-VERIFY, which A1's capability report settles at run time rather than by guesswork.
+WebSocket offers for each, are listed in [PLUGIN-PARITY.md](PLUGIN-PARITY.md) — with six marked
+VERIFY, which A1's capability report settled against the running OBS 33.0.3 / obs-websocket 5.7.6
+(`GetVersion.availableRequests`, 151 entries) and re-checks at run time rather than by guesswork.
 
 **A3 — feedback, and who owns it.** Subscribe to mute, scene and volume events and drive the six
 lamps, the sixteen pixels and the mixer screen from them — in WebSocket mode. In MIDI mode the
@@ -241,7 +242,7 @@ D runs throughout and is never the reason a milestone slips.
 | 5 | macOS | **Available, as a Hackintosh** | C1 keeps the build of record on a real runner; C3 has a tester, with its caveats written down |
 | 6 | Where OBS runs | **The same machine as the app** | A1 is local-only: no host field, no remote auth. The setting exists but stays unshown until someone needs it |
 | 7 | OBS's WebSocket switched off | **Ask the user**, never edit their OBS config | A1 detects it and shows the steps; the app does not write into `obs-studio` |
-| 8 | Feature scope | **Parity with the user's own plugin build** — 79 entries | A2's model is shaped for the whole list, not four targets; the list is `docs/PLUGIN-PARITY.md` |
+| 8 | Feature scope | **Parity with the user's own plugin build** — 79 entries (6 VERIFY rows settled in A1) | A2's model is shaped for the whole list, not four targets; the list is `docs/PLUGIN-PARITY.md` |
 | 9 | Both drivers installed | **Warn, and ask which one to use** | The mode switch is a question with a consequence explained, not a silent preference |
 | 10 | The encoder | **Deck control only** — never an OBS target | Nothing to map; it keeps walking the deck's own screens |
 

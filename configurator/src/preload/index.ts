@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { TransportInfo, TransportMode, ObsSnapshot } from '../shared/obs-transport'
 
 contextBridge.exposeInMainWorld('electron', {
   dialog: {
@@ -56,6 +57,29 @@ contextBridge.exposeInMainWorld('electron', {
   fs: {
     readFile: (filePath: string) => ipcRenderer.invoke('fs:readFile', filePath),
     writeFile: (filePath: string, content: string) => ipcRenderer.invoke('fs:writeFile', filePath, content),
+  },
+  // A0 — which transport reaches OBS (MIDI through obs-midi-mg, or WebSocket
+  // direct). App-level settings, stored in userData, never on the deck.
+  transport: {
+    get: () => ipcRenderer.invoke('transport:get'),
+    set: (mode: TransportMode, remember: boolean) => ipcRenderer.invoke('transport:set', mode, remember),
+    onChanged: (callback: (info: TransportInfo) => void) => {
+      ipcRenderer.on('transport:changed', (_, info) => callback(info))
+    },
+  },
+  // A1 — the OBS WebSocket link, owned by the main process.
+  obs: {
+    status: () => ipcRenderer.invoke('obs:status'),
+    refresh: () => ipcRenderer.invoke('obs:refresh'),
+    onStatus: (callback: (snapshot: ObsSnapshot) => void) => {
+      const listener = (_event: unknown, snapshot: ObsSnapshot) => callback(snapshot)
+      ipcRenderer.on('obs:status', listener)
+      // Returns the unsubscribe: a dialog opened twenty times must not leave
+      // twenty listeners behind.
+      return () => {
+        ipcRenderer.removeListener('obs:status', listener)
+      }
+    },
   },
 })
 
@@ -117,6 +141,16 @@ declare global {
       fs: {
         readFile: (filePath: string) => Promise<{ success: boolean; content?: string; error?: string }>
         writeFile: (filePath: string, content: string) => Promise<{ success: boolean; error?: string }>
+      }
+      transport: {
+        get: () => Promise<TransportInfo>
+        set: (mode: TransportMode, remember: boolean) => Promise<TransportInfo>
+        onChanged: (callback: (info: TransportInfo) => void) => void
+      }
+      obs: {
+        status: () => Promise<ObsSnapshot | null>
+        refresh: () => Promise<ObsSnapshot | null>
+        onStatus: (callback: (snapshot: ObsSnapshot) => void) => () => void
       }
     }
   }

@@ -1,8 +1,20 @@
 import { app, BrowserWindow, ipcMain, dialog, shell, session, Menu } from 'electron'
 import { join, dirname, sep as pathSep } from 'path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, cpSync } from 'fs'
+import { homedir } from 'os'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, cpSync } from 'fs'
 import { spawn } from 'child_process'
 import { ZOOM_PRESETS, DEFAULT_ZOOM_PERCENT, normaliseZoomPercent, stepZoomPercent, zoomFactor } from '../shared/ui-zoom'
+import {
+  effectiveTransport,
+  firstRunDecision,
+  isTransportMode,
+  normaliseTransportSettings,
+  obsPluginDirs,
+  type TransportInfo,
+  type TransportSettings,
+} from '../shared/obs-transport'
+import type { ObsSnapshot } from '../shared/obs-transport'
+import { ObsService } from './obs-service'
 import { autoUpdater } from 'electron-updater'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -75,6 +87,96 @@ function writeZoomPercent(percent: number) {
 }
 
 let zoomPercent = DEFAULT_ZOOM_PERCENT
+
+// ---- A0: the transport choice, and A1: the OBS WebSocket link -----------------
+//
+// The choice lives in the app's own user data (app-settings.json), never in a
+// configuration and never in OBS's files. Whether an install is "existing" is
+// decided once at startup from what a 2.x run left behind, before this version
+// writes anything of its own: an existing install is pre-answered as MIDI so it
+// keeps behaving exactly as 2.8.x did, while a fresh install is asked with
+// nothing picked.
+
+// Only files the 2.x app itself writes count: Chromium creates Preferences, Local
+// Storage and the rest of its profile inside userData before the app is ready, so
+// those are present in a brand-new profile too (measured: a fresh
+// --user-data-dir had them by the first whenReady). These four, and the
+// generated_headers_* working folders, are ours:
+//   - app-settings.json: this version's own answer
+//   - ui-settings.json: a text-size change in 2.0+
+//   - bundled-firmware: a build from the bundled firmware
+//   - .updaterId: a packaged 2.x copy whose update check ran
+const EXISTING_INSTALL_FILES = ['app-settings.json', 'ui-settings.json', 'bundled-firmware', '.updaterId']
+const APP_SETTINGS_FILE = 'app-settings.json'
+const appSettingsPath = () => join(app.getPath('userData'), APP_SETTINGS_FILE)
+
+function locationInput() {
+  return { platform: process.platform, env: process.env as Record<string, string | undefined>, home: homedir() }
+}
+
+function readAppSettings(): TransportSettings {
+  try {
+    return normaliseTransportSettings(JSON.parse(readFileSync(appSettingsPath(), 'utf-8')))
+  } catch {
+    return { transport: null, remembered: false }
+  }
+}
+
+function writeAppSettings(settings: TransportSettings) {
+  try {
+    mkdirSync(app.getPath('userData'), { recursive: true })
+    writeFileSync(appSettingsPath(), JSON.stringify(settings, null, 2), 'utf-8')
+  } catch {
+    /* a preference that cannot be saved must not stop the app */
+  }
+}
+
+/** The marker a previous run of the app left in userData, or null for a fresh install. */
+function existingInstallMarker(): string | null {
+  const dir = app.getPath('userData')
+  for (const name of EXISTING_INSTALL_FILES) {
+    if (existsSync(join(dir, name))) return name
+  }
+  try {
+    const generated = readdirSync(dir).find((entry) => entry.startsWith('generated_headers_'))
+    if (generated) return generated
+  } catch {
+    /* no userData yet: certainly fresh */
+  }
+  return null
+}
+
+function obsMidiMgPluginPath(): string | null {
+  for (const dir of obsPluginDirs(locationInput())) {
+    const candidate = join(dir, 'obs-midi-mg')
+    if (existsSync(candidate)) return candidate.replace(/\\/g, '/')
+  }
+  return null
+}
+
+let existingInstall = false
+let existingInstallMarkerName: string | null = null
+let transportSettings: TransportSettings = { transport: null, remembered: false }
+let obsService: ObsService | null = null
+let obsStatus: ObsSnapshot | null = null
+
+function transportInfo(): TransportInfo {
+  const pluginPath = obsMidiMgPluginPath()
+  return {
+    transport: transportSettings.transport,
+    remembered: transportSettings.remembered,
+    effective: effectiveTransport(transportSettings, existingInstall),
+    existingInstall,
+    existingInstallMarker: existingInstallMarkerName,
+    decision: firstRunDecision(transportSettings, existingInstall),
+    pluginInstalled: pluginPath !== null,
+    pluginPath,
+  }
+}
+
+function broadcastTransport() {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('transport:changed', transportInfo())
+}
 
 /**
  * The only path by which the text size changes — the toolbar control, a menu
@@ -187,9 +289,21 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowMidi(String(permission)))
 
   zoomPercent = readZoomPercent()
+  // Decide "existing install" before this version writes anything of its own, and
+  // read the transport choice the user may already have made.
+  existingInstallMarkerName = existingInstallMarker()
+  existingInstall = existingInstallMarkerName !== null
+  transportSettings = readAppSettings()
+  obsService = new ObsService({ log: (line) => console.log(line) })
+  obsService.onStatus((snapshot) => {
+    obsStatus = snapshot
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('obs:status', snapshot)
+  })
+  obsStatus = obsService.getSnapshot()
   createWindow()
   installMenu()
   setupUpdater()
+  obsService.start()
   // A beta that can update itself should say so within the first minute, but not
   // while the window is still painting: eight seconds in, one check, no download.
   if (app.isPackaged || process.env.REBELDECK_UPDATE_URL) {
@@ -428,4 +542,26 @@ ipcMain.handle('fs:writeFile', async (_, filePath, content) => {
   } catch (err: any) {
     return { success: false, error: err.message }
   }
+})
+
+// ---- A0 / A1 IPC ---------------------------------------------------------------
+
+ipcMain.handle('transport:get', () => transportInfo())
+
+ipcMain.handle('transport:set', (_, mode, remembered) => {
+  if (!isTransportMode(mode)) throw new Error(`unknown transport: ${String(mode)}`)
+  transportSettings = normaliseTransportSettings({ transport: mode, remembered: remembered === true })
+  writeAppSettings(transportSettings)
+  broadcastTransport()
+  return transportInfo()
+})
+
+ipcMain.handle('obs:status', () => {
+  if (!obsService) return obsStatus
+  return obsService.getSnapshot()
+})
+
+ipcMain.handle('obs:refresh', async () => {
+  if (!obsService) return obsStatus
+  return obsService.refresh()
 })

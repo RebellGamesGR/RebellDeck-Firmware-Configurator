@@ -259,6 +259,42 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.1
+
+Version 3 begins: the app can now reach OBS a second way — directly over OBS's WebSocket server —
+and the first thing it does is ask which way you want, instead of deciding for you. The MIDI path
+through obs-midi-mg is untouched and still the default for an existing setup.
+
+- **First run asks.** A new install gets one question: *MIDI through obs-midi-mg* or *WebSocket
+  direct*, with a "Remember this choice" box. Nothing is pre-picked for a new install; an existing
+  2.8 install is pre-answered as MIDI; an answer that was not remembered is asked again next
+  launch. The same switch is in **Deck Settings → OBS connection** (saved in the app, never on the
+  deck). If obs-midi-mg is installed and WebSocket is chosen, the app warns that two drivers would
+  fight over the lamps and asks you to switch the deck off in the plugin.
+- **The OBS WebSocket link lives in the app.** The main process speaks obs-websocket v5: the
+  Hello/Identify handshake with the challenge response, integer request ids answered by id, an
+  event subscription, and reconnect with back-off that keeps what it already read marked stale
+  instead of blanking the screen. Requests re-read OBS's settings first, so enabling the server in
+  OBS while the app is open just works.
+- **Discovery never writes to OBS.** The app reads OBS's own
+  `obs-studio/plugin_config/obs-websocket/config.json` (`%APPDATA%` on Windows) and connects with
+  the password OBS wrote — you never type it. If the server is off, the diagnostics panel shows the
+  steps to switch it on in OBS; the app does not edit your OBS configuration.
+- **OBS Link diagnostics** (footer button, and from Deck Settings). Shows the transport in use, the
+  connection state with the exact reason when it cannot connect, the OBS version and obs-websocket
+  version (33.0.3 / 5.7.6 on the bench), scene count and names, source (input) count with kinds, the
+  program scene and its item count, event counters — and the list of request types the connected
+  OBS actually supports (from `GetVersion` → `availableRequests`, 151 on 5.7.6; there is no
+  `DescribeRequest`). That list also settles the six VERIFY rows of `docs/PLUGIN-PARITY.md` at run
+  time: four are covered by polling an advertised request, and SceneItems · Scale Filtering has no
+  WebSocket surface at all.
+- **New dependency:** `ws` (bundled into the main process; nothing extra to install).
+
+**Not yet in this beta:** the WebSocket path does not drive the deck yet (the mapping model and
+both emitters are A2, feedback is A3). One driver at a time is chosen and shown, not yet enforced
+by the bridge. **Nothing to reflash for this beta** unless you want the deck to report 3.0.1 — the
+firmware is unchanged apart from its identity stamp.
+
 ## What's New in v2.8.2
 
 Two steps tidied, nothing else touched.

@@ -15,7 +15,7 @@ import {
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
   LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
-  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard, PlugZap
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { readObsColours, writeObsColours, COLOUR_SWATCHES } from './lib/obs-colours-read'
@@ -31,6 +31,9 @@ import { LiveView } from './components/LiveView'
 import { applyPinPatch } from './lib/pin-table'
 import { PinEditorDialog } from './components/PinEditorDialog'
 import { DeckSettingsDialog } from './components/DeckSettingsDialog'
+import { FirstRunDialog } from './components/FirstRunDialog'
+import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
+import type { TransportInfo, TransportMode } from '../../shared/obs-transport'
 import { UpdateDialog } from './components/UpdateDialog'
 import { readDeviceReport } from './lib/device-report'
 import type { Template } from './components/TemplateGallery'
@@ -576,6 +579,35 @@ export default function App() {
   const [obsColourRead, setObsColourRead] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [obsColourReading, setObsColourReading] = useState(false)
   const [deckSettingsOpen, setDeckSettingsOpen] = useState(false)
+  // A0 — the transport choice lives in the main process; this mirrors it. A null
+  // value means an older preload without the transport group, and the first-run
+  // question and the switch simply do not appear rather than throwing.
+  const [transportInfo, setTransportInfo] = useState<TransportInfo | null>(null)
+  const [showFirstRun, setShowFirstRun] = useState(false)
+  const [showObsDiagnostics, setShowObsDiagnostics] = useState(false)
+
+  useEffect(() => {
+    try {
+      window.electron.transport.get().then((info) => {
+        if (!info) return
+        setTransportInfo(info)
+        if (info.decision?.ask) setShowFirstRun(true)
+      }).catch(() => {})
+      window.electron.transport.onChanged((info) => setTransportInfo(info))
+    } catch {
+      /* preload without transport: nothing to ask, nothing to switch */
+    }
+  }, [])
+
+  const chooseTransport = useCallback(async (mode: TransportMode, remember: boolean) => {
+    try {
+      const info = await window.electron.transport.set(mode, remember)
+      if (info) setTransportInfo(info)
+      setShowFirstRun(false)
+    } catch {
+      /* leave the question open so the user can try again */
+    }
+  }, [])
 
   // Colours are written to the deck as they are picked, but a native colour input fires on
   // every pixel of the drag: one write per pause is enough.
@@ -2308,7 +2340,7 @@ export default function App() {
           <div className="p-1 rounded bg-primary/20 text-primary-soft">
             <Zap className="h-4 w-4" />
           </div>
-          <span className="font-semibold text-sm tracking-tight">RebellDeck Configurator v2</span>
+          <span className="font-semibold text-sm tracking-tight">RebellDeck Configurator</span>
           {appVersion && (
             <button
               type="button"
@@ -2377,7 +2409,17 @@ export default function App() {
         open={deckSettingsOpen}
         onClose={() => setDeckSettingsOpen(false)}
         presetNames={config.presets?.names ?? []}
+        transport={transportInfo}
+        onTransportChange={chooseTransport}
+        onOpenObsDiagnostics={() => {
+          setDeckSettingsOpen(false)
+          setShowObsDiagnostics(true)
+        }}
       />
+
+      {showFirstRun && transportInfo ? <FirstRunDialog info={transportInfo} onConfirm={chooseTransport} /> : null}
+
+      <ObsDiagnosticsDialog open={showObsDiagnostics} onClose={() => setShowObsDiagnostics(false)} transport={transportInfo} />
 
       <PinEditorDialog
         open={pinEditorOpen}
@@ -2535,6 +2577,15 @@ export default function App() {
                 >
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                   Deck Settings
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowObsDiagnostics(true)}
+                  title="The OBS link: transport in use, version, scene and source counts, and the request types this OBS supports"
+                >
+                  <PlugZap className="mr-1.5 h-3.5 w-3.5" />
+                  OBS Link
                 </Button>
               </div>
 
