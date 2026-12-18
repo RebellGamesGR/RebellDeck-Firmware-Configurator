@@ -155,7 +155,6 @@ kControlCountFader
 kControlCountKeypad
 kControlCountLed
 kControlCountWs2812
-kFaderCurve
 kFeatureBootAnim
 kFeatureDisplayMenu
 kFeatureEepromPersist
