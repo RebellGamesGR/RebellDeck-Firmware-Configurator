@@ -119,6 +119,22 @@ Against OBS **33.0.3**, obs-websocket **5.7.6**, port 4455, auth on, on the deve
 The captured list is committed as `tests/fixtures/obs-5.7.6-available-requests.json` and
 `tests/obs-transport.test.cjs` asserts the six rows against it.
 
+## How feedback is driven (A3)
+
+The session subscribes to all non-high-volume events; what reaches the deck is the state the deck
+can actually show, and only in WebSocket mode (obs-midi-mg owns it in MIDI mode):
+
+| OBS event | What the bridge does with it |
+| --- | --- |
+| `InputMuteStateChanged` | a button or key bound to `Sources · Mute Status` gets its own note: 127 muted, 0 unmuted (white lamp + mixer mute box; a mute-bound key follows the same rule) |
+| `CurrentProgramSceneChanged` | one comparison per program change: keys bound to `Scenes · Switch Scene` are on only while their scene is the program scene (active colour vs base colour) |
+| `InputVolumeChanged` | observed and counted, never painted: the faders have no motors and the mixer's fader rows are the user's own positions |
+
+Those two are the only event rows that paint the deck today: the deck shows mute lamps, keypad
+colours and the mixer's mute column, and nothing else in its OBS effect. The rest of the
+`event`-class rows are subscribed and counted in diagnostics, and the mapping editor already
+offers their actions, but they do not drive feedback yet.
+
 ## How the WebSocket path covers the list (A2)
 
 `configurator/src/shared/obs-mapping.ts` holds one catalog row per entry above, in the same

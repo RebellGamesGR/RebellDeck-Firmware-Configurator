@@ -94,6 +94,18 @@ Studio mode is not used here, so "live" means the **program scene only**: one co
 program change, no preview handling, no ambiguity about which of two scenes a key is showing. If
 someone asks for studio mode later it is a second comparison, not a redesign.
 
+**Shipped in 3.0.0-beta.3.** `src/main/obs-feedback.ts` reads the bound sources' mute with
+`GetInputMute` and the program scene on every new session (and whenever the mapping arrives on a
+live one), follows `InputMuteStateChanged` and `CurrentProgramSceneChanged`, and emits a note on
+each controlled control's own number (127 on, 0 off) only when its state changed — or everything
+after a reconnect. The renderer plays those notes through `lib/deck-output.ts` on the deck's MIDI
+output; the engine does nothing at all when the transport is MIDI, the bridge refuses deck
+controls then, and switching back repaints from the tracked state. `InputVolumeChanged` is
+subscribed and counted but deliberately not painted: the faders have no motors. Proven live
+against OBS 33.0.3 / obs-websocket 5.7.6 with the deck on the bench (telemetry showed lamp 1 light
+on the mute and clear on the unmute; the program change moved the lit key). Tests:
+`tests/obs-feedback.test.cjs` plus a service-level section in `tests/obs-client.test.cjs`.
+
 **A4 — equivalence and migration.** Import an obs-midi-mg profile into the neutral model and render
 it straight back out, so an existing setup can be edited once and then used either way. Report
 honestly what could not be mapped: filters, transitions and plugin-specific actions.

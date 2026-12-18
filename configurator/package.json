@@ -1,6 +1,6 @@
 {
   "name": "rebelldeck-configurator",
-  "version": "3.0.0-beta.2",
+  "version": "3.0.0-beta.3",
   "description": "Windows Native Firmware Generator & Configurator for RebellDeck",
   "main": "out/main/index.js",
   "author": "RebellDeck",
@@ -11,7 +11,7 @@
     "build:installer": "npm run build && node scripts/assert-fresh-renderer.mjs && node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs && electron-builder --win --x64",
     "build:installer:msi": "electron-builder --win --x64 msi",
     "test:bridge": "node tests/bridge-shape.test.cjs",
-    "test": "npm run typecheck && node tests/bridge-shape.test.cjs && node tests/spawn-stdin.test.cjs && node tests/midi-mapping-spec.test.cjs && node tests/validator-contract.test.cjs && node tests/default-configs.test.cjs && node ../tests/keypad-map.test.cjs && node ../tests/pin-capabilities.test.cjs && node ../tests/pin-table.test.cjs && node ../tests/deck-settings.test.cjs && node ../tests/firmware-version.test.cjs && node ../tests/obs-profile.test.cjs && node ../tests/templates.test.cjs && node ../tests/device-report.test.cjs && node ../tests/config-revision.test.cjs && node ../tests/ui-zoom.test.cjs && node ../tests/titlebar-clearance.test.cjs && node ../tests/recovery-build.test.cjs && node ../tests/live-view.test.cjs && node ../tests/update-flow.test.cjs && node ../tests/keypad-labels.test.cjs && node ../tests/obs-colours.test.cjs && node ../tests/obs-colours-read.test.cjs && node ../tests/obs-transport.test.cjs && node ../tests/obs-client.test.cjs && node ../tests/obs-mapping.test.cjs && node ../tests/linux-build.test.cjs && node ../tests/firmware-vendor.test.cjs",
+    "test": "npm run typecheck && node tests/bridge-shape.test.cjs && node tests/spawn-stdin.test.cjs && node tests/midi-mapping-spec.test.cjs && node tests/validator-contract.test.cjs && node tests/default-configs.test.cjs && node ../tests/keypad-map.test.cjs && node ../tests/pin-capabilities.test.cjs && node ../tests/pin-table.test.cjs && node ../tests/deck-settings.test.cjs && node ../tests/firmware-version.test.cjs && node ../tests/obs-profile.test.cjs && node ../tests/templates.test.cjs && node ../tests/device-report.test.cjs && node ../tests/config-revision.test.cjs && node ../tests/ui-zoom.test.cjs && node ../tests/titlebar-clearance.test.cjs && node ../tests/recovery-build.test.cjs && node ../tests/live-view.test.cjs && node ../tests/update-flow.test.cjs && node ../tests/keypad-labels.test.cjs && node ../tests/obs-colours.test.cjs && node ../tests/obs-colours-read.test.cjs && node ../tests/obs-transport.test.cjs && node ../tests/obs-client.test.cjs && node ../tests/obs-mapping.test.cjs && node ../tests/obs-feedback.test.cjs && node ../tests/linux-build.test.cjs && node ../tests/firmware-vendor.test.cjs",
     "export:defaults": "node scripts/export-defaults.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:portable": "npm run build && node scripts/assert-fresh-renderer.mjs && node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs && electron-builder --win portable"

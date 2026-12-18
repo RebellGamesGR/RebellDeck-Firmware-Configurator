@@ -796,6 +796,28 @@ export function midiOutputKind(action: string): MidiOutputKind {
   }
 }
 
+export interface FeedbackLastNote {
+  control: string
+  velocity: number
+  reason: string
+  at: number
+}
+
+/** A3 — what the diagnostics panel shows about feedback ownership and state. */
+export interface FeedbackStatus {
+  /** true only in WebSocket mode: the plugin owns feedback in MIDI mode */
+  owner: boolean
+  connected: boolean
+  /** button and keypad controls whose state the bridge drives */
+  controlled: number
+  notesSent: number
+  lastNote: FeedbackLastNote | null
+  lastIgnored: string | null
+  programScene: string | null
+  muted: Record<string, boolean>
+  volumeEvents: number
+}
+
 /** What the diagnostics panel shows about the bridge's execution of the mapping. */
 export interface BridgeLast {
   control: string

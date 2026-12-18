@@ -68,6 +68,7 @@ export class ObsService {
   private readonly log: (line: string) => void
   private readonly client: ObsWebSocketClient
   private readonly listeners: Array<(snapshot: ObsSnapshot) => void> = []
+  private readonly eventListeners: Array<(event: ObsEventMessage) => void> = []
   private timer: NodeJS.Timeout | null = null
   private structureTimer: NodeJS.Timeout | null = null
   private started = false
@@ -119,6 +120,11 @@ export class ObsService {
     this.listeners.push(listener)
   }
 
+  /** Every op-5 event the subscription receives, for the feedback engine. */
+  onEvent(listener: (event: ObsEventMessage) => void): void {
+    this.eventListeners.push(listener)
+  }
+
   /** True once the handshake completed on the current socket. */
   isConnected(): boolean {
     return this.sessionActive
@@ -130,12 +136,12 @@ export class ObsService {
    * button press during an OBS restart is a counted failure rather than an
    * unhandled rejection.
    */
-  async send(requestType: string, requestData?: unknown): Promise<{ ok: boolean; code: number; comment: string | null }> {
+  async send(requestType: string, requestData?: unknown): Promise<{ ok: boolean; code: number; comment: string | null; data: Record<string, any> | null }> {
     try {
       const result = await this.client.request(requestType, requestData)
-      return { ok: result.ok, code: result.code, comment: result.comment }
+      return { ok: result.ok, code: result.code, comment: result.comment, data: result.data }
     } catch (error: any) {
-      return { ok: false, code: -1, comment: String(error?.message || error) }
+      return { ok: false, code: -1, comment: String(error?.message || error), data: null }
     }
   }
 
@@ -176,7 +182,7 @@ export class ObsService {
   start(): void {
     if (this.started) return
     this.started = true
-    this.client.on('event', (event) => this.onEvent(event))
+    this.client.on('event', (event) => this.handleEvent(event))
     this.client.on('closed', (failure) => this.onClientClosed(failure))
     void this.runAttempt()
   }
@@ -418,7 +424,14 @@ export class ObsService {
     }
   }
 
-  private onEvent(event: ObsEventMessage): void {
+  private handleEvent(event: ObsEventMessage): void {
+    for (const listener of this.eventListeners) {
+      try {
+        listener(event)
+      } catch {
+        /* a listener must not stop the snapshot bookkeeping */
+      }
+    }
     if (event.eventType === 'Exiting') {
       this.snapshot.connection.detail = 'OBS is closing; the app reconnects as soon as it is back.'
     } else if (event.eventType === 'CurrentProgramSceneChanged') {

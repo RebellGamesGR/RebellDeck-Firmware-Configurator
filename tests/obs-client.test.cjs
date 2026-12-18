@@ -32,6 +32,7 @@ async function load() {
     [
       `export * from ${JSON.stringify(path.join(APP, 'src/main/obs-client.ts'))}`,
       `export * from ${JSON.stringify(path.join(APP, 'src/main/obs-service.ts'))}`,
+      `export * from ${JSON.stringify(path.join(APP, 'src/main/obs-feedback.ts'))}`,
       `export * from ${JSON.stringify(path.join(APP, 'src/main/obs-auth.ts'))}`,
       `export * from ${JSON.stringify(path.join(APP, 'src/shared/obs-ws-protocol.ts'))}`,
       `export * from ${JSON.stringify(path.join(APP, 'src/shared/obs-transport.ts'))}`,
@@ -71,6 +72,7 @@ class FakeObs {
     this.availableRequests =
       options.availableRequests ??
       JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/obs-5.7.6-available-requests.json'), 'utf8'))
+    this.mutes = {}
     this.silent = new Set()
     this.delays = new Map()
     this.connections = 0
@@ -164,6 +166,10 @@ class FakeObs {
           return ok({ inputs: this.inputs })
         case 'GetSceneItemList':
           return ok({ sceneItems: Array.from({ length: this.sceneItems }, (_, i) => ({ sceneItemId: i + 1 })) })
+        case 'GetInputMute':
+          return ok({ inputMuted: Boolean(this.mutes[requestData?.inputName]) })
+        case 'GetCurrentProgramScene':
+          return ok({ currentProgramSceneName: this.programScene, sceneName: this.programScene })
         default:
           return fail(204, 'Your request type is not valid.')
       }
@@ -510,6 +516,65 @@ async function main() {
     } finally {
       authService.stop()
       await wrongPw.stop()
+    }
+  }
+
+  // ---- A3: feedback from OBS events through the live service -----------------------------
+  {
+    const live = await new FakeObs().start()
+    const svc = makeService(T, { port: live.port })
+    const events = []
+    const notes = []
+    const feedback = new T.ObsFeedback({
+      send: (requestType, requestData) => svc.send(requestType, requestData),
+      emitNote: (note) => notes.push(note),
+    })
+    feedback.setOwner(true)
+    feedback.setMapping({
+      bindings: [
+        { control: 'button.0', action: 'sources.mute', target: { name: 'Music' } },
+        { control: 'key.0', action: 'scenes.switch', target: { name: 'Starting' } },
+        { control: 'key.1', action: 'scenes.switch', target: { name: 'Game' } },
+      ],
+    })
+    svc.onEvent((event) => { events.push(event.eventType); feedback.onEvent(event) })
+    let was = false
+    svc.onStatus((snapshot) => {
+      if (snapshot.connection.phase === 'connected' && !was) { was = true; void feedback.onConnected() }
+      else if (snapshot.connection.phase !== 'connected' && was) { was = false; feedback.onDisconnected() }
+    })
+    try {
+      svc.start()
+      await until(() => notes.length === 3, 'the initial state is painted on connect')
+      const initial = Object.fromEntries(notes.map((note) => [note.control, note.velocity]))
+      assert.deepStrictEqual(initial, { 'button.0': 0, 'key.0': 0, 'key.1': 127 }, 'Music unmuted, program scene Game: Game\'s key is the only one lit')
+      assert.ok(live.requests.some((r) => r.requestType === 'GetInputMute' && r.requestData?.inputName === 'Music'), 'the initial mute state was read with GetInputMute')
+
+      live.mutes.Music = true
+      live.sendEvent('InputMuteStateChanged', { inputName: 'Music', inputMuted: true })
+      await until(() => notes.some((note) => note.control === 'button.0' && note.velocity === 127), 'InputMuteStateChanged lights the button lamp')
+
+      live.programScene = 'Starting'
+      live.sendEvent('CurrentProgramSceneChanged', { sceneName: 'Starting', sceneUuid: 'u-0' })
+      await until(() => {
+        const last = notes.slice(-2)
+        return last.some((note) => note.control === 'key.0' && note.velocity === 127) && last.some((note) => note.control === 'key.1' && note.velocity === 0)
+      }, 'the program change moves the lit key in one comparison')
+
+      const notesBeforeVolume = notes.length
+      live.sendEvent('InputVolumeChanged', { inputName: 'Music', inputVolumeDb: -12 })
+      await until(() => feedback.getStatus().volumeEvents === 1, 'volume events are observed')
+      assert.strictEqual(notes.length, notesBeforeVolume, 'a volume event sends nothing to the deck')
+      assert.ok(events.includes('InputMuteStateChanged') && events.includes('CurrentProgramSceneChanged'), 'the service forwards every subscribed event to its listeners')
+
+      const status = feedback.getStatus()
+      assert.strictEqual(status.owner, true)
+      assert.strictEqual(status.controlled, 3)
+      assert.strictEqual(status.programScene, 'Starting')
+      assert.deepStrictEqual(status.muted, { Music: true })
+    } finally {
+      svc.stop()
+      await live.stop()
     }
   }
 

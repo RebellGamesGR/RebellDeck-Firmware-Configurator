@@ -9,7 +9,7 @@ import {
   type ObsSnapshot,
   type TransportInfo,
 } from '../../../shared/obs-transport'
-import type { BridgeStatus } from '../../../shared/obs-mapping'
+import type { BridgeStatus, FeedbackStatus } from '../../../shared/obs-mapping'
 
 /**
  * A1's deliverable: the OBS link diagnostics.
@@ -91,6 +91,7 @@ export function ObsDiagnosticsDialog({
 }) {
   const [snapshot, setSnapshot] = useState<ObsSnapshot | null>(null)
   const [bridge, setBridge] = useState<BridgeStatus | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackStatus | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [filter, setFilter] = useState('')
 
@@ -100,6 +101,8 @@ export function ObsDiagnosticsDialog({
       if (current) setSnapshot(current)
       const status = await window.electron.bridge.status()
       if (status) setBridge(status)
+      const fb = await window.electron.feedback.status()
+      if (fb) setFeedback(fb)
     } catch {
       /* older preload: the panel stays empty rather than throwing */
     }
@@ -287,6 +290,37 @@ export function ObsDiagnosticsDialog({
               />
               <Row label="Events received" value={`${snapshot?.events.total ?? 0}${snapshot?.events.last ? ` — last ${snapshot.events.last.type}` : ''}`} />
               <Row label="Subscribed to" value="all events except high-volume (mask 2047)" />
+            </Section>
+
+            <Section title="Feedback (A3)" icon={Radio}>
+              <Row
+                label="Driver owning the lamps"
+                value={feedback ? (feedback.owner ? 'WebSocket bridge (this app)' : 'obs-midi-mg (MIDI transport)') : '—'}
+              />
+              <Row label="Controlled buttons/keys" value={feedback ? `${feedback.controlled}` : '—'} mono />
+              <Row label="Feedback notes sent" value={feedback ? feedback.notesSent : '—'} mono />
+              <Row
+                label="Last note"
+                value={feedback?.lastNote ? `${feedback.lastNote.control} ${feedback.lastNote.velocity >= 64 ? 'on' : 'off'} — ${feedback.lastNote.reason}` : 'nothing sent yet'}
+              />
+              <Row
+                label="Tracked state"
+                value={
+                  feedback
+                    ? [feedback.programScene ? `program ${feedback.programScene}` : null, ...Object.entries(feedback.muted || {}).map(([name, muted]) => `${name} ${muted ? 'muted' : 'unmuted'}`)]
+                        .filter(Boolean)
+                        .join(' · ') || 'none read yet'
+                    : '—'
+                }
+              />
+              <Row label="Volume events seen" value={feedback ? feedback.volumeEvents : '—'} mono />
+              {feedback?.lastIgnored ? <Row label="Last ignored" value={feedback.lastIgnored} mono /> : null}
+              <p className="mt-1.5 text-[10px] leading-snug text-muted-foreground">
+                In WebSocket mode the bridge reads OBS&rsquo;s state (GetInputMute, GetCurrentProgramScene) when the session
+                connects, then follows InputMuteStateChanged and CurrentProgramSceneChanged and sends a note on the control&rsquo;s
+                own number: the button lamps and the mixer&rsquo;s mute column follow the source&rsquo;s mute, and each scene key
+                is on only while its scene is the program scene. In MIDI mode none of this runs — obs-midi-mg drives the deck.
+              </p>
             </Section>
 
             <Section title="Bridge (A2)" icon={Radio}>

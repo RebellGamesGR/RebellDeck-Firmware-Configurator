@@ -35,11 +35,13 @@ import {
 const NONE = '__none__'
 
 function BindingFields({
+  control,
   spec,
   target,
   suggestions,
   onChange,
 }: {
+  control: string
   spec: ReturnType<typeof actionSpec>
   target: ObsTarget
   suggestions: { scenes: string[]; sources: string[] }
@@ -59,7 +61,9 @@ function BindingFields({
     <div className="grid gap-2 sm:grid-cols-2">
       {fields.map((field) => {
         const value = (target as any)?.[field.key]
-        const id = `${spec?.id}-${field.key}`
+        // The control ref is part of the id: two rows can carry the same action, and
+        // duplicate ids make labels and datalists point at the wrong row.
+        const id = `${control.replace('.', '-')}-${spec?.id}-${field.key}`
         if (field.kind === 'choice') {
           return (
             <div key={field.key} className="flex flex-col gap-1">
@@ -197,6 +201,7 @@ export function ObsMappingEditor({
               {binding && spec ? (
                 <div className="mt-2 space-y-2 border-l-2 border-border/60 pl-3">
                   <BindingFields
+                    control={ref}
                     spec={spec}
                     target={binding.target || {}}
                     suggestions={suggestions}

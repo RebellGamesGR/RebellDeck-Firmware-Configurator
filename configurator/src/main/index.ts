@@ -16,6 +16,7 @@ import {
 import type { ObsSnapshot } from '../shared/obs-transport'
 import { ObsService } from './obs-service'
 import { ObsBridge } from './obs-bridge'
+import { ObsFeedback } from './obs-feedback'
 import { normaliseObsMapping } from '../shared/obs-mapping'
 import { autoUpdater } from 'electron-updater'
 
@@ -161,6 +162,8 @@ let existingInstallMarkerName: string | null = null
 let transportSettings: TransportSettings = { transport: null, remembered: false }
 let obsService: ObsService | null = null
 let obsBridge: ObsBridge | null = null
+let obsFeedback: ObsFeedback | null = null
+let obsWasConnected = false
 let obsStatus: ObsSnapshot | null = null
 
 function transportInfo(): TransportInfo {
@@ -298,9 +301,27 @@ app.whenReady().then(() => {
   existingInstall = existingInstallMarkerName !== null
   transportSettings = readAppSettings()
   obsService = new ObsService({ log: (line) => console.log(line) })
+  obsFeedback = new ObsFeedback({
+    send: (requestType, requestData) => (obsService ? obsService.send(requestType, requestData) : Promise.resolve({ ok: false, code: -1, comment: 'no OBS service', data: null })),
+    emitNote: (note) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('feedback:note', note)
+    },
+    log: (line) => console.log(line),
+  })
+  obsFeedback.setOwner(effectiveTransport(transportSettings, existingInstall) === 'websocket')
+  obsService.onEvent((event) => obsFeedback?.onEvent(event))
   obsService.onStatus((snapshot) => {
     obsStatus = snapshot
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('obs:status', snapshot)
+    // A3 — a fresh session repaints the deck: read the state it should show, then
+    // send every controlled control. A lost connection stops feedback until it is back.
+    if (snapshot.connection.phase === 'connected' && !obsWasConnected) {
+      obsWasConnected = true
+      void obsFeedback?.onConnected()
+    } else if (snapshot.connection.phase !== 'connected' && obsWasConnected) {
+      obsWasConnected = false
+      obsFeedback?.onDisconnected()
+    }
   })
   obsStatus = obsService.getSnapshot()
   obsBridge = new ObsBridge({
@@ -560,6 +581,8 @@ ipcMain.handle('transport:set', (_, mode, remembered) => {
   if (!isTransportMode(mode)) throw new Error(`unknown transport: ${String(mode)}`)
   transportSettings = normaliseTransportSettings({ transport: mode, remembered: remembered === true })
   writeAppSettings(transportSettings)
+  // A3 — one driver owns feedback: moving to MIDI hands the deck back to the plugin.
+  obsFeedback?.setOwner(effectiveTransport(transportSettings, existingInstall) === 'websocket')
   broadcastTransport()
   return transportInfo()
 })
@@ -579,11 +602,20 @@ ipcMain.handle('obs:refresh', async () => {
 // live here, next to the connection.
 ipcMain.handle('bridge:configure', (_, mapping) => {
   if (!obsBridge) return null
-  return obsBridge.setMapping(normaliseObsMapping(mapping))
+  const normalised = normaliseObsMapping(mapping)
+  obsFeedback?.setMapping(normalised)
+  return obsBridge.setMapping(normalised)
 })
+
+ipcMain.handle('feedback:status', () => (obsFeedback ? obsFeedback.getStatus() : null))
 
 ipcMain.handle('bridge:deck', async (_, control, value) => {
   if (!obsBridge) return { control: String(control), sent: 0, skipped: 'bridge not ready', ok: false }
+  // One driver at a time: in MIDI mode obs-midi-mg owns the deck, so a control
+  // message must not reach OBS through the bridge even if something forwards one.
+  if (effectiveTransport(transportSettings, existingInstall) !== 'websocket') {
+    return { control: String(control), sent: 0, skipped: 'MIDI transport: obs-midi-mg drives the deck', ok: false }
+  }
   return obsBridge.handle(control, value)
 })
 

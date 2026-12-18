@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { TransportInfo, TransportMode, ObsSnapshot } from '../shared/obs-transport'
-import type { BridgeStatus } from '../shared/obs-mapping'
+import type { BridgeStatus, FeedbackStatus } from '../shared/obs-mapping'
 
 contextBridge.exposeInMainWorld('electron', {
   dialog: {
@@ -75,6 +75,17 @@ contextBridge.exposeInMainWorld('electron', {
     configure: (mapping: unknown) => ipcRenderer.invoke('bridge:configure', mapping),
     deck: (control: string, value: number) => ipcRenderer.invoke('bridge:deck', control, value),
     status: () => ipcRenderer.invoke('bridge:status'),
+  },
+  // A3 — feedback notes for the deck (lamps, keypad pixels, mixer mute column).
+  feedback: {
+    status: () => ipcRenderer.invoke('feedback:status'),
+    onNote: (callback: (note: { control: string; velocity: number; reason: string }) => void) => {
+      const listener = (_event: unknown, note: { control: string; velocity: number; reason: string }) => callback(note)
+      ipcRenderer.on('feedback:note', listener)
+      return () => {
+        ipcRenderer.removeListener('feedback:note', listener)
+      }
+    },
   },
   obs: {
     status: () => ipcRenderer.invoke('obs:status'),
@@ -164,6 +175,10 @@ declare global {
         configure: (mapping: unknown) => Promise<BridgeStatus | null>
         deck: (control: string, value: number) => Promise<{ control: string; sent: number; skipped: string | null; ok: boolean }>
         status: () => Promise<BridgeStatus | null>
+      }
+      feedback: {
+        status: () => Promise<FeedbackStatus | null>
+        onNote: (callback: (note: { control: string; velocity: number; reason: string }) => void) => () => void
       }
     }
   }

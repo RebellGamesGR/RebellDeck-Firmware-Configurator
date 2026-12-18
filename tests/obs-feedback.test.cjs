@@ -1,0 +1,234 @@
+// A3 — feedback: what the deck is told to show, from OBS's state and events.
+//
+// The engine decides; the deck's MIDI output is the renderer's. This suite drives
+// the engine directly with a fake OBS (responses + events) and asserts the exact
+// notes it asks for, that it never paints an unknown state, that it does not
+// repeat an unchanged state, that an event for another source or scene changes
+// nothing, and that MIDI mode gets no feedback at all.
+
+const assert = require('node:assert')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { createRequire } = require('node:module')
+
+const ROOT = path.resolve(__dirname, '..')
+const APP = path.join(ROOT, 'configurator')
+const requireFromConfigurator = createRequire(path.join(APP, 'package.json'))
+
+async function load() {
+  const esbuild = requireFromConfigurator('esbuild')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebelldeck-obs-feedback-'))
+  const entry = path.join(dir, 'entry.ts')
+  fs.writeFileSync(
+    entry,
+    [
+      `export * from ${JSON.stringify(path.join(APP, 'src/main/obs-feedback.ts'))}`,
+      `export * from ${JSON.stringify(path.join(APP, 'src/shared/obs-mapping.ts'))}`,
+    ].join('\n'),
+  )
+  const outfile = path.join(dir, 'bundle.cjs')
+  await esbuild.build({ entryPoints: [entry], bundle: true, format: 'cjs', platform: 'node', outfile, logLevel: 'silent' })
+  return require(outfile)
+}
+
+const MAPPING = {
+  bindings: [
+    { control: 'fader.0', action: 'sources.volume', target: { name: 'Music' } },
+    { control: 'button.0', action: 'sources.mute', target: { name: 'Music' } },
+    { control: 'button.1', action: 'sources.mute', target: { name: 'Mic' } },
+    { control: 'button.2', action: 'replaybuffer.save' },
+    { control: 'key.0', action: 'scenes.switch', target: { name: 'Lobby' } },
+    { control: 'key.1', action: 'scenes.switch', target: { name: 'Game' } },
+    { control: 'key.2', action: 'sources.mute', target: { name: 'Music' } },
+    { control: 'key.3', action: 'sources.volume', target: { name: 'Music' } },
+  ],
+}
+
+function makeHarness(T, options = {}) {
+  // The fake OBS's own state: events in the test mutate it exactly as OBS would, so a
+  // reconnect that re-reads it sees what happened while the link was down.
+  const obs = { mutes: { Music: false, Mic: false, ...(options.mutes || {}) }, programScene: options.programScene ?? 'Game' }
+  const calls = []
+  const notes = []
+  const feedback = new T.ObsFeedback({
+    send: async (requestType, requestData) => {
+      calls.push({ requestType, requestData })
+      if (options.failing && options.failing.includes(requestData?.inputName)) return { ok: false, code: 600, comment: 'No source', data: null }
+      if (requestType === 'GetInputMute') return { ok: true, code: 100, comment: null, data: { inputMuted: Boolean(obs.mutes[requestData?.inputName]) } }
+      if (requestType === 'GetCurrentProgramScene') return { ok: true, code: 100, comment: null, data: { currentProgramSceneName: obs.programScene } }
+      return { ok: false, code: 204, comment: 'not handled by the fake', data: null }
+    },
+    emitNote: (note) => notes.push(note),
+  })
+  return { feedback, calls, notes, obs }
+}
+
+const noteFor = (notes, control) => notes.filter((note) => note.control === control).map((note) => note.velocity)
+
+async function main() {
+  const T = await load()
+
+  // 1. MIDI mode owns the deck: the engine reads nothing and sends nothing -----------------
+  {
+    const { feedback, calls, notes } = makeHarness(T)
+    feedback.setMapping(MAPPING)
+    feedback.setOwner(true)
+    feedback.setOwner(false) // handing ownership to the plugin, as a switch to MIDI does
+    await feedback.onConnected()
+    assert.strictEqual(calls.length, 0, 'not the owner: no requests for state')
+    assert.strictEqual(notes.length, 0, 'not the owner: no feedback notes')
+    feedback.onEvent({ eventType: 'CurrentProgramSceneChanged', eventIntent: 4, eventData: { sceneName: 'Lobby' } })
+    assert.strictEqual(notes.length, 0, 'not the owner: events are ignored')
+    assert.strictEqual(feedback.getStatus().owner, false)
+    assert.match(feedback.getStatus().lastIgnored, /obs-midi-mg/)
+  }
+
+  // 2. On connect: read each tracked source once, the program scene, then paint -------------
+  {
+    const { feedback, calls, notes, obs } = makeHarness(T)
+    feedback.setOwner(true)
+    feedback.setMapping(MAPPING)
+    await feedback.onConnected()
+
+    const muteReads = calls.filter((call) => call.requestType === 'GetInputMute').map((call) => call.requestData.inputName)
+    assert.deepStrictEqual(muteReads.sort(), ['Mic', 'Music'], 'one GetInputMute per distinct tracked source — Music is tracked by two controls but read once')
+    assert.strictEqual(calls.filter((call) => call.requestType === 'GetCurrentProgramScene').length, 1, 'the program scene is read once')
+    assert.strictEqual(calls.filter((call) => call.requestType === 'GetInputVolume').length, 0, 'volume is not read: there is nothing on the deck to show it')
+
+    // Controlled: button.0, button.1, key.0, key.1, key.2 (5). Not fader.0, not key.3 (volume), not button.2 (replay buffer).
+    assert.strictEqual(notes.length, 5, 'one note per controlled button or key, nothing for faders or non-feedback actions')
+    assert.deepStrictEqual(noteFor(notes, 'button.0'), [0], 'Music is unmuted: button 1 lamp off')
+    assert.deepStrictEqual(noteFor(notes, 'button.1'), [0], 'Mic is unmuted: button 2 lamp off')
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0], 'Lobby is not the program scene: its key is off')
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [127], 'Game is the program scene: its key is on')
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [0], 'a key bound to a mute follows the same state as the button')
+    assert.deepStrictEqual(noteFor(notes, 'fader.0'), [], 'a fader has no lamp to drive')
+    assert.ok(notes.every((note) => note.velocity === 0 || note.velocity === 127), 'feedback velocity is the deck\'s boolean rule: 127 on, 0 off')
+    assert.match(notes.find((note) => note.control === 'button.0').reason, /Music unmuted/)
+    assert.match(notes.find((note) => note.control === 'key.1').reason, /program scene is Game/)
+
+    const status = feedback.getStatus()
+    assert.strictEqual(status.owner, true)
+    assert.strictEqual(status.connected, true)
+    assert.strictEqual(status.controlled, 5)
+    assert.strictEqual(status.notesSent, 5)
+    assert.strictEqual(status.programScene, 'Game')
+    assert.deepStrictEqual(status.muted, { Music: false, Mic: false })
+    assert.strictEqual(status.lastNote.control, 'key.2')
+
+    // 3. Unchanged state sends nothing ------------------------------------------------------
+    notes.length = 0
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'Music', inputMuted: false } })
+    assert.strictEqual(notes.length, 0, 'a mute event that says what we already told the deck sends nothing')
+    feedback.onEvent({ eventType: 'CurrentProgramSceneChanged', eventIntent: 2, eventData: { sceneName: 'Game' } })
+    assert.strictEqual(notes.length, 0, 'a program change to the same scene sends nothing')
+
+    // 4. A mute change: the button and the key bound to that source both follow ----------------
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'Music', inputMuted: true } })
+    assert.deepStrictEqual(noteFor(notes, 'button.0'), [127])
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [127])
+    assert.strictEqual(notes.length, 2, 'only the two controls bound to Music: not Mic\'s button, not anything else')
+    assert.strictEqual(notes.find((note) => note.control === 'button.0').reason, 'source Music muted')
+
+    notes.length = 0
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'Music', inputMuted: false } })
+    assert.deepStrictEqual(noteFor(notes, 'button.0'), [0])
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [0])
+    assert.strictEqual(notes.length, 2, 'unmuting flips the same two back')
+
+    notes.length = 0
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'SomeOtherSource', inputMuted: true } })
+    assert.strictEqual(notes.length, 0, 'a source nobody is bound to changes nothing on the deck')
+
+    // 5. One comparison per program change: the new scene's key on, the old one off ------------
+    notes.length = 0
+    feedback.onEvent({ eventType: 'CurrentProgramSceneChanged', eventIntent: 2, eventData: { sceneName: 'Lobby' } })
+    assert.strictEqual(notes.length, 2, 'exactly the two scene keys bound: the new one and the old one')
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [127], 'Lobby is live now')
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [0], 'Game is no longer live')
+    notes.length = 0
+    feedback.onEvent({ eventType: 'CurrentProgramSceneChanged', eventIntent: 2, eventData: { sceneName: 'UnboundScene' } })
+    assert.strictEqual(notes.length, 1, 'a change to an unbound scene still switches the one bound key off')
+    assert.deepStrictEqual(noteFor(notes, 'key.0'), [0])
+
+    // 6. Volume events are observed and counted, never painted onto the deck -------------------
+    notes.length = 0
+    const before = feedback.getStatus().volumeEvents
+    feedback.onEvent({ eventType: 'InputVolumeChanged', eventIntent: 8, eventData: { inputName: 'Music', inputVolumeDb: -12.5 } })
+    feedback.onEvent({ eventType: 'InputVolumeChanged', eventIntent: 8, eventData: { inputName: 'Music', inputVolumeDb: -9 } })
+    assert.strictEqual(feedback.getStatus().volumeEvents, before + 2, 'volume events are counted')
+    assert.strictEqual(notes.length, 0, 'the faders have no motors; a volume event sends the deck nothing')
+
+    // 7. Ownership moves: MIDI mode silences it, WebSocket mode repaints from what is known ----
+    feedback.setOwner(false)
+    notes.length = 0
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'Music', inputMuted: true } })
+    assert.strictEqual(notes.length, 0, 'ownership handed to MIDI: no notes from the bridge')
+    assert.strictEqual(feedback.getStatus().muted.Music, true, 'but the state is still tracked, ready for the hand-back')
+    feedback.setOwner(true)
+    assert.strictEqual(notes.length, 5, 'switching to WebSocket repaints all five controlled controls from the known state')
+    assert.deepStrictEqual(noteFor(notes, 'button.0'), [127], 'Music is muted: its lamp is on')
+    assert.deepStrictEqual(noteFor(notes, 'key.2'), [127])
+    assert.deepStrictEqual(noteFor(notes, 'key.1'), [0], 'the scene key repaints with its current state too')
+    assert.deepStrictEqual(noteFor(notes, 'button.1'), [0])
+
+    // 8. Reconnect: state is re-read and every controlled control is repainted, changed or not -
+    notes.length = 0
+    feedback.onDisconnected()
+    obs.mutes.Mic = true
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'Mic', inputMuted: true } })
+    assert.strictEqual(notes.length, 0, 'disconnected: nothing is painted')
+    const readsBefore = calls.length
+    await feedback.onConnected()
+    assert.ok(calls.length > readsBefore, 'a new session re-reads the mute state and the program scene')
+    assert.ok(noteFor(notes, 'button.1').includes(127), 'Mic is muted now: its lamp is on after the reconnect')
+    assert.ok(notes.filter((note) => note.control === 'button.0').length >= 1, 'unchanged controls are repainted too, because the deck may have restarted')
+  }
+
+  // 9. A state that could not be read is left alone, never guessed -------------------------------
+  {
+    const { feedback, notes, obs } = makeHarness(T, { failing: ['Mic'] })
+    feedback.setOwner(true)
+    feedback.setMapping({ bindings: [{ control: 'button.1', action: 'sources.mute', target: { name: 'Mic' } }] })
+    await feedback.onConnected()
+    assert.strictEqual(notes.length, 0, 'GetInputMute failed for Mic: the lamp stays unknown rather than being told "unmuted"')
+    feedback.onEvent({ eventType: 'InputMuteStateChanged', eventIntent: 8, eventData: { inputName: 'Mic', inputMuted: true } })
+    assert.deepStrictEqual(noteFor(notes, 'button.1'), [127], 'the event supplies the state the read could not')
+    void obs
+  }
+
+  // 9b. The mapping usually arrives after the session connected (it lives in the renderer):
+  //     a mapping set on a live session must read the state itself and paint ---------------------
+  {
+    const { feedback, notes, obs, calls } = makeHarness(T, { mutes: { Music: true, Mic: false } })
+    feedback.setOwner(true)
+    await feedback.onConnected()
+    assert.strictEqual(notes.length, 0, 'connected with no mapping yet: nothing to paint')
+    calls.length = 0
+    feedback.setMapping({ bindings: [{ control: 'button.0', action: 'sources.mute', target: { name: 'Music' } }, { control: 'key.0', action: 'scenes.switch', target: { name: 'Game' } }] })
+    assert.strictEqual(notes.length, 0, 'the paint is asynchronous (it reads OBS first)')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.ok(calls.some((call) => call.requestType === 'GetInputMute' && call.requestData.inputName === 'Music'), 'the new mapping reads the mute state it needs')
+    const painted = Object.fromEntries(notes.map((note) => [note.control, note.velocity]))
+    assert.deepStrictEqual(painted, { 'button.0': 127, 'key.0': 127 }, 'Music is muted and Game is the program scene: both light, without waiting for an event')
+    void obs
+  }
+
+  // 10. A mapping with no feedback actions sends nothing ------------------------------------------
+  {
+    const { feedback, notes } = makeHarness(T)
+    feedback.setOwner(true)
+    feedback.setMapping({ bindings: [{ control: 'fader.0', action: 'sources.volume', target: { name: 'Music' } }] })
+    await feedback.onConnected()
+    assert.strictEqual(notes.length, 0)
+    assert.strictEqual(feedback.getStatus().controlled, 0)
+  }
+
+  console.log('OBS-FEEDBACK TEST: PASS')
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

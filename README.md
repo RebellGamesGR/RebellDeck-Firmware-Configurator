@@ -259,6 +259,37 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.3
+
+A3: in WebSocket mode the deck now shows OBS's state — lamps, keypad and the mixer's mute column.
+
+- **The lamps follow the source.** When a session connects the bridge reads each bound source's
+  mute with `GetInputMute` and the program scene with `GetCurrentProgramScene`, paints every
+  bound control, then follows `InputMuteStateChanged`. A button bound to `Sources · Mute Status`
+  gets a note on its own number: 127 while the source is muted, 0 when it is not — the deck's own
+  rule, so the white lamp and the mixer's mute box follow it. The lamp of a source whose state
+  could not be read stays *unknown* rather than being told a guess.
+- **The keypad follows the program scene.** Every key bound to `Scenes · Switch Scene` is
+  compared with the program scene on each `CurrentProgramSceneChanged`: the key whose scene is
+  live is on (its active colour), every other bound key is off (its base colour). One comparison
+  per program change, no studio mode, and the colours are still the per-key pair stored on the
+  deck.
+- **Volume events are seen, not painted.** `InputVolumeChanged` is subscribed and counted, but
+  the faders have no motors, so the deck is not told anything about OBS's volume — the mixer's
+  fader rows remain the user's hands.
+- **One driver owns feedback at a time.** Switching to the MIDI transport hands the deck back to
+  obs-midi-mg: the bridge stops sending notes and refuses deck control messages while MIDI is
+  selected. Switching back repaints from the state already tracked. Nothing in the MIDI path
+  changed.
+- **OBS Link shows the feedback card:** the driver owning the lamps, how many buttons and keys
+  are controlled, notes sent, the last note with its reason, and the tracked state (program
+  scene, each source's mute).
+- **Reconnect repaints everything:** a new session re-reads the state and resends every
+  controlled control, changed or not, because the deck may have been power-cycled meanwhile.
+
+**Not yet:** the tray (A5) and profile import (A4). **Nothing to reflash** is needed for this
+one; the deck side of feedback is its existing lamp and keypad rules.
+
 ## What's New in v3.0.0-beta.2
 
 A2: the bridge now drives the deck, and one mapping renders both OBS transports.

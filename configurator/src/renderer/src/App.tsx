@@ -36,6 +36,7 @@ import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
 import { ObsMappingEditor } from './components/ObsMappingEditor'
 import { ObsOutputsDialog } from './components/ObsOutputsDialog'
 import { startDeckInput } from './lib/deck-input'
+import { startDeckOutput } from './lib/deck-output'
 import { controlMessages, mappingOf } from '../../shared/obs-mapping'
 import type { TransportInfo, TransportMode, ObsSnapshot } from '../../shared/obs-transport'
 import { UpdateDialog } from './components/UpdateDialog'
@@ -618,9 +619,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mappingKey])
 
-  // A2 — in WebSocket mode the renderer listens to the deck's MIDI port and forwards
-  // each control message to the bridge in main. The MIDI transport does not use this
-  // path at all: the plugin owns the deck there, exactly as in 2.8.x.
+  // A2/A3 — in WebSocket mode the renderer is the deck's MIDI side: it forwards each
+  // control message to the bridge in main, and plays the feedback notes main sends
+  // back (lamps, keypad pixels, the mixer's mute column). Neither is started in MIDI
+  // mode: obs-midi-mg owns the deck there, exactly as in 2.8.x, so the two drivers
+  // never own the lamps at the same time.
   const deckTableKey = useMemo(() => JSON.stringify(controlMessages(config)), [config])
   useEffect(() => {
     if (transportInfo?.effective !== 'websocket') {
@@ -628,7 +631,9 @@ export default function App() {
       return
     }
     let cancelled = false
-    let handle: { stop: () => void } | null = null
+    let input: { stop: () => void } | null = null
+    let output: { stop: () => void; send: (control: string, velocity: number) => boolean } | null = null
+    let offNote: (() => void) | null = null
     void (async () => {
       try {
         const started = await startDeckInput(config, (control, value) => {
@@ -638,8 +643,20 @@ export default function App() {
           started.stop()
           return
         }
-        handle = started
-        setDeckInput({ ports: started.ports, reason: started.reason })
+        input = started
+        const out = await startDeckOutput(config)
+        if (cancelled) {
+          out.stop()
+          return
+        }
+        output = out
+        offNote = window.electron.feedback.onNote((note) => {
+          output?.send(note.control, note.velocity)
+        })
+        setDeckInput({
+          ports: started.ports,
+          reason: started.reason || (out.ports.length === 0 ? out.reason : null),
+        })
       } catch (error: any) {
         if (!cancelled) setDeckInput({ ports: [], reason: String(error?.message || error) })
       }
@@ -647,7 +664,9 @@ export default function App() {
     return () => {
       cancelled = true
       try {
-        handle?.stop()
+        offNote?.()
+        input?.stop()
+        output?.stop()
       } catch {
         /* nothing attached */
       }
