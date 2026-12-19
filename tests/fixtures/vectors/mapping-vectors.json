@@ -1,0 +1,7510 @@
+{
+ "generatedBy": "scripts/export-mapping-vectors.mjs",
+ "version": 1,
+ "configs": {},
+ "controlMessages": {
+  "dual_pico": [
+   {
+    "control": "fader.0",
+    "type": "cc",
+    "channel": 0,
+    "number": 21
+   },
+   {
+    "control": "fader.1",
+    "type": "cc",
+    "channel": 0,
+    "number": 22
+   },
+   {
+    "control": "fader.2",
+    "type": "cc",
+    "channel": 0,
+    "number": 23
+   },
+   {
+    "control": "fader.3",
+    "type": "cc",
+    "channel": 0,
+    "number": 24
+   },
+   {
+    "control": "fader.4",
+    "type": "cc",
+    "channel": 0,
+    "number": 25
+   },
+   {
+    "control": "fader.5",
+    "type": "cc",
+    "channel": 0,
+    "number": 26
+   },
+   {
+    "control": "button.0",
+    "type": "note",
+    "channel": 0,
+    "number": 60
+   },
+   {
+    "control": "button.1",
+    "type": "note",
+    "channel": 0,
+    "number": 61
+   },
+   {
+    "control": "button.2",
+    "type": "note",
+    "channel": 0,
+    "number": 62
+   },
+   {
+    "control": "button.3",
+    "type": "note",
+    "channel": 0,
+    "number": 63
+   },
+   {
+    "control": "button.4",
+    "type": "note",
+    "channel": 0,
+    "number": 64
+   },
+   {
+    "control": "button.5",
+    "type": "note",
+    "channel": 0,
+    "number": 65
+   },
+   {
+    "control": "key.0",
+    "type": "note",
+    "channel": 0,
+    "number": 36
+   },
+   {
+    "control": "key.1",
+    "type": "note",
+    "channel": 0,
+    "number": 37
+   },
+   {
+    "control": "key.2",
+    "type": "note",
+    "channel": 0,
+    "number": 38
+   },
+   {
+    "control": "key.3",
+    "type": "note",
+    "channel": 0,
+    "number": 39
+   },
+   {
+    "control": "key.4",
+    "type": "note",
+    "channel": 0,
+    "number": 40
+   },
+   {
+    "control": "key.5",
+    "type": "note",
+    "channel": 0,
+    "number": 41
+   },
+   {
+    "control": "key.6",
+    "type": "note",
+    "channel": 0,
+    "number": 42
+   },
+   {
+    "control": "key.7",
+    "type": "note",
+    "channel": 0,
+    "number": 43
+   },
+   {
+    "control": "key.8",
+    "type": "note",
+    "channel": 0,
+    "number": 44
+   },
+   {
+    "control": "key.9",
+    "type": "note",
+    "channel": 0,
+    "number": 45
+   },
+   {
+    "control": "key.10",
+    "type": "note",
+    "channel": 0,
+    "number": 46
+   },
+   {
+    "control": "key.11",
+    "type": "note",
+    "channel": 0,
+    "number": 47
+   },
+   {
+    "control": "key.12",
+    "type": "note",
+    "channel": 0,
+    "number": 48
+   },
+   {
+    "control": "key.13",
+    "type": "note",
+    "channel": 0,
+    "number": 49
+   },
+   {
+    "control": "key.14",
+    "type": "note",
+    "channel": 0,
+    "number": 50
+   },
+   {
+    "control": "key.15",
+    "type": "note",
+    "channel": 0,
+    "number": 51
+   }
+  ],
+  "dual_pico2": [
+   {
+    "control": "fader.0",
+    "type": "cc",
+    "channel": 0,
+    "number": 21
+   },
+   {
+    "control": "fader.1",
+    "type": "cc",
+    "channel": 0,
+    "number": 22
+   },
+   {
+    "control": "fader.2",
+    "type": "cc",
+    "channel": 0,
+    "number": 23
+   },
+   {
+    "control": "fader.3",
+    "type": "cc",
+    "channel": 0,
+    "number": 24
+   },
+   {
+    "control": "fader.4",
+    "type": "cc",
+    "channel": 0,
+    "number": 25
+   },
+   {
+    "control": "fader.5",
+    "type": "cc",
+    "channel": 0,
+    "number": 26
+   },
+   {
+    "control": "button.0",
+    "type": "note",
+    "channel": 0,
+    "number": 60
+   },
+   {
+    "control": "button.1",
+    "type": "note",
+    "channel": 0,
+    "number": 61
+   },
+   {
+    "control": "button.2",
+    "type": "note",
+    "channel": 0,
+    "number": 62
+   },
+   {
+    "control": "button.3",
+    "type": "note",
+    "channel": 0,
+    "number": 63
+   },
+   {
+    "control": "button.4",
+    "type": "note",
+    "channel": 0,
+    "number": 64
+   },
+   {
+    "control": "button.5",
+    "type": "note",
+    "channel": 0,
+    "number": 65
+   },
+   {
+    "control": "key.0",
+    "type": "note",
+    "channel": 0,
+    "number": 36
+   },
+   {
+    "control": "key.1",
+    "type": "note",
+    "channel": 0,
+    "number": 37
+   },
+   {
+    "control": "key.2",
+    "type": "note",
+    "channel": 0,
+    "number": 38
+   },
+   {
+    "control": "key.3",
+    "type": "note",
+    "channel": 0,
+    "number": 39
+   },
+   {
+    "control": "key.4",
+    "type": "note",
+    "channel": 0,
+    "number": 40
+   },
+   {
+    "control": "key.5",
+    "type": "note",
+    "channel": 0,
+    "number": 41
+   },
+   {
+    "control": "key.6",
+    "type": "note",
+    "channel": 0,
+    "number": 42
+   },
+   {
+    "control": "key.7",
+    "type": "note",
+    "channel": 0,
+    "number": 43
+   },
+   {
+    "control": "key.8",
+    "type": "note",
+    "channel": 0,
+    "number": 44
+   },
+   {
+    "control": "key.9",
+    "type": "note",
+    "channel": 0,
+    "number": 45
+   },
+   {
+    "control": "key.10",
+    "type": "note",
+    "channel": 0,
+    "number": 46
+   },
+   {
+    "control": "key.11",
+    "type": "note",
+    "channel": 0,
+    "number": 47
+   },
+   {
+    "control": "key.12",
+    "type": "note",
+    "channel": 0,
+    "number": 48
+   },
+   {
+    "control": "key.13",
+    "type": "note",
+    "channel": 0,
+    "number": 49
+   },
+   {
+    "control": "key.14",
+    "type": "note",
+    "channel": 0,
+    "number": 50
+   },
+   {
+    "control": "key.15",
+    "type": "note",
+    "channel": 0,
+    "number": 51
+   }
+  ],
+  "single_pico": [
+   {
+    "control": "fader.0",
+    "type": "cc",
+    "channel": 0,
+    "number": 21
+   },
+   {
+    "control": "fader.1",
+    "type": "cc",
+    "channel": 0,
+    "number": 22
+   },
+   {
+    "control": "fader.2",
+    "type": "cc",
+    "channel": 0,
+    "number": 23
+   }
+  ],
+  "single_pico2": [
+   {
+    "control": "fader.0",
+    "type": "cc",
+    "channel": 0,
+    "number": 21
+   },
+   {
+    "control": "fader.1",
+    "type": "cc",
+    "channel": 0,
+    "number": 22
+   },
+   {
+    "control": "fader.2",
+    "type": "cc",
+    "channel": 0,
+    "number": 23
+   }
+  ]
+ },
+ "controlRefs": {
+  "dual_pico": [
+   "fader.0",
+   "fader.1",
+   "fader.2",
+   "fader.3",
+   "fader.4",
+   "fader.5",
+   "button.0",
+   "button.1",
+   "button.2",
+   "button.3",
+   "button.4",
+   "button.5",
+   "key.0",
+   "key.1",
+   "key.2",
+   "key.3",
+   "key.4",
+   "key.5",
+   "key.6",
+   "key.7",
+   "key.8",
+   "key.9",
+   "key.10",
+   "key.11",
+   "key.12",
+   "key.13",
+   "key.14",
+   "key.15"
+  ],
+  "dual_pico2": [
+   "fader.0",
+   "fader.1",
+   "fader.2",
+   "fader.3",
+   "fader.4",
+   "fader.5",
+   "button.0",
+   "button.1",
+   "button.2",
+   "button.3",
+   "button.4",
+   "button.5",
+   "key.0",
+   "key.1",
+   "key.2",
+   "key.3",
+   "key.4",
+   "key.5",
+   "key.6",
+   "key.7",
+   "key.8",
+   "key.9",
+   "key.10",
+   "key.11",
+   "key.12",
+   "key.13",
+   "key.14",
+   "key.15"
+  ],
+  "single_pico": [
+   "fader.0",
+   "fader.1",
+   "fader.2"
+  ],
+  "single_pico2": [
+   "fader.0",
+   "fader.1",
+   "fader.2"
+  ]
+ },
+ "controlLabels": {
+  "dual_pico": {
+   "fader.0": "Master fader 1",
+   "fader.1": "Master fader 2",
+   "fader.2": "Master fader 3",
+   "fader.3": "Slave fader 1",
+   "fader.4": "Slave fader 2",
+   "fader.5": "Slave fader 3",
+   "button.0": "Button 1",
+   "button.1": "Button 2",
+   "button.2": "Button 3",
+   "button.3": "Button 4",
+   "button.4": "Button 5",
+   "button.5": "Button 6",
+   "key.0": "Keypad 1",
+   "key.1": "Keypad 2",
+   "key.2": "Keypad 3",
+   "key.3": "Keypad 4",
+   "key.4": "Keypad 5",
+   "key.5": "Keypad 6",
+   "key.6": "Keypad 7",
+   "key.7": "Keypad 8",
+   "key.8": "Keypad 9",
+   "key.9": "Keypad 10",
+   "key.10": "Keypad 11",
+   "key.11": "Keypad 12",
+   "key.12": "Keypad 13",
+   "key.13": "Keypad 14",
+   "key.14": "Keypad 15",
+   "key.15": "Keypad 16"
+  },
+  "dual_pico2": {
+   "fader.0": "Master fader 1",
+   "fader.1": "Master fader 2",
+   "fader.2": "Master fader 3",
+   "fader.3": "Slave fader 1",
+   "fader.4": "Slave fader 2",
+   "fader.5": "Slave fader 3",
+   "button.0": "Button 1",
+   "button.1": "Button 2",
+   "button.2": "Button 3",
+   "button.3": "Button 4",
+   "button.4": "Button 5",
+   "button.5": "Button 6",
+   "key.0": "Keypad 1",
+   "key.1": "Keypad 2",
+   "key.2": "Keypad 3",
+   "key.3": "Keypad 4",
+   "key.4": "Keypad 5",
+   "key.5": "Keypad 6",
+   "key.6": "Keypad 7",
+   "key.7": "Keypad 8",
+   "key.8": "Keypad 9",
+   "key.9": "Keypad 10",
+   "key.10": "Keypad 11",
+   "key.11": "Keypad 12",
+   "key.12": "Keypad 13",
+   "key.13": "Keypad 14",
+   "key.14": "Keypad 15",
+   "key.15": "Keypad 16"
+  },
+  "single_pico": {
+   "fader.0": "Master fader 1",
+   "fader.1": "Master fader 2",
+   "fader.2": "Master fader 3"
+  },
+  "single_pico2": {
+   "fader.0": "Master fader 1",
+   "fader.1": "Master fader 2",
+   "fader.2": "Master fader 3"
+  }
+ },
+ "decode": [
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    21,
+    64
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    21,
+    0
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    22,
+    64
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    22,
+    0
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    23,
+    64
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    23,
+    0
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    24,
+    64
+   ],
+   "result": {
+    "control": "fader.3",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    24,
+    0
+   ],
+   "result": {
+    "control": "fader.3",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    25,
+    64
+   ],
+   "result": {
+    "control": "fader.4",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    25,
+    0
+   ],
+   "result": {
+    "control": "fader.4",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    26,
+    64
+   ],
+   "result": {
+    "control": "fader.5",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    176,
+    26,
+    0
+   ],
+   "result": {
+    "control": "fader.5",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    60,
+    64
+   ],
+   "result": {
+    "control": "button.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    60,
+    0
+   ],
+   "result": {
+    "control": "button.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    61,
+    64
+   ],
+   "result": {
+    "control": "button.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    61,
+    0
+   ],
+   "result": {
+    "control": "button.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    62,
+    64
+   ],
+   "result": {
+    "control": "button.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    62,
+    0
+   ],
+   "result": {
+    "control": "button.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    63,
+    64
+   ],
+   "result": {
+    "control": "button.3",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    63,
+    0
+   ],
+   "result": {
+    "control": "button.3",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    64,
+    64
+   ],
+   "result": {
+    "control": "button.4",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    64,
+    0
+   ],
+   "result": {
+    "control": "button.4",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    65,
+    64
+   ],
+   "result": {
+    "control": "button.5",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    65,
+    0
+   ],
+   "result": {
+    "control": "button.5",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    36,
+    64
+   ],
+   "result": {
+    "control": "key.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    36,
+    0
+   ],
+   "result": {
+    "control": "key.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    37,
+    64
+   ],
+   "result": {
+    "control": "key.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    37,
+    0
+   ],
+   "result": {
+    "control": "key.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    38,
+    64
+   ],
+   "result": {
+    "control": "key.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    38,
+    0
+   ],
+   "result": {
+    "control": "key.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    39,
+    64
+   ],
+   "result": {
+    "control": "key.3",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    39,
+    0
+   ],
+   "result": {
+    "control": "key.3",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    40,
+    64
+   ],
+   "result": {
+    "control": "key.4",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    40,
+    0
+   ],
+   "result": {
+    "control": "key.4",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    41,
+    64
+   ],
+   "result": {
+    "control": "key.5",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    41,
+    0
+   ],
+   "result": {
+    "control": "key.5",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    42,
+    64
+   ],
+   "result": {
+    "control": "key.6",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    42,
+    0
+   ],
+   "result": {
+    "control": "key.6",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    43,
+    64
+   ],
+   "result": {
+    "control": "key.7",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    43,
+    0
+   ],
+   "result": {
+    "control": "key.7",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    44,
+    64
+   ],
+   "result": {
+    "control": "key.8",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    44,
+    0
+   ],
+   "result": {
+    "control": "key.8",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    45,
+    64
+   ],
+   "result": {
+    "control": "key.9",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    45,
+    0
+   ],
+   "result": {
+    "control": "key.9",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    46,
+    64
+   ],
+   "result": {
+    "control": "key.10",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    46,
+    0
+   ],
+   "result": {
+    "control": "key.10",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    47,
+    64
+   ],
+   "result": {
+    "control": "key.11",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    47,
+    0
+   ],
+   "result": {
+    "control": "key.11",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    48,
+    64
+   ],
+   "result": {
+    "control": "key.12",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    48,
+    0
+   ],
+   "result": {
+    "control": "key.12",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    49,
+    64
+   ],
+   "result": {
+    "control": "key.13",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    49,
+    0
+   ],
+   "result": {
+    "control": "key.13",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    50,
+    64
+   ],
+   "result": {
+    "control": "key.14",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    50,
+    0
+   ],
+   "result": {
+    "control": "key.14",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    51,
+    64
+   ],
+   "result": {
+    "control": "key.15",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    51,
+    0
+   ],
+   "result": {
+    "control": "key.15",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico",
+   "bytes": [
+    144,
+    127,
+    127
+   ],
+   "result": null
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    21,
+    64
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    21,
+    0
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    22,
+    64
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    22,
+    0
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    23,
+    64
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    23,
+    0
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    24,
+    64
+   ],
+   "result": {
+    "control": "fader.3",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    24,
+    0
+   ],
+   "result": {
+    "control": "fader.3",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    25,
+    64
+   ],
+   "result": {
+    "control": "fader.4",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    25,
+    0
+   ],
+   "result": {
+    "control": "fader.4",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    26,
+    64
+   ],
+   "result": {
+    "control": "fader.5",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    176,
+    26,
+    0
+   ],
+   "result": {
+    "control": "fader.5",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    60,
+    64
+   ],
+   "result": {
+    "control": "button.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    60,
+    0
+   ],
+   "result": {
+    "control": "button.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    61,
+    64
+   ],
+   "result": {
+    "control": "button.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    61,
+    0
+   ],
+   "result": {
+    "control": "button.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    62,
+    64
+   ],
+   "result": {
+    "control": "button.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    62,
+    0
+   ],
+   "result": {
+    "control": "button.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    63,
+    64
+   ],
+   "result": {
+    "control": "button.3",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    63,
+    0
+   ],
+   "result": {
+    "control": "button.3",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    64,
+    64
+   ],
+   "result": {
+    "control": "button.4",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    64,
+    0
+   ],
+   "result": {
+    "control": "button.4",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    65,
+    64
+   ],
+   "result": {
+    "control": "button.5",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    65,
+    0
+   ],
+   "result": {
+    "control": "button.5",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    36,
+    64
+   ],
+   "result": {
+    "control": "key.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    36,
+    0
+   ],
+   "result": {
+    "control": "key.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    37,
+    64
+   ],
+   "result": {
+    "control": "key.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    37,
+    0
+   ],
+   "result": {
+    "control": "key.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    38,
+    64
+   ],
+   "result": {
+    "control": "key.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    38,
+    0
+   ],
+   "result": {
+    "control": "key.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    39,
+    64
+   ],
+   "result": {
+    "control": "key.3",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    39,
+    0
+   ],
+   "result": {
+    "control": "key.3",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    40,
+    64
+   ],
+   "result": {
+    "control": "key.4",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    40,
+    0
+   ],
+   "result": {
+    "control": "key.4",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    41,
+    64
+   ],
+   "result": {
+    "control": "key.5",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    41,
+    0
+   ],
+   "result": {
+    "control": "key.5",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    42,
+    64
+   ],
+   "result": {
+    "control": "key.6",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    42,
+    0
+   ],
+   "result": {
+    "control": "key.6",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    43,
+    64
+   ],
+   "result": {
+    "control": "key.7",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    43,
+    0
+   ],
+   "result": {
+    "control": "key.7",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    44,
+    64
+   ],
+   "result": {
+    "control": "key.8",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    44,
+    0
+   ],
+   "result": {
+    "control": "key.8",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    45,
+    64
+   ],
+   "result": {
+    "control": "key.9",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    45,
+    0
+   ],
+   "result": {
+    "control": "key.9",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    46,
+    64
+   ],
+   "result": {
+    "control": "key.10",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    46,
+    0
+   ],
+   "result": {
+    "control": "key.10",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    47,
+    64
+   ],
+   "result": {
+    "control": "key.11",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    47,
+    0
+   ],
+   "result": {
+    "control": "key.11",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    48,
+    64
+   ],
+   "result": {
+    "control": "key.12",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    48,
+    0
+   ],
+   "result": {
+    "control": "key.12",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    49,
+    64
+   ],
+   "result": {
+    "control": "key.13",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    49,
+    0
+   ],
+   "result": {
+    "control": "key.13",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    50,
+    64
+   ],
+   "result": {
+    "control": "key.14",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    50,
+    0
+   ],
+   "result": {
+    "control": "key.14",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    51,
+    64
+   ],
+   "result": {
+    "control": "key.15",
+    "value": 64
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    51,
+    0
+   ],
+   "result": {
+    "control": "key.15",
+    "value": 0
+   }
+  },
+  {
+   "config": "dual_pico2",
+   "bytes": [
+    144,
+    127,
+    127
+   ],
+   "result": null
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    176,
+    21,
+    64
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    176,
+    21,
+    0
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    176,
+    22,
+    64
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    176,
+    22,
+    0
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    176,
+    23,
+    64
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    176,
+    23,
+    0
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "single_pico",
+   "bytes": [
+    144,
+    127,
+    127
+   ],
+   "result": null
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    176,
+    21,
+    64
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 64
+   }
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    176,
+    21,
+    0
+   ],
+   "result": {
+    "control": "fader.0",
+    "value": 0
+   }
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    176,
+    22,
+    64
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 64
+   }
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    176,
+    22,
+    0
+   ],
+   "result": {
+    "control": "fader.1",
+    "value": 0
+   }
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    176,
+    23,
+    64
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 64
+   }
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    176,
+    23,
+    0
+   ],
+   "result": {
+    "control": "fader.2",
+    "value": 0
+   }
+  },
+  {
+   "config": "single_pico2",
+   "bytes": [
+    144,
+    127,
+    127
+   ],
+   "result": null
+  }
+ ],
+ "actions": [
+  {
+   "id": "streaming.status",
+   "label": "Streaming · Streaming Status",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "ToggleStream"
+     }
+    ],
+    "64": [
+     {
+      "requestType": "ToggleStream"
+     }
+    ],
+    "127": [
+     {
+      "requestType": "ToggleStream"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recording.status",
+   "label": "Recording · Recording Status",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "ToggleRecord"
+     }
+    ],
+    "64": [
+     {
+      "requestType": "ToggleRecord"
+     }
+    ],
+    "127": [
+     {
+      "requestType": "ToggleRecord"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recording.pause",
+   "label": "Recording · Pause Status",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "ToggleRecordPause"
+     }
+    ],
+    "64": [
+     {
+      "requestType": "ToggleRecordPause"
+     }
+    ],
+    "127": [
+     {
+      "requestType": "ToggleRecordPause"
+     }
+    ]
+   }
+  },
+  {
+   "id": "virtualcam.status",
+   "label": "VirtualCamera · Virtual Camera Status",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "ToggleVirtualCam"
+     }
+    ],
+    "64": [
+     {
+      "requestType": "ToggleVirtualCam"
+     }
+    ],
+    "127": [
+     {
+      "requestType": "ToggleVirtualCam"
+     }
+    ]
+   }
+  },
+  {
+   "id": "replaybuffer.status",
+   "label": "ReplayBuffer · Replay Buffer Status",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "ToggleReplayBuffer"
+     }
+    ],
+    "64": [
+     {
+      "requestType": "ToggleReplayBuffer"
+     }
+    ],
+    "127": [
+     {
+      "requestType": "ToggleReplayBuffer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "replaybuffer.save",
+   "label": "ReplayBuffer · Save Replay Buffer",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "SaveReplayBuffer"
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SaveReplayBuffer"
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SaveReplayBuffer"
+     }
+    ]
+   }
+  },
+  {
+   "id": "studiomode.status",
+   "label": "StudioMode · Studio Mode Status",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetStudioModeEnabled",
+      "requestData": {
+       "studioModeEnabled": false
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetStudioModeEnabled",
+      "requestData": {
+       "studioModeEnabled": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetStudioModeEnabled",
+      "requestData": {
+       "studioModeEnabled": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "studiomode.previewScene",
+   "label": "StudioMode · Change Studio Mode Preview Scene",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetCurrentPreviewScene",
+      "requestData": {
+       "sceneName": "Sample"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetCurrentPreviewScene",
+      "requestData": {
+       "sceneName": "Sample"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetCurrentPreviewScene",
+      "requestData": {
+       "sceneName": "Sample"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "scenes.switch",
+   "label": "Scenes · Switch Scene",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetCurrentProgramScene",
+      "requestData": {
+       "sceneName": "Sample"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetCurrentProgramScene",
+      "requestData": {
+       "sceneName": "Sample"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetCurrentProgramScene",
+      "requestData": {
+       "sceneName": "Sample"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "scenes.screenshot",
+   "label": "Scenes · Take Screenshot",
+   "target": {
+    "name": "Sample",
+    "field": "C:/tmp/shot.png"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SaveSourceScreenshot",
+      "requestData": {
+       "sourceName": "Sample",
+       "imageFormat": "png",
+       "imageFilePath": "C:/tmp/shot.png"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SaveSourceScreenshot",
+      "requestData": {
+       "sourceName": "Sample",
+       "imageFormat": "png",
+       "imageFilePath": "C:/tmp/shot.png"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SaveSourceScreenshot",
+      "requestData": {
+       "sourceName": "Sample",
+       "imageFormat": "png",
+       "imageFilePath": "C:/tmp/shot.png"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.position",
+   "label": "SceneItems · Position",
+   "target": {
+    "name": "Sample",
+    "itemId": 3,
+    "field": "positionX"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "positionX": 0
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "positionX": 967.6
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "positionX": 1920
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.visibility",
+   "label": "SceneItems · Visibility",
+   "target": {
+    "name": "Sample",
+    "itemId": 3
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemEnabled",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemEnabled": false
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemEnabled",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemEnabled": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemEnabled",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemEnabled": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.locking",
+   "label": "SceneItems · Locking",
+   "target": {
+    "name": "Sample",
+    "itemId": 3
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemLocked",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemLocked": false
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemLocked",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemLocked": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemLocked",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemLocked": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.crop",
+   "label": "SceneItems · Crop",
+   "target": {
+    "name": "Sample",
+    "itemId": 3,
+    "field": "cropLeft"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "cropLeft": 0
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "cropLeft": 544.3
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "cropLeft": 1080
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.alignment",
+   "label": "SceneItems · Alignment",
+   "target": {
+    "name": "Sample",
+    "itemId": 3
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "alignment": 0
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "alignment": 5
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "alignment": 10
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.scale",
+   "label": "SceneItems · Scale",
+   "target": {
+    "name": "Sample",
+    "itemId": 3,
+    "field": "scaleX"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "scaleX": 0.1
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "scaleX": 2.1
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "scaleX": 4
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.scaleFiltering",
+   "label": "SceneItems · Scale Filtering",
+   "target": {},
+   "requests": {
+    "0": null,
+    "64": null,
+    "127": null
+   }
+  },
+  {
+   "id": "sceneitems.rotation",
+   "label": "SceneItems · Rotation",
+   "target": {
+    "name": "Sample",
+    "itemId": 3
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "rotation": -180
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "rotation": 1.4
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "rotation": 180
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.boundsType",
+   "label": "SceneItems · Bounding Box Type",
+   "target": {
+    "name": "Sample",
+    "itemId": 3,
+    "field": "OBS_BOUNDS_STRETCH"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsType": "OBS_BOUNDS_STRETCH"
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsType": "OBS_BOUNDS_STRETCH"
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsType": "OBS_BOUNDS_STRETCH"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.boundsSize",
+   "label": "SceneItems · Bounding Box Size",
+   "target": {
+    "name": "Sample",
+    "itemId": 3,
+    "field": "boundsWidth"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsWidth": 0
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsWidth": 967.6
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsWidth": 1920
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.boundsAlignment",
+   "label": "SceneItems · Bounding Box Alignment",
+   "target": {
+    "name": "Sample",
+    "itemId": 3
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsAlignment": 0
+       }
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsAlignment": 5
+       }
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemTransform",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemTransform": {
+        "boundsAlignment": 10
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sceneitems.blendMode",
+   "label": "SceneItems · Blending Mode",
+   "target": {
+    "name": "Sample",
+    "itemId": 3,
+    "field": "OBS_BLEND_NORMAL"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSceneItemBlendMode",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemBlendMode": "OBS_BLEND_NORMAL"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSceneItemBlendMode",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemBlendMode": "OBS_BLEND_NORMAL"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSceneItemBlendMode",
+      "requestData": {
+       "sceneName": "Sample",
+       "sceneItemId": 3,
+       "sceneItemBlendMode": "OBS_BLEND_NORMAL"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sources.volume",
+   "label": "Sources · Volume",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetInputVolume",
+      "requestData": {
+       "inputName": "Sample",
+       "inputVolumeDb": -60
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetInputVolume",
+      "requestData": {
+       "inputName": "Sample",
+       "inputVolumeDb": -29.8
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetInputVolume",
+      "requestData": {
+       "inputName": "Sample",
+       "inputVolumeDb": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sources.mute",
+   "label": "Sources · Mute Status",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "ToggleInputMute",
+      "requestData": {
+       "inputName": "Sample"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "ToggleInputMute",
+      "requestData": {
+       "inputName": "Sample"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "ToggleInputMute",
+      "requestData": {
+       "inputName": "Sample"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sources.syncOffset",
+   "label": "Sources · Sync Offset",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetInputAudioSyncOffset",
+      "requestData": {
+       "inputName": "Sample",
+       "inputAudioSyncOffset": -950
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetInputAudioSyncOffset",
+      "requestData": {
+       "inputName": "Sample",
+       "inputAudioSyncOffset": 8
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetInputAudioSyncOffset",
+      "requestData": {
+       "inputName": "Sample",
+       "inputAudioSyncOffset": 950
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sources.monitor",
+   "label": "Sources · Monitor",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetInputAudioMonitorType",
+      "requestData": {
+       "inputName": "Sample",
+       "monitorType": "OBS_MONITORING_TYPE_NONE"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetInputAudioMonitorType",
+      "requestData": {
+       "inputName": "Sample",
+       "monitorType": "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetInputAudioMonitorType",
+      "requestData": {
+       "inputName": "Sample",
+       "monitorType": "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sources.mediaStatus",
+   "label": "Sources · Media Status",
+   "target": {
+    "name": "Sample",
+    "field": "play"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "TriggerMediaInputAction",
+      "requestData": {
+       "inputName": "Sample",
+       "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "TriggerMediaInputAction",
+      "requestData": {
+       "inputName": "Sample",
+       "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "TriggerMediaInputAction",
+      "requestData": {
+       "inputName": "Sample",
+       "mediaAction": "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sources.customSettings",
+   "label": "Sources · Custom Source Settings",
+   "target": {
+    "name": "Sample",
+    "field": "{\"a\": 1}"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetInputSettings",
+      "requestData": {
+       "inputName": "Sample",
+       "inputSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetInputSettings",
+      "requestData": {
+       "inputName": "Sample",
+       "inputSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetInputSettings",
+      "requestData": {
+       "inputName": "Sample",
+       "inputSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "transitions.current",
+   "label": "Transitions · Change Current Transition",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetCurrentSceneTransition",
+      "requestData": {
+       "transitionName": "Sample"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetCurrentSceneTransition",
+      "requestData": {
+       "transitionName": "Sample"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetCurrentSceneTransition",
+      "requestData": {
+       "transitionName": "Sample"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "transitions.tbar",
+   "label": "Transitions · Set Transition Bar (Studio Mode)",
+   "target": {},
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetTBarPosition",
+      "requestData": {
+       "position": 0,
+       "release": true
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetTBarPosition",
+      "requestData": {
+       "position": 0.5,
+       "release": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetTBarPosition",
+      "requestData": {
+       "position": 1,
+       "release": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "transitions.customSettings",
+   "label": "Transitions · Custom Transition Settings",
+   "target": {
+    "field": "{\"a\": 1}"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetCurrentSceneTransitionSettings",
+      "requestData": {
+       "transitionSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetCurrentSceneTransitionSettings",
+      "requestData": {
+       "transitionSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetCurrentSceneTransitionSettings",
+      "requestData": {
+       "transitionSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "filters.visibility",
+   "label": "Filters · Visibility",
+   "target": {
+    "name": "Sample",
+    "filter": "Sample filter"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSourceFilterEnabled",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterEnabled": false
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSourceFilterEnabled",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterEnabled": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSourceFilterEnabled",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterEnabled": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "filters.reorder",
+   "label": "Filters · Reorder Filter Appearance",
+   "target": {
+    "name": "Sample",
+    "filter": "Sample filter"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSourceFilterIndex",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterIndex": 0
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSourceFilterIndex",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterIndex": 10
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSourceFilterIndex",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterIndex": 20
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "filters.customSettings",
+   "label": "Filters · Custom Filter Settings",
+   "target": {
+    "name": "Sample",
+    "filter": "Sample filter",
+    "field": "{\"a\": 1}"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetSourceFilterSettings",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetSourceFilterSettings",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetSourceFilterSettings",
+      "requestData": {
+       "sourceName": "Sample",
+       "filterName": "Sample filter",
+       "filterSettings": {
+        "a": 1
+       },
+       "overlay": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "hotkeys.trigger",
+   "label": "Hotkeys · Activate Predefined Hotkey",
+   "target": {
+    "name": "Sample",
+    "group": "Frontend"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "TriggerHotkeyByName",
+      "requestData": {
+       "hotkeyName": "Sample",
+       "contextName": "Frontend"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "TriggerHotkeyByName",
+      "requestData": {
+       "hotkeyName": "Sample",
+       "contextName": "Frontend"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "TriggerHotkeyByName",
+      "requestData": {
+       "hotkeyName": "Sample",
+       "contextName": "Frontend"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "profiles.change",
+   "label": "Profiles · Change Profiles",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetCurrentProfile",
+      "requestData": {
+       "profileName": "Sample"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetCurrentProfile",
+      "requestData": {
+       "profileName": "Sample"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetCurrentProfile",
+      "requestData": {
+       "profileName": "Sample"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "collections.change",
+   "label": "Collections · Change Scene Collections",
+   "target": {
+    "name": "Sample"
+   },
+   "requests": {
+    "0": [
+     {
+      "requestType": "SetCurrentSceneCollection",
+      "requestData": {
+       "sceneCollectionName": "Sample"
+      }
+     }
+    ],
+    "64": [
+     {
+      "requestType": "SetCurrentSceneCollection",
+      "requestData": {
+       "sceneCollectionName": "Sample"
+      }
+     }
+    ],
+    "127": [
+     {
+      "requestType": "SetCurrentSceneCollection",
+      "requestData": {
+       "sceneCollectionName": "Sample"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "actionIds": [
+  "streaming.status",
+  "recording.status",
+  "recording.pause",
+  "virtualcam.status",
+  "replaybuffer.status",
+  "replaybuffer.save",
+  "studiomode.status",
+  "studiomode.previewScene",
+  "scenes.switch",
+  "scenes.screenshot",
+  "sceneitems.position",
+  "sceneitems.visibility",
+  "sceneitems.locking",
+  "sceneitems.crop",
+  "sceneitems.alignment",
+  "sceneitems.scale",
+  "sceneitems.scaleFiltering",
+  "sceneitems.rotation",
+  "sceneitems.boundsType",
+  "sceneitems.boundsSize",
+  "sceneitems.boundsAlignment",
+  "sceneitems.blendMode",
+  "sources.volume",
+  "sources.mute",
+  "sources.syncOffset",
+  "sources.monitor",
+  "sources.mediaStatus",
+  "sources.customSettings",
+  "transitions.current",
+  "transitions.tbar",
+  "transitions.customSettings",
+  "filters.visibility",
+  "filters.reorder",
+  "filters.customSettings",
+  "hotkeys.trigger",
+  "profiles.change",
+  "collections.change"
+ ],
+ "leds": [
+  {
+   "id": "streaming.statusChanged",
+   "label": "Streaming · Streaming Status Changed",
+   "kind": "state",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "streaming.statusChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "recording.statusChanged",
+   "label": "Recording · Recording Status Changed",
+   "kind": "state",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "recording.statusChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "recording.pauseChanged",
+   "label": "Recording · Pause Status Changed",
+   "kind": "state",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "recording.pauseChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "virtualcam.statusChanged",
+   "label": "VirtualCamera · Virtual Camera Status Changed",
+   "kind": "state",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "virtualcam.statusChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "replaybuffer.statusChanged",
+   "label": "ReplayBuffer · Replay Buffer Status Changed",
+   "kind": "state",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "replaybuffer.statusChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "replaybuffer.saved",
+   "label": "ReplayBuffer · Replay Buffer Saved",
+   "kind": "momentary",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "replaybuffer.saved",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "studiomode.statusChanged",
+   "label": "StudioMode · Studio Mode Status Changed",
+   "kind": "state",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "studiomode.statusChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "studiomode.previewSceneChanged",
+   "label": "StudioMode · Studio Mode Preview Scene Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "studiomode.previewSceneChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "scenes.switched",
+   "label": "Scenes · Scene Switched",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "scenes.switched",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "scenes.statusChange",
+   "label": "Scenes · Scene status change",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "scenes.statusChange",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "scenes.screenshotTaken",
+   "label": "Scenes · Screenshot Taken",
+   "kind": "momentary",
+   "fields": [],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "scenes.screenshotTaken",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "sceneitems.visibilityChanged",
+   "label": "SceneItems · Visibility Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "sceneitems.visibilityChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "sceneitems.locked",
+   "label": "SceneItems · Locked",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "sceneitems.locked",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "sources.muteChanged",
+   "label": "Sources · Mute Status Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "sources.muteChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "sources.monitorChanged",
+   "label": "Sources · Monitor Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "sources.monitorChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "sources.mediaStatusChanged",
+   "label": "Sources · Media Status Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "sources.mediaStatusChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "filters.visibilityChanged",
+   "label": "Filters · Visibility Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    },
+    {
+     "key": "filter",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "filters.visibilityChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "transitions.currentChanged",
+   "label": "Transitions · Current Transition Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "transitions.currentChanged",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "profiles.changed",
+   "label": "Profiles · Profile Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "profiles.changed",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  },
+  {
+   "id": "collections.changed",
+   "label": "Collections · Scene Collection Changed",
+   "kind": "state",
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text"
+    }
+   ],
+   "sampleTarget": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   },
+   "ledStateOf": "collections.changed",
+   "ledTargetOf": {
+    "name": "Music",
+    "scene": "Game",
+    "source": "Music",
+    "filter": "Compressor",
+    "itemId": 3,
+    "id": 1,
+    "group": "Frontend"
+   }
+  }
+ ],
+ "lampResolution": [
+  {
+   "binding": {
+    "action": "sources.mute",
+    "target": {
+     "name": "Music"
+    }
+   },
+   "led": "sources.muteChanged"
+  },
+  {
+   "binding": {
+    "action": "scenes.switch",
+    "target": {
+     "name": "Game"
+    }
+   },
+   "led": "scenes.statusChange"
+  },
+  {
+   "binding": {
+    "action": "streaming.status"
+   },
+   "led": "streaming.statusChanged"
+  },
+  {
+   "binding": {
+    "action": "recording.status"
+   },
+   "led": "recording.statusChanged"
+  },
+  {
+   "binding": {
+    "action": "recording.pause"
+   },
+   "led": "recording.pauseChanged"
+  },
+  {
+   "binding": {
+    "action": "replaybuffer.status"
+   },
+   "led": "replaybuffer.statusChanged"
+  },
+  {
+   "binding": {
+    "action": "replaybuffer.save",
+    "lamp": "replaybuffer.status"
+   },
+   "led": "replaybuffer.statusChanged"
+  },
+  {
+   "binding": {
+    "action": "hotkeys.trigger",
+    "target": {
+     "name": "X",
+     "group": "Frontend"
+    },
+    "lamp": "sources.muteChanged",
+    "lampTarget": {
+     "name": "Music"
+    }
+   },
+   "led": "sources.muteChanged"
+  },
+  {
+   "binding": {
+    "action": "none.action",
+    "lamp": "not.an.action"
+   },
+   "led": null
+  },
+  {
+   "binding": {
+    "action": "sources.mute",
+    "target": {
+     "name": "Music"
+    }
+   },
+   "ledTarget": {
+    "name": "Music"
+   }
+  }
+ ],
+ "normalise": [
+  {
+   "input": {},
+   "output": {
+    "bindings": []
+   }
+  },
+  {
+   "input": {
+    "bindings": []
+   },
+   "output": {
+    "bindings": []
+   }
+  },
+  {
+   "input": {
+    "bindings": [
+     {
+      "control": "button.0",
+      "action": "sources.mute",
+      "target": {
+       "name": "Music"
+      }
+     }
+    ]
+   },
+   "output": {
+    "bindings": [
+     {
+      "control": "button.0",
+      "action": "sources.mute",
+      "target": {
+       "name": "Music"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "bindings": [
+     {
+      "control": "key.2",
+      "action": "replaybuffer.save",
+      "lamp": "replaybuffer.status"
+     }
+    ]
+   },
+   "output": {
+    "bindings": [
+     {
+      "control": "key.2",
+      "action": "replaybuffer.save",
+      "lamp": "replaybuffer.statusChanged"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "bindings": [
+     {
+      "control": "key.3",
+      "action": "streaming.status",
+      "lamp": "unknown.lamp"
+     }
+    ]
+   },
+   "output": {
+    "bindings": [
+     {
+      "control": "key.3",
+      "action": "streaming.status"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "bindings": [
+     {
+      "control": "key.4",
+      "action": "hotkeys.trigger",
+      "target": {
+       "name": "H",
+       "group": "Frontend"
+      },
+      "lamp": "sources.muteChanged",
+      "lampTarget": {
+       "name": "Music"
+      }
+     }
+    ]
+   },
+   "output": {
+    "bindings": [
+     {
+      "control": "key.4",
+      "action": "hotkeys.trigger",
+      "target": {
+       "name": "H",
+       "group": "Frontend"
+      },
+      "lamp": "sources.muteChanged",
+      "lampTarget": {
+       "name": "Music"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "bindings": [
+     {
+      "control": "bogus.1",
+      "action": "sources.mute"
+     },
+     {
+      "control": "key.0",
+      "action": "not.an.action"
+     }
+    ]
+   },
+   "output": {
+    "bindings": []
+   }
+  }
+ ],
+ "import": {
+  "result": {
+   "mapping": {
+    "bindings": [
+     {
+      "control": "fader.0",
+      "action": "sources.volume",
+      "target": {
+       "name": "Screen_Audio"
+      }
+     },
+     {
+      "control": "fader.1",
+      "action": "sources.volume",
+      "target": {
+       "name": "Microphone"
+      }
+     },
+     {
+      "control": "fader.2",
+      "action": "sources.volume",
+      "target": {
+       "name": "VoiceChat"
+      }
+     },
+     {
+      "control": "fader.3",
+      "action": "sources.volume",
+      "target": {
+       "name": "Capture_Game"
+      }
+     },
+     {
+      "control": "fader.4",
+      "action": "sources.volume",
+      "target": {
+       "name": "Music"
+      }
+     },
+     {
+      "control": "fader.5",
+      "action": "sources.volume",
+      "target": {
+       "name": "alerts"
+      }
+     },
+     {
+      "control": "button.0",
+      "action": "sources.mute",
+      "target": {
+       "name": "Screen_Audio"
+      }
+     },
+     {
+      "control": "button.1",
+      "action": "sources.mute",
+      "target": {
+       "name": "Microphone"
+      }
+     },
+     {
+      "control": "button.2",
+      "action": "sources.mute",
+      "target": {
+       "name": "VoiceChat"
+      }
+     },
+     {
+      "control": "button.3",
+      "action": "sources.mute",
+      "target": {
+       "name": "Capture_Game"
+      }
+     },
+     {
+      "control": "button.4",
+      "action": "sources.mute",
+      "target": {
+       "name": "Music"
+      }
+     },
+     {
+      "control": "button.5",
+      "action": "sources.mute",
+      "target": {
+       "name": "alerts"
+      }
+     },
+     {
+      "control": "key.0",
+      "action": "recording.status"
+     },
+     {
+      "control": "key.1",
+      "action": "recording.pause"
+     },
+     {
+      "control": "key.2",
+      "action": "replaybuffer.save",
+      "lamp": "replaybuffer.statusChanged"
+     },
+     {
+      "control": "key.3",
+      "action": "streaming.status"
+     },
+     {
+      "control": "key.4",
+      "action": "scenes.switch",
+      "target": {
+       "name": "Lobby"
+      }
+     },
+     {
+      "control": "key.5",
+      "action": "scenes.switch",
+      "target": {
+       "name": "Chat"
+      }
+     },
+     {
+      "control": "key.6",
+      "action": "scenes.switch",
+      "target": {
+       "name": "Game"
+      }
+     },
+     {
+      "control": "key.7",
+      "action": "scenes.switch",
+      "target": {
+       "name": "Recording"
+      }
+     },
+     {
+      "control": "key.8",
+      "action": "hotkeys.trigger",
+      "target": {
+       "name": "Soundboard: 'AGHHHHHH!'",
+       "group": "Frontend"
+      }
+     }
+    ]
+   },
+   "report": {
+    "total": 50,
+    "imported": 21,
+    "actions": 21,
+    "leds": 14,
+    "ledOnly": 0,
+    "disabled": 8,
+    "empty": 7,
+    "unmatched": [],
+    "unsupported": [],
+    "warnings": []
+   }
+  }
+ },
+ "bridge": {
+  "format": "rebelldeck-obs-bridge",
+  "version": 1,
+  "profile": "RebellDeck Profile",
+  "configuration": "RebellDeck_v2",
+  "transport": "websocket",
+  "discovery": "obs-studio/plugin_config/obs-websocket/config.json (local, read-only)",
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "bindings": [
+   {
+    "control": "fader.0",
+    "controlLabel": "Master fader 1",
+    "message": {
+     "control": "fader.0",
+     "type": "cc",
+     "channel": 0,
+     "number": 21
+    },
+    "action": "sources.volume",
+    "actionEntry": "Sources · Volume",
+    "target": {
+     "name": "Screen_Audio"
+    },
+    "shape": "range",
+    "value": {
+     "from": [
+      0,
+      127
+     ],
+     "to": [
+      -60,
+      0
+     ],
+     "unit": "dB"
+    },
+    "requestType": "SetInputVolume",
+    "support": "bridge",
+    "example": {
+     "value": 64,
+     "requests": [
+      {
+       "requestType": "SetInputVolume",
+       "requestData": {
+        "inputName": "Screen_Audio",
+        "inputVolumeDb": -29.8
+       }
+      }
+     ]
+    },
+    "incomplete": [],
+    "note": "Decibels on both transports: sixty decibels across the fader, as the plugin profile does."
+   },
+   {
+    "control": "fader.4",
+    "controlLabel": "Slave fader 2",
+    "message": {
+     "control": "fader.4",
+     "type": "cc",
+     "channel": 0,
+     "number": 25
+    },
+    "action": "sources.volume",
+    "actionEntry": "Sources · Volume",
+    "target": {
+     "name": "Music"
+    },
+    "shape": "range",
+    "value": {
+     "from": [
+      0,
+      127
+     ],
+     "to": [
+      -60,
+      0
+     ],
+     "unit": "dB"
+    },
+    "requestType": "SetInputVolume",
+    "support": "bridge",
+    "example": {
+     "value": 64,
+     "requests": [
+      {
+       "requestType": "SetInputVolume",
+       "requestData": {
+        "inputName": "Music",
+        "inputVolumeDb": -29.8
+       }
+      }
+     ]
+    },
+    "incomplete": [],
+    "note": "Decibels on both transports: sixty decibels across the fader, as the plugin profile does."
+   },
+   {
+    "control": "button.0",
+    "controlLabel": "Button 1",
+    "message": {
+     "control": "button.0",
+     "type": "note",
+     "channel": 0,
+     "number": 60
+    },
+    "action": "sources.mute",
+    "actionEntry": "Sources · Mute Status",
+    "target": {
+     "name": "Screen_Audio"
+    },
+    "shape": "toggle",
+    "value": null,
+    "requestType": "ToggleInputMute",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "ToggleInputMute",
+       "requestData": {
+        "inputName": "Screen_Audio"
+       }
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "button.4",
+    "controlLabel": "Button 5",
+    "message": {
+     "control": "button.4",
+     "type": "note",
+     "channel": 0,
+     "number": 64
+    },
+    "action": "sources.mute",
+    "actionEntry": "Sources · Mute Status",
+    "target": {
+     "name": "Music"
+    },
+    "shape": "toggle",
+    "value": null,
+    "requestType": "ToggleInputMute",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "ToggleInputMute",
+       "requestData": {
+        "inputName": "Music"
+       }
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "button.5",
+    "controlLabel": "Button 6",
+    "message": {
+     "control": "button.5",
+     "type": "note",
+     "channel": 0,
+     "number": 65
+    },
+    "action": "scenes.switch",
+    "actionEntry": "Scenes · Switch Scene",
+    "target": {
+     "name": "Game"
+    },
+    "shape": "trigger",
+    "value": null,
+    "requestType": "SetCurrentProgramScene",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "SetCurrentProgramScene",
+       "requestData": {
+        "sceneName": "Game"
+       }
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "key.0",
+    "controlLabel": "Keypad 1",
+    "message": {
+     "control": "key.0",
+     "type": "note",
+     "channel": 0,
+     "number": 36
+    },
+    "action": "recording.status",
+    "actionEntry": "Recording · Recording Status",
+    "target": null,
+    "shape": "toggle",
+    "value": null,
+    "requestType": "ToggleRecord",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "ToggleRecord"
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "key.1",
+    "controlLabel": "Keypad 2",
+    "message": {
+     "control": "key.1",
+     "type": "note",
+     "channel": 0,
+     "number": 37
+    },
+    "action": "recording.pause",
+    "actionEntry": "Recording · Pause Status",
+    "target": null,
+    "shape": "toggle",
+    "value": null,
+    "requestType": "ToggleRecordPause",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "ToggleRecordPause"
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "key.2",
+    "controlLabel": "Keypad 3",
+    "message": {
+     "control": "key.2",
+     "type": "note",
+     "channel": 0,
+     "number": 38
+    },
+    "action": "replaybuffer.save",
+    "actionEntry": "ReplayBuffer · Save Replay Buffer",
+    "target": null,
+    "shape": "trigger",
+    "value": null,
+    "requestType": "SaveReplayBuffer",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "SaveReplayBuffer"
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "key.3",
+    "controlLabel": "Keypad 4",
+    "message": {
+     "control": "key.3",
+     "type": "note",
+     "channel": 0,
+     "number": 39
+    },
+    "action": "streaming.status",
+    "actionEntry": "Streaming · Streaming Status",
+    "target": null,
+    "shape": "toggle",
+    "value": null,
+    "requestType": "ToggleStream",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "ToggleStream"
+      }
+     ]
+    },
+    "incomplete": [],
+    "note": "A press toggles the stream; StartStream / StopStream exist if you need a fixed state."
+   },
+   {
+    "control": "key.4",
+    "controlLabel": "Keypad 5",
+    "message": {
+     "control": "key.4",
+     "type": "note",
+     "channel": 0,
+     "number": 40
+    },
+    "action": "scenes.switch",
+    "actionEntry": "Scenes · Switch Scene",
+    "target": {
+     "name": "Lobby"
+    },
+    "shape": "trigger",
+    "value": null,
+    "requestType": "SetCurrentProgramScene",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "SetCurrentProgramScene",
+       "requestData": {
+        "sceneName": "Lobby"
+       }
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "key.8",
+    "controlLabel": "Keypad 9",
+    "message": {
+     "control": "key.8",
+     "type": "note",
+     "channel": 0,
+     "number": 44
+    },
+    "action": "hotkeys.trigger",
+    "actionEntry": "Hotkeys · Activate Predefined Hotkey",
+    "target": {
+     "name": "Soundboard: 'AGHHHHHH!'",
+     "group": "Frontend"
+    },
+    "shape": "trigger",
+    "value": null,
+    "requestType": "TriggerHotkeyByName",
+    "support": "bridge",
+    "example": {
+     "value": 127,
+     "requests": [
+      {
+       "requestType": "TriggerHotkeyByName",
+       "requestData": {
+        "hotkeyName": "Soundboard: 'AGHHHHHH!'",
+        "contextName": "Frontend"
+       }
+      }
+     ]
+    },
+    "incomplete": []
+   },
+   {
+    "control": "key.9",
+    "controlLabel": "Keypad 10",
+    "message": {
+     "control": "key.9",
+     "type": "note",
+     "channel": 0,
+     "number": 45
+    },
+    "action": "none.action",
+    "actionEntry": "None · No Action",
+    "target": null,
+    "shape": "none",
+    "value": null,
+    "requestType": null,
+    "support": "not-applicable",
+    "example": null,
+    "incomplete": []
+   }
+  ]
+ },
+ "profile": {
+  "collections": [
+   {
+    "name": "RebellDeck",
+    "bindings": [
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Encoder rotate -> level",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 10
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Encoder",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "format": {
+         "state": 0,
+         "value": "dB"
+        },
+        "id": 4865,
+        "name": "Untitled Action",
+        "source": {
+         "state": 0,
+         "value": "25fbb1ec-b9b3-4340-9edd-5a67babf67d0"
+        },
+        "volume": {
+         "state": 2,
+         "min": -60,
+         "max": 0,
+         "index": 3
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Master fader 1",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 21
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Master fader 1",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "format": {
+         "state": 0,
+         "value": "dB"
+        },
+        "id": 4865,
+        "name": "Untitled Action",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "volume": {
+         "state": 2,
+         "min": -60,
+         "max": 0,
+         "index": 3
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Master fader 2",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 22
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Master fader 2",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "format": {
+         "state": 0,
+         "value": "dB"
+        },
+        "id": 4865,
+        "name": "Untitled Action",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "volume": {
+         "state": 2,
+         "min": -60,
+         "max": 0,
+         "index": 3
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Master fader 3",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 23
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Master fader 3",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "format": {
+         "state": 0,
+         "value": "dB"
+        },
+        "id": 4865,
+        "name": "Untitled Action",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "volume": {
+         "state": 2,
+         "min": -60,
+         "max": 0,
+         "index": 3
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave fader 1",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 24
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Slave fader 1",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "format": {
+         "state": 0,
+         "value": "dB"
+        },
+        "id": 4865,
+        "name": "Untitled Action",
+        "source": {
+         "state": 0,
+         "value": "4f173e16-658e-4746-b8f1-29375d7c437b"
+        },
+        "volume": {
+         "state": 2,
+         "min": -60,
+         "max": 0,
+         "index": 3
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave fader 2",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 25
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Slave fader 2",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "format": {
+         "state": 0,
+         "value": "dB"
+        },
+        "id": 4865,
+        "name": "Untitled Action",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "volume": {
+         "state": 2,
+         "min": -60,
+         "max": 0,
+         "index": 3
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave fader 3",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "control": {
+         "state": 0,
+         "value": 26
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16560,
+        "name": "Slave fader 3",
+        "value": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Mute Status",
+        "source": {
+         "state": 0,
+         "value": "25fbb1ec-b9b3-4340-9edd-5a67babf67d0"
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          true,
+          false
+         ],
+         "index": 0
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave button 1",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 1",
+        "note": {
+         "state": 0,
+         "value": 60
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Slave button 1 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 1 lamp",
+        "note": {
+         "state": 0,
+         "value": 60
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "muted": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        },
+        "source": {
+         "state": 0,
+         "value": "25fbb1ec-b9b3-4340-9edd-5a67babf67d0"
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave button 2",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 2",
+        "note": {
+         "state": 0,
+         "value": 61
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Slave button 2 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 2 lamp",
+        "note": {
+         "state": 0,
+         "value": 61
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave button 3",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 3",
+        "note": {
+         "state": 0,
+         "value": 62
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Slave button 3 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 3 lamp",
+        "note": {
+         "state": 0,
+         "value": 62
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave button 4",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 4",
+        "note": {
+         "state": 0,
+         "value": 63
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Slave button 4 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 4 lamp",
+        "note": {
+         "state": 0,
+         "value": 63
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Mute Status",
+        "source": {
+         "state": 0,
+         "value": "4f173e16-658e-4746-b8f1-29375d7c437b"
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          true,
+          false
+         ],
+         "index": 0
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave button 5",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 5",
+        "note": {
+         "state": 0,
+         "value": 64
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Slave button 5 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 5 lamp",
+        "note": {
+         "state": 0,
+         "value": 64
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "muted": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        },
+        "source": {
+         "state": 0,
+         "value": "4f173e16-658e-4746-b8f1-29375d7c437b"
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4353,
+        "name": "Scene switch",
+        "use_preview": {
+         "state": 0,
+         "value": false
+        },
+        "scene": {
+         "state": 0,
+         "value": "dba9f985-43ca-4118-a997-322f06f266b5"
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Slave button 6",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 6",
+        "note": {
+         "state": 0,
+         "value": 65
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Slave button 6 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Slave button 6 lamp",
+        "note": {
+         "state": 0,
+         "value": 65
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4354,
+        "name": "Event Condition",
+        "live": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        },
+        "scene": {
+         "state": 0,
+         "value": "dba9f985-43ca-4118-a997-322f06f266b5"
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 513,
+        "name": "Recording status",
+        "record_state": {
+         "state": 4
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 1 -> scene 1",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 1",
+        "note": {
+         "state": 0,
+         "value": 36
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 1 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 1 lamp",
+        "note": {
+         "state": 0,
+         "value": 36
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 513,
+        "name": "Event Condition",
+        "record_state": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 641,
+        "name": "Pause status",
+        "pause_state": {
+         "state": 4
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 2 -> scene 2",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 2",
+        "note": {
+         "state": 0,
+         "value": 37
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 2 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 2 lamp",
+        "note": {
+         "state": 0,
+         "value": 37
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 641,
+        "name": "Event Condition",
+        "pause_state": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 1153,
+        "name": "Save Replay Buffer"
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 3 -> scene 3",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 3",
+        "note": {
+         "state": 0,
+         "value": 38
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 3 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 3 lamp",
+        "note": {
+         "state": 0,
+         "value": 38
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 1025,
+        "name": "Event Condition",
+        "repbuf_state": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 257,
+        "name": "Streaming status",
+        "stream_state": {
+         "state": 4
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 4 -> scene 4",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 4",
+        "note": {
+         "state": 0,
+         "value": 39
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 4 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 4 lamp",
+        "note": {
+         "state": 0,
+         "value": 39
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 257,
+        "name": "Event Condition",
+        "stream_state": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4353,
+        "name": "Scene switch",
+        "use_preview": {
+         "state": 0,
+         "value": false
+        },
+        "scene": {
+         "state": 0,
+         "value": "5a100cc6-b743-44d1-bbe2-0c08e0daf46a"
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 5 -> scene 5",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 5",
+        "note": {
+         "state": 0,
+         "value": 40
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 5 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 5 lamp",
+        "note": {
+         "state": 0,
+         "value": 40
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4354,
+        "name": "Event Condition",
+        "live": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        },
+        "scene": {
+         "state": 0,
+         "value": "5a100cc6-b743-44d1-bbe2-0c08e0daf46a"
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 6 -> scene 6",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 6",
+        "note": {
+         "state": 0,
+         "value": 41
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 6 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 6 lamp",
+        "note": {
+         "state": 0,
+         "value": 41
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 7 -> scene 7",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 7",
+        "note": {
+         "state": 0,
+         "value": 42
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 7 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 7 lamp",
+        "note": {
+         "state": 0,
+         "value": 42
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 8 -> scene 8",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 8",
+        "note": {
+         "state": 0,
+         "value": 43
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 8 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 8 lamp",
+        "note": {
+         "state": 0,
+         "value": 43
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 5633,
+        "name": "Hotkey",
+        "hotkey_group": {
+         "state": 0,
+         "value": "Frontend"
+        },
+        "hotkey": {
+         "state": 0,
+         "value": "Soundboard: 'AGHHHHHH!'"
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 9 -> scene 9",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 9",
+        "note": {
+         "state": 0,
+         "value": 44
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 9 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 9 lamp",
+        "note": {
+         "state": 0,
+         "value": 44
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 10 -> scene 10",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 10",
+        "note": {
+         "state": 0,
+         "value": 45
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 10 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 10 lamp",
+        "note": {
+         "state": 0,
+         "value": 45
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4354,
+        "name": "Event Condition",
+        "live": {
+         "index": 0,
+         "state": 1,
+         "values": [
+          false,
+          true
+         ]
+        },
+        "scene": {
+         "state": 0,
+         "value": "dba9f985-43ca-4118-a997-322f06f266b5"
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 11 -> scene 11",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 11",
+        "note": {
+         "state": 0,
+         "value": 46
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 11 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 11 lamp",
+        "note": {
+         "state": 0,
+         "value": 46
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 12 -> scene 12",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 12",
+        "note": {
+         "state": 0,
+         "value": 47
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 12 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 12 lamp",
+        "note": {
+         "state": 0,
+         "value": 47
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 13 -> scene 13",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 13",
+        "note": {
+         "state": 0,
+         "value": 48
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 13 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 13 lamp",
+        "note": {
+         "state": 0,
+         "value": 48
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 14 -> scene 14",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 14",
+        "note": {
+         "state": 0,
+         "value": 49
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 14 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 14 lamp",
+        "note": {
+         "state": 0,
+         "value": 49
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 15 -> scene 15",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 15",
+        "note": {
+         "state": 0,
+         "value": 50
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 15 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 15 lamp",
+        "note": {
+         "state": 0,
+         "value": 50
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     },
+     {
+      "actions": [
+       {
+        "id": 4609,
+        "name": "Untitled Action",
+        "scene": {
+         "state": 0,
+         "value": ""
+        },
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "visible": {
+         "state": 0,
+         "value": false
+        }
+       }
+      ],
+      "enabled": true,
+      "reset_mode": 0,
+      "type": 0,
+      "name": "Keypad 16 -> scene 16",
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 16",
+        "note": {
+         "state": 0,
+         "value": 51
+        },
+        "velocity": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ]
+     },
+     {
+      "name": "Keypad 16 lamp",
+      "enabled": true,
+      "type": 1,
+      "reset_mode": 0,
+      "messages": [
+       {
+        "channel": {
+         "state": 0,
+         "value": 1
+        },
+        "device": "RebellDeck v2",
+        "group": {
+         "state": 0,
+         "value": 1
+        },
+        "id": 16528,
+        "name": "Keypad 16 lamp",
+        "note": {
+         "state": 0,
+         "value": 51
+        },
+        "velocity": {
+         "state": 2,
+         "min": 0,
+         "max": 127,
+         "index": 0
+        },
+        "value": {
+         "state": 2,
+         "min": 1,
+         "max": 127,
+         "index": -1
+        }
+       }
+      ],
+      "actions": [
+       {
+        "id": 4866,
+        "name": "Event Condition",
+        "source": {
+         "state": 0,
+         "value": ""
+        },
+        "muted": {
+         "state": 1,
+         "values": [
+          false,
+          true
+         ],
+         "index": 0
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "devices": [
+   {
+    "active": 0,
+    "name": "Microsoft GS Wavetable Synth",
+    "thru": ""
+   },
+   {
+    "active": 3,
+    "name": "RebellDeck v2",
+    "thru": ""
+   }
+  ],
+  "file_version": 4,
+  "plugin_version": "v3.1.5",
+  "preferences": {
+   "api": 5,
+   "message_mode": 0
+  },
+  "savedate": "2026-01-01 00-00-00-000"
+ }
+}

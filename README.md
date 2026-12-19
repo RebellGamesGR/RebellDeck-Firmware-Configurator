@@ -259,6 +259,17 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.11
+
+Under the hood, no visible change: T1 of the v4 work — the golden vectors that keep the Rust port
+honest. A script runs the TypeScript mapping logic over every OBS action in the catalogue, every
+one of the 20 LED states, every control of the four shipped configurations, the importer over
+your real 50-binding profile, and both renderers over a bound configuration, and writes the
+results to `tests/fixtures/vectors/mapping-vectors.json` (125 KB, 37 actions, 128 decode cases).
+The Rust modules will assert against that same file; a test regenerates it on every run and
+fails when the committed copy no longer matches the code, so a changed rule always arrives as a
+deliberate diff. `npm run vectors` regenerates it.
+
 ## What's New in v3.0.0-beta.10
 
 U2, second part: a Get started checklist for new owners, and the keypad map shows what each key

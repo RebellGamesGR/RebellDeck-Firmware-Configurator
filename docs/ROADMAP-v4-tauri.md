@@ -210,6 +210,20 @@ the installer (packaged builds look for `resources/native/rebelldeck-midi.exe`, 
 
 Gate: every suite green, no behaviour change in Electron, `git diff` on the vectors is empty.
 
+**Progress (3.0.0-beta.11):** `scripts/export-mapping-vectors.mjs` (`npm run vectors`) bundles the
+TS reference with esbuild and writes `tests/fixtures/vectors/mapping-vectors.json`: per shipped
+config `controlMessages`, `controlRefs`, `controlLabels` and decode cases (note on 127, value 0,
+unknown note → null); every catalog action's label, sample target and `renderRequests` for
+0/64/127; all 20 `LED_STATES` with labels and required fields; `ledStateOf`/`ledTargetOf` cases
+including the legacy lamp ids; seven `normaliseObsMapping` cases; the owner's profile through
+`importObsMidiMgProfile` (mapping + report: 21/21/14/8/7); `renderBridgeConfig` and
+`buildObsProfile` of a bound dual_pico config (12 bridge bindings, 51 profile bindings).
+`tests/vectors.test.cjs` regenerates to a temp file and deep-compares with the committed copy
+(plus sanity checks: 37 actions, 20 LEDs, 28 controls on dual_pico, `Keypad 16`, 51 profile
+bindings). The direct-touch / preload-channel grep lives in `tests/ui-workspaces.test.cjs`
+instead of a separate `check-platform-surface.mjs`. Rust side: schema recorded in the Rust
+project's README; the Rust tests that consume it come with the mapping port (T2/T3).
+
 ### T2 — Tauri shell, Windows first (≈2–3)
 
 - Tauri v2 app in `tauri/`, same Vite renderer build. Commands for: `dialog:*`, `shell:*`,
