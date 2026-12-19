@@ -367,6 +367,28 @@ OBS WebSocket, Zoom 115%"; Import → 5,577-byte config in localStorage, bridge 
 feedback 14 controlled owner true, transport websocket remembered, zoom 115, OBS 33.0.3 connected,
 dialog gone on the next launch.
 
+**Build & Flash in the Tauri shell (2026-12-19):** `process_spawn` (pipes, stdin `input`,
+  stdout/stderr streamed as `process:stdout`/`:stderr`, CREATE_NO_WINDOW, {code,stdout,stderr}) and
+  `firmware_prepare_bundled` (copies resources/firmware to userData/bundled-firmware minus
+  __pycache__/.pio/*.pyc) replace the stubs. `scripts/stage-resources.mjs` stages generator, schema,
+  examples, contract/default-configs, firmware and the Windows python+PlatformIO runtime into
+  `src-tauri/resources/` (gitignored, short local paths — NSIS fails on the >260 char paths inside
+  the main repo's runtime; 43 MB → installer 15.57 MiB) and tauri.conf maps them to the same
+  top-level layout Electron's extraResources used (resource_dir/generator, /runtime, …). Three bugs
+  fixed while measuring the installed build: `fs_read_file` must be lossy UTF-8 like Node's
+  readFileSync('utf-8') (the renderer probes for the binary python.exe with readFile); Tauri's
+  `\\?\` verbatim resource_dir prefix must be stripped because the renderer's joinPath uses `/`
+  (verbatim paths reject forward slashes → ENOENT everywhere); `app_get_paths.platform` must use
+  Node spellings (`win32`/`darwin`) — "windows" made the renderer take the Linux branch and run
+  system python3, which lacks jsonschema ("jsonschema not installed"). Measured on the installed
+  beta.13 NSIS build (OBS 33.0.3, deck 2.8.1): status bar read "Configuration valid"; Build page
+  "Generate Headers Now" → "Headers generated at …/generated_headers_…" with all five headers on
+  disk (bundled python + generator, stdin config through process_spawn); "Use Bundled Firmware" →
+  userData/bundled-firmware with "Contract v2 matches — 19 features supported"; bundled python
+  -m platformio --version → PlatformIO Core 6.2.0. Not exercised: the actual PlatformIO compile +
+  upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
+  (update_state/check/download/install) are still the honest idle stubs.
+
 **App icon (2026-12-19):** replaced the old cyan list glyph with a control-surface icon — dark
 squircle, 2×2 keypad pads (top-left and bottom-right lit cyan→violet, the diagonal reading as a
 control mapped to its lamp) and one wide fader with a pale knob. Generated with Pillow at 1024
