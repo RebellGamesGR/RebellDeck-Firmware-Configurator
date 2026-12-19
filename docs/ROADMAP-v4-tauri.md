@@ -346,8 +346,32 @@ untouched. `/D=` is not honoured by the Tauri NSIS script — it always installs
 
 **Next in v4 — T4 remainder / T5:** migration from the Electron install (import config +
 settings, remove the old app — the two installers do not replace each other), the updater when
-CI resets 14/01/2027, Linux .deb/AppImage (needs a Linux toolchain: no Docker/WSL on the dev
-box → the Debian 12 box or CI; then the Debian run of the live table), macOS, optional MSI.
+Linux .deb/AppImage (no Docker/WSL on the Windows dev box → the Debian 12 box or a CI job),
+macOS, optional MSI. **Update (2026-12-19):** the repository is public again and GitHub Actions
+is running (every pushed commit is verified; the Linux AppImage/.deb are built by CI again), so
+the updater and the CI-built Linux/macOS Tauri bundles are unblocked.
+
+**Electron→Tauri migration (done, 2026-12-19):** `src-tauri/src/migration.rs` + commands
+`migration_check` / `migration_import` / `migration_dismiss`, renderer `MigrationDialog` +
+`platform.migration`. Reads the Electron profile read-only (`%APPDATA%\rebelldeck-configurator`,
+`~/.config/...`, `~/Library/Application Support/...`): obs-mapping.json, app-settings.json,
+ui-settings.json and the deck configuration from the Chromium localStorage LevelDB (a direct
+parser for the write-ahead .log: 32 KiB blocks, CRC/length/type headers, reassembled WriteBatch
+records, varint puts, localStorage value format byte 0=UTF-16LE / 1=Latin-1; raw JSON scan of
+compacted .ldb blocks as a last resort). One-shot dialog on a fresh Tauri profile: Import copies
+the mapping, fills the transport choice only where the Tauri settings are empty, copies the zoom,
+seeds localStorage and reloads; Start fresh writes a marker. The Tauri shell also loads
+`obs-mapping.json` at launch now (tray/`--hidden` start had an empty bridge before). Measured on
+the real Electron profile: dialog offered "RebellDeck_v2 (dual_pico), 24 OBS bindings, Transport
+OBS WebSocket, Zoom 115%"; Import → 5,577-byte config in localStorage, bridge 24 bindings,
+feedback 14 controlled owner true, transport websocket remembered, zoom 115, OBS 33.0.3 connected,
+dialog gone on the next launch.
+
+**App icon (2026-12-19):** replaced the old cyan list glyph with a control-surface icon — dark
+squircle, 2×2 keypad pads (top-left and bottom-right lit cyan→violet, the diagonal reading as a
+control mapped to its lamp) and one wide fader with a pale knob. Generated with Pillow at 1024
+(supersampled) into Electron `build-resources/icon.{png,ico}` and Tauri `icons/{32x32,128x128,
+128x128@2x,icon}.png + icon.ico`; tauri.conf.json lists the whole set.
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 
@@ -430,7 +454,7 @@ shells, chosen per platform at packaging time.
 | Installer size still ~60 MB because of python runtime | expectation | measured in §1; optionally slim the runtime later (separate decision) |
 | User data loss across the switch | config, mapping, settings | config JSON mirror written by a 3.x Electron release; import fallback; never parse LevelDB |
 | Regression while both shells exist | everything | one renderer source, one platform interface, one vector fixture set, the 30+ suites gate every commit |
-| GitHub Actions limit blocks CI (until 14 Jan 2027) | verification | all phases are locally verifiable on Windows + the Debian box; CI re-runs them when it returns; macOS waits for the runner |
+| GitHub Actions limit blocked CI (resolved: repo public since 2026-12-19, CI green again) | verification | all phases are locally verifiable on Windows + the Debian box; CI re-runs them when it returns; macOS waits for the runner |
 
 ---
 
@@ -596,7 +620,8 @@ reorganisation do not overlap in the same files.
    on both.
 6. **T4** — build/flash/live/device report on Tauri. Gate: flash both boards from the Tauri app.
 7. **U3** — WebKitGTK pass.
-8. **T5 → T6** — release plumbing, migration, default switch. **After 14 Jan 2027** for CI-backed
+8. **T5 → T6** — release plumbing, migration, default switch. CI is available again (repo public,
+   2026-12-19), so CI-backed Linux/macOS Tauri bundles and the updater can follow the migration.
    assets: tag v4.0.0-beta.1 from the tagged commit, Linux AppImage/deb, macOS dmg via C.
 
 Things to decide when we get there, not now: whether the updated Linux python runtime stays

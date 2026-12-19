@@ -34,6 +34,7 @@ import { applyPinPatch } from './lib/pin-table'
 import { PinEditorDialog } from './components/PinEditorDialog'
 import { DeckSettingsDialog } from './components/DeckSettingsDialog'
 import { FirstRunDialog } from './components/FirstRunDialog'
+import { MigrationDialog } from './components/MigrationDialog'
 import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
 import { ObsMappingEditor } from './components/ObsMappingEditor'
 import { ObsWorkspace } from './components/ObsWorkspace'
@@ -595,6 +596,7 @@ export default function App() {
   // value means an older preload without the transport group, and the first-run
   // question and the switch simply do not appear rather than throwing.
   const [transportInfo, setTransportInfo] = useState<TransportInfo | null>(null)
+  const [migrationInfo, setMigrationInfo] = useState<any | null>(null)
   const [showFirstRun, setShowFirstRun] = useState(false)
   const [showObsDiagnostics, setShowObsDiagnostics] = useState(false)
   // A2 — the live OBS snapshot gives the mapping editor its scene and source names
@@ -618,6 +620,20 @@ export default function App() {
       return () => { if (off) off() }
     } catch {
       /* preload without the obs group: no suggestions, nothing else changes */
+    }
+  }, [])
+
+  // v4 migration: the Tauri shell can read the Electron profile on this machine once;
+  // the dialog offers to import it (the Electron app itself answers available: false).
+  useEffect(() => {
+    try {
+      Promise.resolve(platform.migration?.check?.())
+        .then((info: any) => {
+          if (info && info.available && !info.alreadyHandled) setMigrationInfo(info)
+        })
+        .catch(() => {})
+    } catch {
+      /* older preload: no migration */
     }
   }, [])
 
@@ -2548,6 +2564,8 @@ export default function App() {
       />
 
       {showFirstRun && transportInfo ? <FirstRunDialog info={transportInfo} onConfirm={chooseTransport} /> : null}
+
+      {migrationInfo ? <MigrationDialog info={migrationInfo} onDone={() => setMigrationInfo(null)} /> : null}
 
       <ObsDiagnosticsDialog open={showObsDiagnostics} onClose={() => setShowObsDiagnostics(false)} transport={transportInfo} />
 

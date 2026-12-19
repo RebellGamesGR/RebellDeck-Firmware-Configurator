@@ -132,6 +132,12 @@ export const platform = {
     onNote: (callback: (note: { control: string; velocity: number; reason: string }) => void) =>
       isTauriShell() ? listen('feedback:note', callback) : bridge().feedback.onNote(callback),
   },
+  migration: {
+    /** v4: what the Electron profile on this machine holds, read-only. Tauri shell only. */
+    check: () => (isTauriShell() ? call('migration_check') : Promise.resolve({ available: false })),
+    import: () => (isTauriShell() ? call('migration_import') : Promise.resolve(null)),
+    dismiss: () => (isTauriShell() ? call('migration_dismiss') : Promise.resolve(null)),
+  },
   midi: {
     status: () => (isTauriShell() ? call('midi_status') : bridge().midi.status()),
     setNative: (enabled: boolean) => (isTauriShell() ? Promise.resolve({ nativeMidi: enabled }) : bridge().midi.setNative(enabled)),

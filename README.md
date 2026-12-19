@@ -259,6 +259,22 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.12
+
+- **A new app icon.** Two lit keypad pads and a fader — a control surface that matches what the app
+  configures, cyan to violet on a dark tile, readable down to the taskbar size. Both the Electron
+  and the Tauri build carry it.
+- **Bring your setup into the Tauri build.** On first start the Tauri app checks for the previous
+  app's profile on the same PC and offers to import it: the deck configuration, the OBS bindings,
+  the transport choice and the zoom — read directly from the old profile, never written to. The old
+  app is left untouched and can be uninstalled afterwards.
+- **v4 rewrite (Tauri + Rust) progress.** The OBS WebSocket client, the mapping, the WebSocket
+  bridge, the feedback engine and native MIDI now run in Rust inside the Tauri shell; its Windows
+  installer is 2.5 MB and is attached to this release as `RebellDeck-Configurator-Tauri-Setup-3.0.0-beta.12.exe`
+  for testing. The Electron build below stays the default until the v4 work is finished.
+- **Release notes / CI.** The repository is public, so every pushed commit is verified by GitHub
+  Actions again and this release carries the CI-built Linux AppImage and .deb.
+
 ## What's New in v3.0.0-beta.11
 
 Under the hood, no visible change: T1 of the v4 work — the golden vectors that keep the Rust port

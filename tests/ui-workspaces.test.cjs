@@ -197,6 +197,13 @@ async function main() {
   }
   assert.ok(platform.includes('!tauriGlobal()') || platform.includes('Boolean(tauriGlobal())'), 'hasShell knows both shells')
   assert.ok(/isTauriShell\(\)\s*\?[^:]+:\s*bridge\(\)/.test(platform), 'every method dispatches to Tauri or Electron')
+  // --- 7b. v4 migration dialog (Tauri shell only) ---------------------------------
+  const migrationDialog = fs.readFileSync(path.join(REN, 'components', 'MigrationDialog.tsx'), 'utf-8')
+  for (const pin of ['migration-dialog', 'migration-import', 'migration-dismiss', "localStorage.setItem('rebelldeck.config'", 'platform.migration.import()']) {
+    assert.ok(migrationDialog.includes(pin), `MigrationDialog pins ${pin}`)
+  }
+  assert.ok(platform.includes("call('migration_check')") && platform.includes("call('migration_import')") && platform.includes("call('migration_dismiss')"), 'the adapter wraps the three migration commands')
+  assert.ok(app.includes('MigrationDialog') && app.includes('platform.migration'), 'App asks for migration info and shows the dialog')
   const tauriMain = path.join(ROOT, '..', 'RebellDeck-Configurator Rust', 'src-tauri', 'src', 'main.rs')
   if (fs.existsSync(tauriMain)) {
     const rs = fs.readFileSync(tauriMain, 'utf-8')

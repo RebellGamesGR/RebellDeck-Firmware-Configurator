@@ -42,13 +42,24 @@ updater work, because the two installers currently do not replace each other.
 
 ## Not in this bundle yet
 
-- **Updater** — waiting for GitHub Actions (resets 14/01/2027). The plan stands: Tauri
-  updater plugin with signed manifest, SHA-256, previous-installer fallback after two failed
-  starts.
+- **Updater** — the repository is public again and GitHub Actions is green (2026-12-19), so
+  this is unblocked. The plan stands: Tauri updater plugin with a signed manifest, SHA-256,
+  previous-installer fallback after two failed starts.
 - **Code signing** — none on Windows (owner decision).
 - **Linux (.deb / AppImage)** — needs a Linux toolchain: no Docker and no WSL distro on this
-  box, so this is for the Debian 12 machine (build from source with `cargo` +
-  `npx @tauri-apps/cli@^2 build`) or for CI after the reset. The Debian 12 run of
-  `docs/LIVE-TABLE-v4.md` follows the first Linux build.
-- **macOS** — CI runner after the reset; the Hackintosh is a tester only.
+  box, so this is for a CI job (ubuntu-latest: webkit2gtk-4.1, gtk-3, librsvg2, patchelf,
+  libayatana-appindicator3, npm build of the renderer, then `npx @tauri-apps/cli build`) or the
+  Debian 12 machine from source. The Debian 12 run of `docs/LIVE-TABLE-v4.md` follows the first
+  Linux build.
+- **macOS** — CI runner (available again); the Hackintosh is a tester only.
 - **MSI (WiX)** — NSIS only for now; WiX can be added with `--bundles msi` when needed.
+
+## Update 2026-12-19 — repository public, release beta.12
+
+The repository is public again and GitHub Actions is running on every push (the earlier
+billing block is gone), so the release discipline is unchanged but the CI-built Linux pair is
+back. `v3.0.0-beta.12` ships the new icon and, as an extra asset for testing, the Windows Tauri
+NSIS installer (`RebellDeck-Configurator-Tauri-Setup-3.0.0-beta.12.exe`, 2.5 MB) beside the
+seven Electron assets. The Tauri build is still a beta to try, not the default. This version also
+brings the Electron→Tauri migration (see ROADMAP-v4) — first-run import of configuration, OBS
+bindings, transport and zoom from the old profile.
