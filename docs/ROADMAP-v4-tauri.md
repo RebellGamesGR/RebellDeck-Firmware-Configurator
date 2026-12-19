@@ -389,6 +389,23 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Hotfix v3.0.0-beta.18 — the CI-built Windows installer had a broken bundled Python (2026-12-19):**
+  owner's screenshot: "jsonschema not installed". Root cause: `.gitignore`'s `*.py[cod]`, `build/`
+  and `.vscode/` had kept 33 payload files of `configurator/build-resources/runtime/python` out
+  of git (every top-level `.pyd` incl. `_ctypes`/`unicodedata`/`_ssl`, pip's
+  `_internal/operations/build/*`, PlatformIO's `tpls/vscode/.vscode/*.tpl`) — present in the local
+  working tree (local builds fine) but absent in a fresh CI checkout, so the CI-staged runtime was
+  1482/1515 files and the embedded python could not import jsonschema (also `import attr` →
+  unicodedata). Fix: .gitignore negations `!configurator/build-resources/runtime/` + `/**` followed
+  by re-ignoring `runtime/**/__pycache__/` and `runtime/**/*.pyc`; the 33 files are committed
+  (`f7ad4e9`); `git archive` count = 1515 files / 24 .pyd. Verified: installing the CI beta.18
+  Setup (17,456,101 bytes vs beta.17's 16,371,083) gives 21 .pyd in runtime/python and `--selftest`
+  validation ok code 0 with the bundled python. Released v3.0.0-beta.18 (10 assets); the
+  tauri-latest.json asset on v3.0.0-beta.17 AND on v3.0.0-beta.12 now advertises beta.18 (URLs on
+  the beta.18 tag) — verified: installed beta.17 update_check → available 3.0.0-beta.18.
+  Lesson: a fresh-checkout resource count check belongs in CI (`stage-resources.mjs` could compare
+  against expected) — never trust "works locally" for ignored payload.
+
 **T6 — the default switch (2026-12-19), Tauri 3.0.0-beta.17:** the Tauri build is the app now.
   CI collects each platform's bundle into `v4/dist-tauri/` under its release name
   (`RebellDeck-Configurator-Setup-<v>.exe`, `…-<v>-x86_64.AppImage/.deb`, `…-<v>-aarch64.dmg`,
