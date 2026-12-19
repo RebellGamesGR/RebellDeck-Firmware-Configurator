@@ -92,6 +92,25 @@ contextBridge.exposeInMainWorld('electron', {
       }
     },
   },
+  // T0 — the native MIDI service (the deck without Web MIDI). lib/midi.ts is the only caller;
+  // the service itself is the Rust sidecar with a JSON-lines protocol.
+  midi: {
+    status: () => ipcRenderer.invoke('midi:status'),
+    setNative: (enabled: boolean) => ipcRenderer.invoke('midi:setNative', enabled),
+    ports: () => ipcRenderer.invoke('midi:ports'),
+    listen: () => ipcRenderer.invoke('midi:listen'),
+    stop: () => ipcRenderer.invoke('midi:stop'),
+    send: (kind: 'note' | 'cc', channel: number, number: number, value: number) => ipcRenderer.invoke('midi:send', kind, channel, number, value),
+    sysex: (bytes: number[]) => ipcRenderer.invoke('midi:sysex', bytes),
+    identity: (timeoutMs?: number) => ipcRenderer.invoke('midi:identity', timeoutMs),
+    onEvent: (callback: (event: any) => void) => {
+      const listener = (_e: unknown, event: any) => callback(event)
+      ipcRenderer.on('midi:event', listener)
+      return () => {
+        ipcRenderer.removeListener('midi:event', listener)
+      }
+    },
+  },
   obs: {
     status: () => ipcRenderer.invoke('obs:status'),
     refresh: () => ipcRenderer.invoke('obs:refresh'),
@@ -106,6 +125,12 @@ contextBridge.exposeInMainWorld('electron', {
     },
   },
 })
+
+export interface MidiPortInfo {
+  name: string
+  connected: boolean
+  deck: boolean
+}
 
 export type UpdateState =
   | { status: 'idle' }
@@ -189,6 +214,17 @@ declare global {
       feedback: {
         status: () => Promise<FeedbackStatus | null>
         onNote: (callback: (note: { control: string; velocity: number; reason: string }) => void) => () => void
+      }
+      midi: {
+        status: () => Promise<{ available: boolean; exe: string | null; running: boolean; nativeMidi: boolean; lastError: string | null }>
+        setNative: (enabled: boolean) => Promise<{ nativeMidi: boolean }>
+        ports: () => Promise<{ ok: boolean; error?: string; ports?: { inputs: MidiPortInfo[]; outputs: MidiPortInfo[] } }>
+        listen: () => Promise<{ ok: boolean; error?: string; listening?: boolean }>
+        stop: () => Promise<{ ok: boolean; error?: string }>
+        send: (kind: 'note' | 'cc', channel: number, number: number, value: number) => Promise<{ ok: boolean; error?: string }>
+        sysex: (bytes: number[]) => Promise<{ ok: boolean; error?: string }>
+        identity: (timeoutMs?: number) => Promise<{ ok: boolean; error?: string; device?: string; report?: { firmware: string; contract: number; revision: number; revisionHex: string; features: string[]; missing: string[] } }>
+        onEvent: (callback: (event: { event: 'message'; kind: 'note' | 'cc'; channel: number; number: number; value: number; raw: number[] } | { event: 'sysex'; bytes: number[] }) => void) => () => void
       }
     }
   }

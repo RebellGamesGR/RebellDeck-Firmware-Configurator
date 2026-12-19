@@ -17,6 +17,7 @@ import type { ObsSnapshot } from '../shared/obs-transport'
 import { ObsService } from './obs-service'
 import { ObsBridge } from './obs-bridge'
 import { ObsFeedback } from './obs-feedback'
+import { NativeMidi, readNativeMidiSetting, writeNativeMidiSetting } from './midi-native'
 import { normaliseObsMapping, type ObsMapping } from '../shared/obs-mapping'
 import { autoUpdater } from 'electron-updater'
 
@@ -200,6 +201,8 @@ function applyZoom(percent: unknown, persist = true): number {
 }
 
 let mainWindow: BrowserWindow | null = null
+// T0 — the native MIDI sidecar (ports, listen, send, sysex, identity); asked for by lib/midi.ts
+let nativeMidi: NativeMidi | null = null
 
 function createWindow(showOnReady = true) {
   mainWindow = new BrowserWindow({
@@ -510,6 +513,7 @@ if (!app.requestSingleInstanceLock()) {
 
 app.on('before-quit', () => {
   isQuitting = true
+  nativeMidi?.dispose()
 })
 
 app.whenReady().then(() => {
@@ -527,6 +531,11 @@ app.whenReady().then(() => {
   existingInstallMarkerName = existingInstallMarker()
   existingInstall = existingInstallMarkerName !== null
   transportSettings = readAppSettings()
+  // T0 — the native MIDI sidecar; started lazily on the first midi:* call.
+  nativeMidi = new NativeMidi()
+  nativeMidi.onEvent((event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('midi:event', event)
+  })
   obsService = new ObsService({ log: (line) => console.log(line) })
   obsFeedback = new ObsFeedback({
     send: (requestType, requestData) => (obsService ? obsService.send(requestType, requestData) : Promise.resolve({ ok: false, code: -1, comment: 'no OBS service', data: null })),
@@ -874,3 +883,18 @@ ipcMain.handle('bridge:deck', async (_, control, value) => {
 })
 
 ipcMain.handle('bridge:status', () => (obsBridge ? obsBridge.getStatus() : null))
+
+// ---- T0: native MIDI (the deck without Web MIDI) -------------------------------------------
+// Every call answers { ok, ... }; a missing sidecar is an answer, not a crash. The renderer's
+// lib/midi.ts is the only caller. `midi:event` carries what the deck sends while listening.
+ipcMain.handle('midi:status', () => (nativeMidi ? nativeMidi.status() : { available: false, exe: null, running: false, nativeMidi: false, lastError: 'not ready' }))
+ipcMain.handle('midi:setNative', (_, enabled) => {
+  writeNativeMidiSetting(enabled === true)
+  return { nativeMidi: readNativeMidiSetting() }
+})
+ipcMain.handle('midi:ports', () => (nativeMidi ? nativeMidi.ports() : { ok: false, error: 'not ready' }))
+ipcMain.handle('midi:listen', () => (nativeMidi ? nativeMidi.listen() : { ok: false, error: 'not ready' }))
+ipcMain.handle('midi:stop', () => (nativeMidi ? nativeMidi.stop() : { ok: false, error: 'not ready' }))
+ipcMain.handle('midi:send', (_, kind, channel, number, value) => (nativeMidi ? nativeMidi.send(kind, channel, number, value) : { ok: false, error: 'not ready' }))
+ipcMain.handle('midi:sysex', (_, bytes) => (nativeMidi ? nativeMidi.sysex(bytes) : { ok: false, error: 'not ready' }))
+ipcMain.handle('midi:identity', (_, timeoutMs) => (nativeMidi ? nativeMidi.identity(timeoutMs) : { ok: false, error: 'not ready' }))

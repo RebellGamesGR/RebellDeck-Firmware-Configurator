@@ -259,6 +259,15 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.6
+
+Under the hood, the first piece of the v4 work: the deck's MIDI can now be carried by a native
+service instead of the page (the Rust `rebelldeck-midi` sidecar), selected by a setting that is
+off by default — nothing changes on screen or in behaviour for anyone who does not turn it on.
+It exists because Linux's WebKitGTK has no Web MIDI, which the Tauri shell needs, and it is
+already measured against the real deck: ports listed, identity read (firmware, contract,
+revision, features), notes and SysEx received, LED notes sent.
+
 ## What's New in v3.0.0-beta.5
 
 A4: an obs-midi-mg profile can now be imported into the mapping, edited once and rendered back

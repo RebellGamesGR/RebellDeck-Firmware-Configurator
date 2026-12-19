@@ -179,9 +179,23 @@ CC report); the identity parser is a port of `device-report.ts` with the same ve
 output "RebellDeck v2"; `identity` answered `{firmware 2.8.1, contract 2, revision 0x0A89B2A4,
 9/9 features}`; `listen` produced 88 channel messages and 8 SysEx in 7.5 s (the 2-second announce
 with the compact CC report over CC 0x3F/0x40); `send note 60 value 127` turned the deck's telemetry
-to `leds=000001` and `value 0` back to `leds=000000`. **Left in T0:** spawn it from Electron main
-(`midi:*` IPC group), `lib/midi.ts` adapter with the `nativeMidi` setting off by default, the
-fake-deck protocol test, and the A2/A3 comparison table.
+to `leds=000001` and `value 0` back to `leds=000000`. **Done in 3.0.0-beta.6:** Electron main spawns it (`main/midi-native.ts`; `midi:status`,
+`midi:setNative`, `midi:ports`, `midi:listen`, `midi:stop`, `midi:send`, `midi:sysex`,
+`midi:identity` in `index.ts`, events on `midi:event`); `lib/midi.ts` is the renderer's one door
+(`chooseMidiSource`, `openMidiInput`, `openMidiOutput`), used by `deck-input.ts` and
+`deck-output.ts`; the `nativeMidi` flag lives in `app-settings.json` and is off unless true;
+`tests/midi-native.test.cjs` fakes `window.electron.midi` for the adapter and smoke-tests the
+real binary when it is built. Live on the dev build: the sidecar started from the app
+(`…/RebellDeck-Configurator Rust/target/release/rebelldeck-midi.exe`), `midi.identity` answered
+firmware 2.8.1, and the full feedback chain ran through it — Music mute in OBS → main
+`feedback: button.4 on` → renderer → `lib/midi.ts` → sidecar `send note 0 64 127` → deck
+telemetry `leds=010000`, then back to `000000` on unmute.
+
+**Left in T0:** the A2/A3 comparison table for the *input* path with physical key presses (the
+sidecar's listen was running and receiving the deck's telemetry; no key was pressed by hand),
+`device-report.ts`/`live-view.ts`/`pin-table.ts`/`deck-settings.ts`/`obs-colours-read.ts` still
+use Web MIDI directly (they move onto `lib/midi.ts` in T4), and the sidecar is not yet shipped in
+the installer (packaged builds look for `resources/native/rebelldeck-midi.exe`, staged then).
 
 ### T1 — Contract freeze and the platform adapter (≈0.5–1)
 
