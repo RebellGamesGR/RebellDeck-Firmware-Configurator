@@ -898,14 +898,20 @@ fn selftest_block(report: &Value) -> String {
 async fn run_selftest(app: AppHandle, out: Option<String>) {
     use std::time::{Duration, Instant};
     let obs = app.state::<Arc<obs::ObsService>>().inner().clone();
-    // wait up to 20 s for the OBS session (it reconnects on its own)
+    // Wait up to 20 s for the OBS session (it reconnects on its own). "connected" is set
+    // the moment Identify is answered, before the first fetch (GetVersion, scenes, sources)
+    // has returned — on a slow box the report used to be written in that gap with every
+    // field null (seen on the Debian VM), so also wait for the version to be filled in.
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(20) {
-        if obs.snapshot()["connection"]["phase"] == "connected" {
+        let snap = obs.snapshot();
+        if snap["connection"]["phase"] == "connected" && !snap["obs"]["version"].is_null() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
+    // Give the first subscription events (program scene) a moment to land.
+    tokio::time::sleep(Duration::from_millis(500)).await;
     let os = obs.snapshot();
     let obs_report = json!({
         "phase": os["connection"]["phase"],
