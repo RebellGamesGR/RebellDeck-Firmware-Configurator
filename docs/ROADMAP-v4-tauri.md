@@ -1,7 +1,7 @@
 # RebellDeck v4 — Tauri migration and a re-organised UI
 
 Status: **in progress.** Written 2026-12-19 against the tree at `v3.0.0-beta.5` (`553dba4`).
-T0's Rust sidecar exists and is measured on the real deck (see T0 below). The Rust project lives in
+T0, T1 and the first slice of T2 (the Tauri shell: window, commands, tray, single-instance, autostart, transport/zoom settings — stub placeholders for OBS/bridge/MIDI until the next slice) are in. The Rust project lives in
 `C:/Users/agali/Documents/AI Projects/RebellDeck-Configurator Rust` (its own git repo, `main`),
 not inside this one. This is the successor to the "Parked: the Tauri migration" note in
 `docs/ROADMAP-v3.md`; A is now done, so the migration's precondition is settled.
@@ -239,6 +239,31 @@ project's README; the Rust tests that consume it come with the mapping port (T2/
 Gate, measured live: tray reports "OBS connected · 33.0.3 · WebSocket bridge"; scenes/sources/
 151 request types match the Electron numbers exactly; config and mapping files load in the same
 places; window hides on WM_CLOSE and keeps working; second launch re-shows the window.
+
+**Progress (first slice, after 3.0.0-beta.11):** `src-tauri/` in the Rust project (Tauri v2,
+workspace member `rebelldeck-configurator`): `tauri.conf.json` (frontendDist `../ui` = the renderer
+build, `withGlobalTauri`, window hidden until setup), `main.rs` with commands `app_get_paths`,
+`app_get_autostart`, `app_set_autostart` (reg.exe, quoted `"<exe>" --hidden`), `app_tray_info`,
+`app_hide_to_tray`, `fs_read_file`, `fs_write_file`, `dialog_open_file`, `dialog_save_file`
+(tauri-plugin-dialog), `shell_open_external` (tauri-plugin-opener), `transport_get`,
+`transport_set` (+ `transport:changed` event), `ui_get_zoom`, `ui_set_zoom` (CSS zoom + `ui:settings.json`),
+and honest placeholders for obs/bridge/feedback/update/process/firmware/midi that answer
+`null` / `{ok:false,error:"not ported yet"}` instead of pretending. Tray (Open /
+
+Quit), close hides (`api.prevent_close()`), `tauri-plugin-single-instance` re-shows the window,
+`--hidden` skips showing. `platform.ts` now has the Tauri branch (`isTauriShell`, `call(cmd)`,
+`listen(name)` via `window.__TAURI__.core.invoke` / `.event.listen`; Electron path untouched).
+Built with `cargo build -p rebelldeck-configurator` (15 MB debug exe) and run with
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9227`; via CDP: title
+"RebellDeck Configurator", `window.__TAURI__` present, `app_get_paths` → userData
+`%APPDATA%/com.rebelldeck.configurator`, version 3.0.0-beta.11, platform "windows";
+`transport_get` → `{transport:null, effective:null, existingInstall:false}`; `transport_set`
+websocket/true answered `{effective:"websocket", remembered:true}` and wrote app-settings.json;
+the renderer rendered the full UI (workspaces Deck/Controls/OBS/Build, checklist, first-run
+question). `ui-workspaces.test.cjs` section 7 pins the Tauri branch and checks every invoked
+command exists in main.rs when the sibling repo is present (skipped in CI).
+**Next in T2:** the OBS client in Rust (protocol/auth/client/service) against the golden vectors
+and live OBS 33.0.3; then bridge + feedback in Rust (T3).
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 

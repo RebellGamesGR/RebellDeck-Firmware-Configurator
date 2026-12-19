@@ -191,6 +191,24 @@ async function main() {
   assert.ok(keypadMapSource.includes('actionLabel') && keypadMap.includes('actionSpec'), 'and renders the action label')
   assert.ok(keypadMapSource.includes('data-testid={`key-${') && keypadMap.includes('-action`}'), 'with a test id per key')
 
+  // --- 7. T2 — the adapter's Tauri branch ---------------------------------------------
+  for (const pin of ['__TAURI__', 'isTauriShell', 'export function hasShell', "listen('obs:status'", "listen('transport:changed'", "listen('feedback:note'", "listen('midi:event'", "call('app_get_paths')", "call('transport_set', { mode, remember })", "call('dialog_open_file', { options })", "call('fs_read_file', { path: filePath })", "call('ui_set_zoom', { percent })"]) {
+    assert.ok(platform.includes(pin), `platform carries ${pin}`)
+  }
+  assert.ok(platform.includes('!tauriGlobal()') || platform.includes('Boolean(tauriGlobal())'), 'hasShell knows both shells')
+  assert.ok(/isTauriShell\(\)\s*\?[^:]+:\s*bridge\(\)/.test(platform), 'every method dispatches to Tauri or Electron')
+  const tauriMain = path.join(ROOT, '..', 'RebellDeck-Configurator Rust', 'src-tauri', 'src', 'main.rs')
+  if (fs.existsSync(tauriMain)) {
+    const rs = fs.readFileSync(tauriMain, 'utf-8')
+    const commands = [...platform.matchAll(/call\('([a-z_]+)'/g)].map((m) => m[1])
+    assert.ok(commands.length >= 20, `the adapter invokes the Tauri commands (${commands.length})`)
+    for (const cmd of new Set(commands)) {
+      assert.ok(rs.includes(`fn ${cmd}(`), `src-tauri/src/main.rs implements ${cmd}`)
+    }
+    assert.ok(rs.includes('tauri_plugin_single_instance') && rs.includes('api.prevent_close()'), 'tray hide on close + single instance are wired')
+    assert.ok(rs.includes('WIN_RUN_KEY') && rs.includes('--hidden'), 'autostart writes the quoted Run value with --hidden')
+  }
+
   console.log('UI-WORKSPACES TEST: PASS')
 }
 
