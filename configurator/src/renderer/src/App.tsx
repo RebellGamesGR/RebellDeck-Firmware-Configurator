@@ -515,37 +515,62 @@ const joinPath = (...parts: string[]) => parts.join('/').replace(/\/{2,}/g, '/')
 // a second copy of the world.
 const bundledPython = (paths: { resources: string }) => joinPath(paths.resources, 'runtime', 'python', 'python.exe')
 
-// PlatformIO itself. Windows has it inside the installer. Linux and macOS get a private
-// environment under the app's data folder on first use: it keeps pip out of the system
-// Python, needs no root, and survives reinstalling the app.
+// The firmware toolchain. Windows ships it inside the installer (Python + PlatformIO +
+// jsonschema in one runtime). Linux and macOS get a private environment under the app's
+// data folder on first use: it keeps pip out of the system Python, needs no root, and
+// survives reinstalling the app. It holds PlatformIO *and* jsonschema — the generator
+// validates with jsonschema, and a stock Debian python3 does not have it — so the live
+// validation, header generation and PlatformIO all run with this one interpreter.
+let toolchainPromise: Promise<string> | null = null
+
+async function ensureToolchain(
+  paths: { resources: string; userData: string; platform?: string },
+  say: (text: string) => void,
+): Promise<string> {
+  if (paths.platform === 'win32') {
+    const exe = bundledPython(paths)
+    const bundled = ((await platform.fs.readFile(exe)) as any)?.success
+    return bundled ? exe : 'python'
+  }
+  const venv = joinPath(paths.userData, 'toolchain')
+  const venvPython = joinPath(venv, 'bin', 'python3')
+  const marker = joinPath(venv, 'toolchain.ready')
+  const ready = ((await platform.fs.readFile(marker)) as any)?.success && ((await platform.fs.readFile(venvPython)) as any)?.success
+  if (ready) return venvPython
+  if (!toolchainPromise) {
+    toolchainPromise = (async () => {
+      say('Preparing the firmware toolchain (first run, this takes a minute)...')
+      const make = await platform.process.spawn(systemPython, ['-m', 'venv', venv])
+      if (make.code !== 0) {
+        throw new Error(
+          'python3 with venv support is required. On Debian or Ubuntu: sudo apt install python3 python3-venv',
+        )
+      }
+      say('Installing PlatformIO and jsonschema into that environment...')
+      const pip = await platform.process.spawn(venvPython, ['-m', 'pip', 'install', '--upgrade', 'platformio', 'jsonschema'])
+      if (pip.code !== 0) throw new Error(`Could not install the firmware toolchain: ${pip.stderr || pip.stdout}`)
+      await platform.fs.writeFile(marker, new Date().toISOString())
+      say('✓ Firmware toolchain installed')
+      return venvPython
+    })().finally(() => {
+      toolchainPromise = null
+    })
+  }
+  return toolchainPromise
+}
+
+// PlatformIO itself, through that toolchain.
 async function resolvePlatformIO(
   paths: { resources: string; userData: string; platform?: string },
   say: (text: string) => void,
 ): Promise<{ cmd: string; args: string[] }> {
+  const python = await ensureToolchain(paths, say)
   if (paths.platform === 'win32') {
     const exe = bundledPython(paths)
     const bundled = ((await platform.fs.readFile(exe)) as any)?.success
     return bundled ? { cmd: exe, args: ['-m', 'platformio'] } : { cmd: 'pio', args: [] }
   }
-
-  const venv = joinPath(paths.userData, 'toolchain')
-  const venvPython = joinPath(venv, 'bin', 'python3')
-  const ready = ((await platform.fs.readFile(venvPython)) as any)?.success
-  if (!ready) {
-    say('Preparing the firmware toolchain (first run, this takes a minute)...')
-    const make = await platform.process.spawn(systemPython, ['-m', 'venv', venv])
-    if (make.code !== 0) {
-      throw new Error(
-        'python3 with venv support is required to build firmware. On Debian or Ubuntu: ' +
-        'sudo apt install python3 python3-venv',
-      )
-    }
-    say('Installing PlatformIO into that environment...')
-    const pip = await platform.process.spawn(venvPython, ['-m', 'pip', 'install', '--upgrade', 'platformio'])
-    if (pip.code !== 0) throw new Error(`Could not install PlatformIO: ${pip.stderr || pip.stdout}`)
-    say('✓ PlatformIO installed')
-  }
-  return { cmd: venvPython, args: ['-m', 'platformio'] }
+  return { cmd: python, args: ['-m', 'platformio'] }
 }
 const systemPython = 'python3'
 
@@ -1021,9 +1046,7 @@ export default function App() {
           setValidation({ status: 'unavailable', message: `no generator at ${generatorPath}` })
           return
         }
-        const pythonExe = bundledPython(paths)
-        const bundled = (await platform.fs.readFile(pythonExe) as any)?.success
-        const generatorPython = paths.platform === 'win32' ? (bundled ? pythonExe : 'python') : systemPython
+        const generatorPython = await ensureToolchain(paths, () => {})
         const res = await platform.process.spawn(
           generatorPython,
           [generatorPath, '--config', '-', '--validate-only'],
@@ -1095,9 +1118,7 @@ export default function App() {
     try {
       const paths = await platform.app.getPaths()
       const generatorPath = joinPath(paths.resources, 'generator', 'cli.py')
-      const pythonExe = bundledPython(paths)
-      const pythonCheck = await platform.fs.readFile(pythonExe)
-      const pythonCmd = paths.platform === 'win32' ? (pythonCheck.success ? pythonExe : 'python') : systemPython
+      const pythonCmd = await ensureToolchain(paths, (line) => setBuildOutput(line))
       const outDir = joinPath(paths.userData, `generated_headers_${Date.now()}`)
 
       const result = await platform.process.spawn(pythonCmd, [generatorPath, '--config', '-', '--out', outDir], {
@@ -1241,9 +1262,7 @@ export default function App() {
       }
 
       setRecoveryOutput('Generating headers from the shipped configuration...')
-      const pythonExe = bundledPython(paths)
-      const pythonCheck = await platform.fs.readFile(pythonExe)
-      const pythonCmd = (pythonCheck as any).success ? pythonExe : 'python'
+      const pythonCmd = await ensureToolchain(paths, (line) => setRecoveryOutput(line))
       const outDir = joinPath(paths.userData, `generated_headers_recovery_${Date.now()}`)
       const result = await platform.process.spawn(
         pythonCmd,

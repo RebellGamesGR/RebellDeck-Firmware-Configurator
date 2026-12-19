@@ -942,10 +942,21 @@ async fn run_selftest(app: AppHandle, out: Option<String>) {
     let generator = join(&["generator", "cli.py"]);
     let config = join(&["contract", "default-configs", "dual_pico.json"]);
     let bundled_python = join(&["runtime", "python", "python.exe"]);
+    // Linux/macOS: the private toolchain venv (PlatformIO + jsonschema) when it exists,
+    // else the system python3 — the same choice the renderer's ensureToolchain makes.
+    let venv_python = {
+        let mut path = data_dir(&app);
+        path.push("toolchain");
+        path.push("bin");
+        path.push("python3");
+        path.to_string_lossy().to_string()
+    };
     let python = if cfg!(windows) && std::path::Path::new(&bundled_python).exists() {
         bundled_python
     } else if cfg!(windows) {
         "python".to_string()
+    } else if std::path::Path::new(&venv_python).exists() {
+        venv_python
     } else {
         "python3".to_string()
     };
