@@ -204,7 +204,8 @@ async function main() {
   }
   assert.ok(platform.includes("call('migration_check')") && platform.includes("call('migration_import')") && platform.includes("call('migration_dismiss')"), 'the adapter wraps the three migration commands')
   assert.ok(app.includes('MigrationDialog') && app.includes('platform.migration'), 'App asks for migration info and shows the dialog')
-  const tauriMain = path.join(ROOT, '..', 'RebellDeck-Configurator Rust', 'src-tauri', 'src', 'main.rs')
+  // v4 lives in-repo since the CI integration; the sibling checkout is the old layout
+  const tauriMain = [path.join(ROOT, 'v4', 'src-tauri', 'src', 'main.rs'), path.join(ROOT, '..', 'RebellDeck-Configurator Rust', 'src-tauri', 'src', 'main.rs')].find((p) => fs.existsSync(p))
   if (fs.existsSync(tauriMain)) {
     const rs = fs.readFileSync(tauriMain, 'utf-8')
     const commands = [...platform.matchAll(/call\('([a-z_]+)'/g)].map((m) => m[1])

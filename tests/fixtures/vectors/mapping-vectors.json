@@ -2447,13 +2447,13 @@
     },
     {
      "key": "min",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     },
     {
      "key": "max",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     }
@@ -2658,13 +2658,13 @@
     },
     {
      "key": "min",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     },
     {
      "key": "max",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     }
@@ -2818,13 +2818,13 @@
     },
     {
      "key": "min",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     },
     {
      "key": "max",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     }
@@ -2916,13 +2916,13 @@
     },
     {
      "key": "min",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     },
     {
      "key": "max",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     }
@@ -3086,13 +3086,13 @@
     },
     {
      "key": "min",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     },
     {
      "key": "max",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     }
@@ -3404,13 +3404,13 @@
     },
     {
      "key": "min",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     },
     {
      "key": "max",
-     "required": true,
+     "required": false,
      "kind": "number",
      "choices": []
     }

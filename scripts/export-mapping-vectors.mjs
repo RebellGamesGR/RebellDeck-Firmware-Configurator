@@ -143,7 +143,8 @@ async function main() {
       thing: spec.thing,
       wsRequest: spec.wsRequest,
       range: spec.range || null,
-      fields: (spec.fields || []).map((f) => ({ key: f.key, required: f.required !== false, kind: f.kind, choices: (f.choices || []).map((c) => c.value) })),
+      // required means truthy, exactly what incompleteFields' requiredFields() filters on
+      fields: (spec.fields || []).map((f) => ({ key: f.key, required: Boolean(f.required), kind: f.kind, choices: (f.choices || []).map((c) => c.value) })),
       target,
       requests,
     }

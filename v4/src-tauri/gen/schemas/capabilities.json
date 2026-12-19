@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default capability for the main window: core commands and events only; the app's own commands need no permission.","local":true,"windows":["main"],"permissions":["core:default","updater:default"]}}

@@ -1,0 +1,8 @@
+target/
+*.pdb
+
+# staged bundle resources (scripts/stage-resources.mjs)
+src-tauri/resources/
+
+# updater signing key (never commit; CI uses a secret)
+keys/

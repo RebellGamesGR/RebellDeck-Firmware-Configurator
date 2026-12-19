@@ -173,3 +173,137 @@ jobs:
 
       - name: Swap in generated headers and compile
         run: python scripts/check_contract.py --compile --firmware firmware
+
+  # ---- v4 (Tauri + Rust) bundles ----------------------------------------------------------
+  # The v4 shell lives in v4/ inside this repo. Its renderer is the same configurator build;
+  # the firmware project, generator, schema and default configs are staged into
+  # v4/src-tauri/resources by v4/scripts/stage-resources.mjs (Windows also carries the
+  # bundled Python + PlatformIO runtime). Installers are signed for the updater with the
+  # repository secret TAURI_SIGNING_PRIVATE_KEY (minisign key in v4/keys locally, never
+  # committed) so the .sig and tauri-latest.json feed come out of the same workflow.
+  tauri-windows:
+    name: Tauri Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: configurator/package-lock.json
+      - run: npm ci
+        working-directory: configurator
+      - run: npm run build
+        working-directory: configurator
+      - run: node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs
+        working-directory: configurator
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: v4 -> target
+      - name: Stage the Tauri bundle resources
+        run: node v4/scripts/stage-resources.mjs
+      - name: Rust suites (mapping vs golden vectors, bridge, feedback, migration, MIDI)
+        run: cargo test --manifest-path v4/Cargo.toml
+      - name: Build the NSIS installer (signed)
+        working-directory: v4
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npx --yes @tauri-apps/cli@^2 build --bundles nsis
+      - name: Name the asset and write the update feed
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./v4/src-tauri/tauri.conf.json').version")
+          NSIS=v4/target/release/bundle/nsis
+          cp "$NSIS/RebellDeck Configurator_${VERSION}_x64-setup.exe" "$NSIS/RebellDeck-Configurator-Tauri-Setup-${VERSION}.exe"
+          cp "$NSIS/RebellDeck Configurator_${VERSION}_x64-setup.exe.sig" "$NSIS/RebellDeck-Configurator-Tauri-Setup-${VERSION}.exe.sig"
+          node v4/scripts/make-feed.mjs "$NSIS/RebellDeck-Configurator-Tauri-Setup-${VERSION}.exe" "$VERSION" "${GITHUB_REF_NAME}" windows-x86_64 --out v4/tauri-latest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-windows
+          path: |
+            v4/target/release/bundle/nsis/RebellDeck-Configurator-Tauri-Setup-*.exe
+            v4/target/release/bundle/nsis/RebellDeck-Configurator-Tauri-Setup-*.exe.sig
+            v4/tauri-latest.json
+          if-no-files-found: error
+
+  tauri-linux:
+    name: Tauri Linux bundles
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: configurator/package-lock.json
+      - run: npm ci
+        working-directory: configurator
+      - run: npm run build
+        working-directory: configurator
+      - run: node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs
+        working-directory: configurator
+      - name: Tauri's Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf libayatana-appindicator3-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: v4 -> target
+      - name: Stage the Tauri bundle resources (no Windows runtime on Linux)
+        run: node v4/scripts/stage-resources.mjs
+      - name: Rust suites
+        run: cargo test --manifest-path v4/Cargo.toml
+      - name: Build the .deb and AppImage
+        working-directory: v4
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npx --yes @tauri-apps/cli@^2 build --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-linux
+          path: |
+            v4/target/release/bundle/deb/*.deb
+            v4/target/release/bundle/appimage/*.AppImage
+            v4/target/release/bundle/appimage/*.sig
+            v4/target/release/bundle/deb/*.sig
+          if-no-files-found: error
+
+  tauri-macos:
+    name: Tauri macOS bundle
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: configurator/package-lock.json
+      - run: npm ci
+        working-directory: configurator
+      - run: npm run build
+        working-directory: configurator
+      - run: node scripts/export-defaults.mjs && node scripts/stage-firmware.mjs
+        working-directory: configurator
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: v4 -> target
+      - name: Stage the Tauri bundle resources (no Windows runtime on macOS)
+        run: node v4/scripts/stage-resources.mjs
+      - name: Rust suites
+        run: cargo test --manifest-path v4/Cargo.toml
+      - name: Build the .app and .dmg
+        working-directory: v4
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npx --yes @tauri-apps/cli@^2 build --bundles app,dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-macos
+          path: |
+            v4/target/release/bundle/dmg/*.dmg
+            v4/target/release/bundle/macos/*.sig
+            v4/target/release/bundle/macos/*.tar.gz
+          if-no-files-found: error

@@ -389,6 +389,23 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**v4 folded into the repository + CI (2026-12-19):** the separate Rust project moved to `v4/`
+  (history stayed in the old local repo; `target/`, `keys/`, `src-tauri/resources/` gitignored);
+  `frontendDist` now points at `../configurator/out/renderer` (no `ui/` copy), staged resources
+  script + mapping tests use in-repo paths (`../../tests/fixtures/vectors/…`, `../../contract/…`).
+  Found while moving: the Rust vector tests had been silently *skipped* before because the old
+  sibling-relative path was one level too high — `vectors_path()` now asserts the file exists; and
+  the exporter wrote `required: f.required !== false` for fields where TS uses truthiness, so
+  `min`/`max` were wrongly marked required (36 of 37 actions rendered before; fixed to
+  `Boolean(f.required)`, vectors regenerated, all 13 Rust tests pass against them).
+  Platform overrides `tauri.linux.conf.json` / `tauri.macos.conf.json` drop the Windows runtime
+  resource (and macOS adds `icons/icon.icns`, generated); base `bundle.createUpdaterArtifacts`
+  true. New CI jobs `tauri-windows` (nsis, signed, writes `tauri-latest.json` via
+  `v4/scripts/make-feed.mjs`), `tauri-linux` (deb + appimage on ubuntu-22.04 with webkit2gtk-4.1),
+  `tauri-macos` (app + dmg on macos-latest) — each builds the renderer, stages firmware +
+  resources, runs `cargo test`, builds, uploads artifacts. Secret `TAURI_SIGNING_PRIVATE_KEY`
+  set from the local key.
+
 **Update flow in the Tauri shell (2026-12-19):** `tauri-plugin-updater` v2 wired in: plugin init,
   `updater:default` capability, `plugins.updater` in tauri.conf (minisign pubkey, endpoint
   https://github.com/RebellGamesGR/.../releases/download/v3.0.0-beta.12/tauri-latest.json — note the

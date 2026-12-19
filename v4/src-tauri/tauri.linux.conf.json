@@ -1,0 +1,11 @@
+{
+  "bundle": {
+    "resources": {
+      "resources/generator": "generator",
+      "resources/schema": "schema",
+      "resources/examples": "examples",
+      "resources/contract/default-configs": "contract/default-configs",
+      "resources/firmware": "firmware"
+    }
+  }
+}
