@@ -396,7 +396,11 @@ dialog gone on the next launch.
   (docs/DEBIAN-LIVE-TABLE-v4.md). Measured on Windows: version beta.16, obs connected 33.0.3/5.7.6
   151 requests 5 scenes Lobby 27 sources, feedback owner true connected 14 controlled notesSent 14,
   bridge 24 bindings (mapping file loaded at launch), midi identity 2.8.1 rev 176796324, validation
-  ok code 0 via bundled python. CI rebuilds beta.16 for all three platforms.
+  ok code 0 via bundled python. CI rebuilt beta.16 for all three platforms (run 50518763130 green) and the release assets were replaced:
+the Tauri beta.16 set (Setup exe + .sig, Linux AppImage/.deb + sigs, macOS dmg/app.tar.gz + sigs,
+three-platform `tauri-latest.json`) is on v3.0.0-beta.12, beta.15 Tauri assets removed. The Debian 12
+run is now one command for the owner: install the .deb (or run the AppImage), then
+`rebelldeck-configurator --selftest /tmp/rd-selftest.json` and paste the JSON.
 
 **v4 folded into the repository + CI (2026-12-19):** the separate Rust project moved to `v4/`
   (history stayed in the old local repo; `target/`, `keys/`, `src-tauri/resources/` gitignored);
