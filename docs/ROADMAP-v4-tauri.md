@@ -389,6 +389,15 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**`--selftest` headless report (2026-12-19), Tauri 3.0.0-beta.16:** a command-line flag that
+  starts the shell hidden, waits up to 20 s for OBS, asks the deck identity, runs the generator over
+  the shipped config (`python3` on Linux/macOS, bundled runtime on Windows), writes JSON to the
+  given path (or data_dir/selftest.json) and exits — the Debian 12 live table becomes one command
+  (docs/DEBIAN-LIVE-TABLE-v4.md). Measured on Windows: version beta.16, obs connected 33.0.3/5.7.6
+  151 requests 5 scenes Lobby 27 sources, feedback owner true connected 14 controlled notesSent 14,
+  bridge 24 bindings (mapping file loaded at launch), midi identity 2.8.1 rev 176796324, validation
+  ok code 0 via bundled python. CI rebuilds beta.16 for all three platforms.
+
 **v4 folded into the repository + CI (2026-12-19):** the separate Rust project moved to `v4/`
   (history stayed in the old local repo; `target/`, `keys/`, `src-tauri/resources/` gitignored);
   `frontendDist` now points at `../configurator/out/renderer` (no `ui/` copy), staged resources

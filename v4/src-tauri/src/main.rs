@@ -843,6 +843,117 @@ fn migration_dismiss(app: AppHandle) -> Value {
     json!({ "ok": true })
 }
 
+// ---- --selftest: a headless report for the live table (Windows, Debian, CI) ---------------
+
+fn selftest_block(report: &Value) -> String {
+    serde_json::to_string_pretty(report).unwrap_or_else(|_| "{}".into())
+}
+
+async fn run_selftest(app: AppHandle, out: Option<String>) {
+    use std::time::{Duration, Instant};
+    let obs = app.state::<Arc<obs::ObsService>>().inner().clone();
+    // wait up to 20 s for the OBS session (it reconnects on its own)
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(20) {
+        if obs.snapshot()["connection"]["phase"] == "connected" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    let os = obs.snapshot();
+    let obs_report = json!({
+        "phase": os["connection"]["phase"],
+        "reason": os["connection"]["reason"],
+        "obsVersion": os["obs"]["version"],
+        "webSocketVersion": os["obs"]["webSocketVersion"],
+        "discovery": os["discovery"]["state"],
+        "port": os["discovery"]["port"],
+        "availableRequests": os["obs"]["availableRequests"].as_array().map(|a| a.len()),
+        "scenes": os["scenes"]["count"],
+        "programScene": os["scenes"]["programScene"],
+        "sources": os["sources"]["count"],
+        "eventsTotal": os["events"]["total"],
+    });
+    let fb = app.state::<Arc<feedback::Feedback>>().inner().snapshot();
+    let br = app.state::<Arc<bridge::Bridge>>().inner().status();
+    let midi_state = app.state::<Arc<MidiBridge>>().inner().clone();
+    let running = midi_state.deck.lock().map(|d| d.is_listening()).unwrap_or(false);
+    let ports = midi_state.deck.lock().ok().and_then(|d| d.ports().ok());
+    let port_names = |key: &str| -> Vec<String> {
+        ports
+            .as_ref()
+            .and_then(|p| p.get(key))
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|p| p.get("name").and_then(|n| n.as_str()).map(String::from)).collect())
+            .unwrap_or_default()
+    };
+    let identity_state = midi_state.clone();
+    let identity = tauri::async_runtime::spawn_blocking(move || match identity_state.deck.lock() {
+        Ok(mut deck) => deck.identity(2500),
+        Err(_) => Err("MIDI state unavailable".to_string()),
+    })
+    .await
+    .unwrap_or_else(|e| Err(e.to_string()));
+
+    // The generator + shipped default config, run exactly as the live validation runs them.
+    let resources = app.path().resource_dir().map(plain_path).unwrap_or_default();
+    let join = |parts: &[&str]| -> String {
+        let mut path = std::path::PathBuf::from(&resources);
+        for part in parts {
+            path.push(part);
+        }
+        path.to_string_lossy().to_string()
+    };
+    let generator = join(&["generator", "cli.py"]);
+    let config = join(&["contract", "default-configs", "dual_pico.json"]);
+    let bundled_python = join(&["runtime", "python", "python.exe"]);
+    let python = if cfg!(windows) && std::path::Path::new(&bundled_python).exists() {
+        bundled_python
+    } else if cfg!(windows) {
+        "python".to_string()
+    } else {
+        "python3".to_string()
+    };
+    let validation = run_process(&app, &python, &[generator.clone(), "--config".into(), config.clone(), "--validate-only".into()], None, None, &[]);
+    let validation_report = match validation {
+        Ok(v) => json!({
+            "ok": v["code"] == 0,
+            "code": v["code"],
+            "generatorExists": std::path::Path::new(&generator).exists(),
+            "configExists": std::path::Path::new(&config).exists(),
+            "python": python,
+            "out": v["stdout"].as_str().unwrap_or("").lines().next().unwrap_or(""),
+            "err": v["stderr"].as_str().unwrap_or("").lines().next().unwrap_or(""),
+        }),
+        Err(error) => json!({ "ok": false, "error": error, "generatorExists": std::path::Path::new(&generator).exists(), "python": python }),
+    };
+
+    let report = json!({
+        "selftest": 1,
+        "version": app.package_info().version.to_string(),
+        "platform": match std::env::consts::OS { "windows" => "win32", "macos" => "darwin", other => other },
+        "resources": resources,
+        "obs": obs_report,
+        "feedback": { "owner": fb["owner"], "connected": fb["connected"], "controlled": fb["controlled"], "notesSent": fb["notesSent"], "programScene": fb["programScene"] },
+        "bridge": { "bindings": br["bindings"], "executed": br["executed"], "failed": br["failed"], "ignored": br["ignored"] },
+        "midi": {
+            "listening": running,
+            "inputs": port_names("inputs"),
+            "outputs": port_names("outputs"),
+            "identity": match &identity { Ok(v) => json!({ "ok": true, "device": v["device"], "firmware": v["report"]["firmware"], "revision": v["report"]["revision"] }), Err(e) => json!({ "ok": false, "error": e }) },
+        },
+        "validation": validation_report,
+    });
+    let target = match out {
+        Some(path) if !path.is_empty() => std::path::PathBuf::from(path),
+        _ => data_dir(&app).join("selftest.json"),
+    };
+    let _ = fs::create_dir_all(target.parent().unwrap_or(std::path::Path::new(".")));
+    let _ = fs::write(&target, selftest_block(&report));
+    println!("{}", selftest_block(&report));
+    app.exit(0);
+}
+
 // ---- settings holder -------------------------------------------------------------------
 
 struct SettingsLock(std::sync::Mutex<Value>);
@@ -859,7 +970,12 @@ impl SettingsLock {
 }
 
 fn main() {
-    let hidden = std::env::args().any(|arg| arg == "--hidden");
+    // --selftest [out.json]: headless report for the live table (see docs/DEBIAN-LIVE-TABLE-v4.md)
+    let selftest: Option<Option<String>> = std::env::args().position(|arg| arg == "--selftest").map(|index| {
+        let args: Vec<String> = std::env::args().collect();
+        args.get(index + 1).filter(|value| !value.starts_with("--")).cloned()
+    });
+    let hidden = std::env::args().any(|arg| arg == "--hidden") || selftest.is_some();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -958,6 +1074,10 @@ fn main() {
                 if !hidden {
                     let _ = window.show();
                 }
+            }
+            if let Some(out) = selftest {
+                let report_app = handle.clone();
+                tauri::async_runtime::spawn(async move { run_selftest(report_app, out).await; });
             }
             Ok(())
         })
