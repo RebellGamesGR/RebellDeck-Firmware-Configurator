@@ -1165,3 +1165,32 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("error while running RebellDeck Configurator");
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod appimage_env_tests {
+    use super::*;
+
+    /// The AppImage wrapper's variables must not reach a child process: PYTHONHOME
+    /// removed, the mount's own entries filtered out of the path-like variables while
+    /// the user's own entries stay.
+    #[test]
+    fn appimage_wrapper_variables_are_stripped() {
+        std::env::set_var("APPDIR", "/tmp/.mount_rd123/");
+        std::env::set_var("APPIMAGE", "/home/u/RebellDeck.AppImage");
+        std::env::set_var("PYTHONHOME", "/tmp/.mount_rd123/usr/");
+        std::env::set_var("PYTHONPATH", "/tmp/.mount_rd123/usr/share/pyshared/");
+        std::env::set_var("LD_LIBRARY_PATH", "/tmp/.mount_rd123/usr/lib:/tmp/.mount_rd123/usr/lib/x86_64-linux-gnu:/opt/mine/lib");
+        std::env::set_var("PATH", "/tmp/.mount_rd123/usr/bin:/tmp/.mount_rd123/bin:/usr/local/bin:/usr/bin:/bin");
+        let mut cmd = std::process::Command::new("python3");
+        sanitize_appimage_env(&mut cmd);
+        let envs: Vec<(String, Option<String>)> = cmd
+            .get_envs()
+            .map(|(k, v)| (k.to_string_lossy().to_string(), v.map(|v| v.to_string_lossy().to_string())))
+            .collect();
+        let get = |name: &str| envs.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
+        assert_eq!(get("PYTHONHOME"), Some(None), "PYTHONHOME is removed");
+        assert_eq!(get("PYTHONPATH"), Some(None), "PYTHONPATH is removed");
+        assert_eq!(get("LD_LIBRARY_PATH"), Some(Some("/opt/mine/lib".into())), "only the mount entries are dropped");
+        assert_eq!(get("PATH"), Some(Some("/usr/local/bin:/usr/bin:/bin".into())), "system PATH survives");
+    }
+}
