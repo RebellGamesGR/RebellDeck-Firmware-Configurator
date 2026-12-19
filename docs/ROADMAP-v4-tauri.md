@@ -327,9 +327,17 @@ volumeEvents 2, notesSent unchanged 16, volume restored to −22.2 dB; transport
 owner false, lastIgnored "feedback owned by obs-midi-mg (MIDI transport)", notesSent frozen;
 back to websocket → owner true, repainted all 14 (notesSent 30), lastIgnored null.
 
-**T3 complete. Next in v4:** the live A2/A3 full table on Windows and the Debian 12 box, then
-the packaging plan (T4/T5): Tauri bundle + sidecar-free build, installing over the Electron
-install, updater when CI resets 14/01/2027, Linux .deb/AppImage, macOS.
+**T3 complete. A2/A3 live table (Windows) — done, see `docs/LIVE-TABLE-v4.md`:** 6/6 faders
+(Screen_Audio, Microphone, VoiceChat, Capture_Game, Music, alerts) drove OBS volume to −29.8 dB
+at 64 and 0 dB at 127 and restored every original; 6/6 mute buttons toggled, release skipped,
+restored, each with its feedback note; scenes Chat/Game/Recording switched and restored with
+their LED notes (pressing the already-live scene is a no-op); counters executed 32, failed 0;
+volume events counted and never painted. Not exercised by design on the owner's OBS:
+recording, pause, replay save, streaming, soundboard hotkeys, the two flashes.
+
+**Next in v4 — packaging (T4/T5):** Tauri bundle + sidecar-free build, installing over the
+Electron install, updater when CI resets 14/01/2027, Linux .deb/AppImage (then the Debian 12
+run of the live table), macOS.
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 
