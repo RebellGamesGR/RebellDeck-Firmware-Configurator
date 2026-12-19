@@ -139,6 +139,7 @@ async function main() {
       id: spec.id,
       label: M.actionLabel(spec),
       shape: spec.shape,
+      support: spec.support,
       thing: spec.thing,
       wsRequest: spec.wsRequest,
       range: spec.range || null,

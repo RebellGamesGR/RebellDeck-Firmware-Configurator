@@ -288,8 +288,27 @@ action's `shape`, `thing`, `wsRequest`, `range` and `fields` (key, required, kin
 vectors file (136.6 KB). `cargo test -p rebelldeck-configurator` reads the golden vectors: 3 tests
 pass — every action renders the exact golden requests at 0/64/127; controlMessages / controlRefs /
 controlLabels / all decode cases match for all four configs; known value shapes (−60…0 → −29.8 at
-64). **Next in T3:** bridge (planBinding, previous-value edges, counters) and feedback (OBS events →
-LED notes) in Rust, deck input through `crates/rebelldeck-midi` as a library, live A2/A3 table.
+64).
+
+**T3 slice 2 — bridge + native MIDI in the Tauri shell (done):** `src-tauri/src/bridge.rs`
+(port of obs-bridge.ts: normalise_mapping → plan_binding → ObsService::request, per-control previous
+value, executed/failed/ignored counters, last request as TS requestSummary text, lastIgnored),
+`mapping.rs` gained support column + normalise_mapping/binding_for/plan_binding (5 plan tests);
+`obs.rs` omits requestData for data-less requests. `crates/rebelldeck-midi` split into lib.rs
+(`DeckMidi` + EventListener) + the same stdio bin (main.rs); src-tauri links it directly — no
+sidecar: commands midi_status/ports/listen/stop/send/sysex/identity replace the stubs (identity
+runs on the blocking pool via Arc<MidiBridge>); `midi:event` emits to the window. Commands
+bridge_configure (persists obs-mapping.json in the app data dir) / bridge_status / bridge_deck +
+an `obs_request` diagnostics command. **Measured live from the Tauri window (CDP, real OBS, bench
+deck):** midi_status nativeMidi true running true; ports in/out RebellDeck v2; midi_identity →
+firmware 2.8.1, revision 176796324, 9 features; midi_send note 40 127/0 ok (LED on the deck);
+the real mapping (24 bindings from the renderer's config) pushed by the app itself; fader.4
+(Music volume) value 0 → OBS reports -60 dB, value 64 → -29.8 dB, restored to the original
+-22.2 dB read-back; button release skipped "release"; key.15 skipped "unbound"; counters
+executed 2 failed 0; last "SetInputVolume(inputName=\"Music\" inputVolumeDb=-29.8)". **Next in T3:**
+the feedback engine (OBS events → LED notes: obs-feedback.ts parity for the six outputs the deck
+uses — mute/scene/record/pause/replay/stream — and the remaining states), live A2/A3 table on
+Windows + Debian.
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 
