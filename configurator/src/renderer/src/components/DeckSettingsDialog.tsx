@@ -1,3 +1,4 @@
+import { platform } from '../lib/platform'
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, Loader2, PlugZap, RefreshCw, Send, SlidersHorizontal, Wifi, X } from 'lucide-react'
 import { Button } from './ui/button'
@@ -128,7 +129,7 @@ export function DeckSettingsDialog({
     if (!open) return
     let live = true
     try {
-      void window.electron.app.getAutostart().then((value) => { if (live) setAutostart(Boolean(value)) }).catch(() => {})
+      void platform.app.getAutostart().then((value) => { if (live) setAutostart(Boolean(value)) }).catch(() => {})
     } catch {
       /* older preload: no autostart switch */
     }
@@ -446,7 +447,7 @@ export function DeckSettingsDialog({
                   onChange={(event) => {
                     const next = event.target.checked
                     setAutostart(next)
-                    void window.electron.app.setAutostart(next).then((value) => setAutostart(Boolean(value))).catch(() => {})
+                    void platform.app.setAutostart(next).then((value) => setAutostart(Boolean(value))).catch(() => {})
                   }}
                 />
                 <span>Start RebellDeck when I sign in — it opens in the tray with the bridge running and no window.</span>

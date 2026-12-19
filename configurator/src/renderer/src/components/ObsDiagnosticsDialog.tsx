@@ -1,3 +1,4 @@
+import { platform } from '../lib/platform'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, CircleDot, Database, Loader2, PlugZap, Radio, RefreshCw, Search, X } from 'lucide-react'
 import { Button } from './ui/button'
@@ -97,11 +98,11 @@ export function ObsDiagnosticsDialog({
 
   const pull = useCallback(async () => {
     try {
-      const current = await window.electron.obs.status()
+      const current = await platform.obs.status()
       if (current) setSnapshot(current)
-      const status = await window.electron.bridge.status()
+      const status = await platform.bridge.status()
       if (status) setBridge(status)
-      const fb = await window.electron.feedback.status()
+      const fb = await platform.feedback.status()
       if (fb) setFeedback(fb)
     } catch {
       /* older preload: the panel stays empty rather than throwing */
@@ -113,7 +114,7 @@ export function ObsDiagnosticsDialog({
     void pull()
     let off: (() => void) | null = null
     try {
-      off = window.electron.obs.onStatus((next) => setSnapshot(next)) ?? null
+      off = platform.obs.onStatus((next) => setSnapshot(next)) ?? null
     } catch {
       /* no bridge */
     }
@@ -134,7 +135,7 @@ export function ObsDiagnosticsDialog({
   const refresh = async () => {
     setRefreshing(true)
     try {
-      const next = await window.electron.obs.refresh()
+      const next = await platform.obs.refresh()
       if (next) setSnapshot(next)
     } catch {
       /* keep what is on screen */

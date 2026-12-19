@@ -11,6 +11,7 @@
 // there. Otherwise Web MIDI, exactly as before. During T0 the setting is off by
 // default, so nothing changes for anyone who does not ask for it.
 
+import { platform } from './platform'
 export type MidiSource = 'webmidi' | 'native'
 
 export interface MidiInputHandle {
@@ -43,7 +44,7 @@ interface NativeMidiApi {
 }
 
 function nativeApi(): NativeMidiApi | null {
-  const api = (window as any)?.electron?.midi as NativeMidiApi | undefined
+  const api = (platform as any)?.midi as NativeMidiApi | undefined
   return api && typeof api.listen === 'function' ? api : null
 }
 

@@ -384,6 +384,22 @@ Design rules for the rebuild:
   `state/useOBS.ts`; routing by workspace (no wizard gate; wizard state only for first run).
   URL-less, hash-based so a reload lands on the same workspace. No visual redesign yet; tests:
   component render smoke via the existing suite pattern + grep tests.
+
+**Progress (first slice, 3.0.0-beta.7):** `lib/platform.ts` is the renderer's one shell door
+(hooks `hasShell()` for the download fallback; every `window.electron.*` call in `App.tsx` and the
+four dialogs that had one replaced by `platform.*`; `lib/midi.ts` and `lib/download.ts` on it too).
+`app/workspaces.ts`: `workspaceOf(stepId)` → `deck|controls|obs|build` (`arch`,
+`master_components`, `slave_components` → Deck; `master_*`/`slave_*` settings → Controls;
+`advanced` → OBS until U1; `build`, `live` → Build) and `stepsInWorkspace()`. `App.tsx` sidebar
+has a four-tab `tablist` (aria-label `Workspace: <label>`), a hint line and only the active
+workspace's steps; clicking a tab jumps to its first step. `tests/ui-workspaces.test.cjs` (pure
+map tests, the no-`window.electron`-leak grep, preload-channel wrapping, sidebar pins);
+`tray-mode.test.cjs` updated for the adapter. Measured live: tabs read Deck → nav
+Architecture/Master Components/Slave Components; Controls → 8 settings steps; OBS → Advanced with
+the OBS Mapping card; Build → Build & Flash + Live View; screenshot `shot-u0-workspaces.png`.
+**Still to do for U0's "split"**: `App.tsx` is still one 2800-line file — the named module split
+(`AppShell`, `state/useConfig`, `state/useOBS`, per-workspace files) and hash routing are not
+done yet; the steps render exactly as before.
 - **U1 — the OBS page (≈1–1.5):** fold `ObsMappingEditor`, `ObsOutputsDialog`, the OBS Link and
   Feedback cards from `ObsDiagnosticsDialog` into one page with three sections (Connection &
   transport, Mapping, Outputs preview & diagnostics); import panel stays at the top of Mapping;

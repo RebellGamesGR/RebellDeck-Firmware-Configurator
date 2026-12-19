@@ -1,0 +1,131 @@
+// U0 — the platform adapter and the four workspaces.
+//
+// Two renderer-only foundations from ROADMAP-v4: every shell call goes through
+// lib/platform.ts (so the Tauri shell can replace window.electron without touching
+// a component), and the sidebar is grouped into Deck / Controls / OBS / Build with
+// the wizard steps inside each workspace.
+
+const assert = require('node:assert')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { createRequire } = require('node:module')
+
+const ROOT = path.resolve(__dirname, '..')
+const APP = path.join(ROOT, 'configurator')
+const REN = path.join(APP, 'src/renderer/src')
+const requireFromConfigurator = createRequire(path.join(APP, 'package.json'))
+
+async function load() {
+  const esbuild = requireFromConfigurator('esbuild')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebelldeck-ui-ws-'))
+  const entry = path.join(dir, 'entry.ts')
+  fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(REN, 'app/workspaces.ts'))}\n`)
+  const outfile = path.join(dir, 'bundle.cjs')
+  await esbuild.build({ entryPoints: [entry], bundle: true, format: 'cjs', platform: 'node', outfile, logLevel: 'silent' })
+  return require(outfile)
+}
+
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walk(full, out)
+    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full)
+  }
+  return out
+}
+
+async function main() {
+  const W = await load()
+
+  // --- 1. the workspace map ---------------------------------------------------------
+  assert.deepStrictEqual(W.WORKSPACES.map((w) => w.id), ['deck', 'controls', 'obs', 'build'], 'four workspaces, in order')
+  assert.deepStrictEqual(W.WORKSPACES.map((w) => w.label), ['Deck', 'Controls', 'OBS', 'Build'])
+  for (const w of W.WORKSPACES) assert.ok(w.hint && w.hint.length > 8, `${w.id} has a hint for the sidebar`)
+
+  assert.strictEqual(W.workspaceOf('arch'), 'deck')
+  assert.strictEqual(W.workspaceOf('master_components'), 'deck')
+  assert.strictEqual(W.workspaceOf('slave_components'), 'deck')
+  assert.strictEqual(W.workspaceOf('advanced'), 'obs', 'Advanced holds the OBS mapping until U1')
+  assert.strictEqual(W.workspaceOf('build'), 'build')
+  assert.strictEqual(W.workspaceOf('live'), 'build')
+  for (const control of ['master_display', 'master_encoder', 'master_faders', 'master_leds', 'slave_faders', 'slave_leds', 'slave_keypad', 'slave_buttons']) {
+    assert.strictEqual(W.workspaceOf(control), 'controls', `${control} belongs to Controls`)
+  }
+
+  // the default dual deck's real step list: every workspace gets at least one step,
+  // the workspace lists partition the steps, and the indices point back at the list
+  const steps = [
+    { id: 'arch' }, { id: 'master_components' }, { id: 'slave_components' },
+    { id: 'master_display' }, { id: 'master_encoder' }, { id: 'master_faders' }, { id: 'master_leds' },
+    { id: 'slave_faders' }, { id: 'slave_leds' }, { id: 'slave_keypad' }, { id: 'slave_buttons' },
+    { id: 'advanced' }, { id: 'build' }, { id: 'live' },
+  ]
+  const seen = new Set()
+  for (const w of W.WORKSPACES) {
+    const inWs = W.stepsInWorkspace(steps, w.id)
+    assert.ok(inWs.length >= 1, `${w.id} has steps`)
+    for (const { step, index } of inWs) {
+      assert.strictEqual(steps[index], step, 'the index points at the step')
+      assert.strictEqual(W.workspaceOf(step.id), w.id)
+      assert.ok(!seen.has(step.id), `${step.id} appears in one workspace only`)
+      seen.add(step.id)
+    }
+  }
+  assert.strictEqual(seen.size, steps.length, 'every step is reachable from a workspace')
+  const deck = W.stepsInWorkspace(steps, 'deck').map((e) => e.step.id)
+  assert.deepStrictEqual(deck, ['arch', 'master_components', 'slave_components'], 'Deck is the hardware steps, in order')
+  const obs = W.stepsInWorkspace(steps, 'obs').map((e) => e.step.id)
+  assert.deepStrictEqual(obs, ['advanced'])
+  assert.deepStrictEqual(W.stepsInWorkspace(steps, 'build').map((e) => e.step.id), ['build', 'live'])
+
+  // --- 2. the platform adapter -------------------------------------------------------
+  const files = walk(REN).filter((file) => path.basename(file) !== 'platform.ts' && path.basename(file) !== 'env.d.ts')
+  const leaks = []
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf-8')
+    // ignore comments: a mention in prose is fine, a call is not
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+    if (/\bwindow\s*(\.\s*electron|\[\s*['"]electron['"]\s*\])/.test(code)) leaks.push(path.relative(REN, file))
+  }
+  assert.deepStrictEqual(leaks, [], 'no renderer file outside lib/platform.ts reaches window.electron directly')
+
+  const platform = fs.readFileSync(path.join(REN, 'lib/platform.ts'), 'utf-8')
+  const preload = fs.readFileSync(path.join(APP, 'src/preload/index.ts'), 'utf-8')
+  for (const group of ['dialog', 'shell', 'process', 'app', 'ui', 'update', 'firmware', 'fs', 'transport', 'obs', 'bridge', 'feedback', 'midi']) {
+    assert.ok(new RegExp(`\\n  ${group}: \\{`).test(platform), `platform exposes ${group}`)
+    assert.ok(new RegExp(`\\n  ${group}: \\{`).test(preload), `the preload declares ${group}`)
+  }
+  // every ipcRenderer.invoke channel the preload makes is wrapped by the adapter
+  const channels = [...preload.matchAll(/ipcRenderer\.invoke\('([a-z]+:[A-Za-z]+)'/g)].map((m) => m[1])
+  assert.ok(channels.length >= 28, `the preload contract has its channels (${channels.length})`)
+  const renamed = { 'app:autostart': 'getAutostart' }
+  for (const channel of new Set(channels)) {
+    const method = renamed[channel] || channel.split(':')[1]
+    assert.ok(new RegExp(`\\b${method}\\b`).test(platform), `platform wraps ${channel} (${method})`)
+  }
+  assert.ok(platform.includes('export function hasShell()'), 'the adapter can say whether a shell is there')
+  assert.ok(platform.includes("window.electron"), 'the Electron implementation forwards to the preload bridge')
+  const download = fs.readFileSync(path.join(REN, 'lib/download.ts'), 'utf-8')
+  assert.ok(download.includes("from './platform'") && !download.includes('window as unknown'), 'download saves through the adapter')
+  const midi = fs.readFileSync(path.join(REN, 'lib/midi.ts'), 'utf-8')
+  assert.ok(midi.includes("from './platform'") && !midi.includes('?.electron'), 'the MIDI adapter reaches the shell through platform')
+
+  // --- 3. the sidebar has the workspace tabs ------------------------------------------
+  const app = fs.readFileSync(path.join(REN, 'App.tsx'), 'utf-8')
+  assert.ok(app.includes("from './app/workspaces'"), 'App uses the workspace map')
+  assert.ok(app.includes('role="tablist" aria-label="Workspaces"'), 'the sidebar has the workspace tabs')
+  assert.ok(app.includes('aria-label={`Workspace: ${w.label}`}'), 'each tab is labelled for assistive tech and tests')
+  assert.ok(app.includes('onClick={() => goWorkspace(w.id)}'), 'clicking a tab jumps to its first step')
+  assert.ok(app.includes('workspaceSteps.map('), 'the nav lists only the active workspace’s steps')
+  assert.ok(app.includes('const workspace = workspaceOf(currentStep.id)'), 'the workspace follows the step in view')
+  assert.ok(!/steps\.map\(\(s, i\) =>/.test(app), 'the old flat list is gone from the sidebar')
+
+  console.log('UI-WORKSPACES TEST: PASS')
+}
+
+main().catch((error) => {
+  console.error('UI-WORKSPACES TEST: FAIL')
+  console.error(error)
+  process.exit(1)
+})

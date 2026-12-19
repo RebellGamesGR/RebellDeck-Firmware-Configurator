@@ -1,3 +1,4 @@
+import { platform } from '../lib/platform'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from './ui/button'
@@ -149,13 +150,13 @@ export function ObsMappingEditor({
     setImportError(null)
     setImported(null)
     try {
-      const res: any = await window.electron.dialog.openFile({
+      const res: any = await platform.dialog.openFile({
         properties: ['openFile'],
         filters: [{ name: 'obs-midi-mg profile', extensions: ['json'] }],
       })
       if (!res || res.canceled || !res.filePaths?.length) return
       const file = String(res.filePaths[0])
-      const read: any = await window.electron.fs.readFile(file)
+      const read: any = await platform.fs.readFile(file)
       if (!read?.success) {
         setImportError(read?.error || 'Could not read that file.')
         return

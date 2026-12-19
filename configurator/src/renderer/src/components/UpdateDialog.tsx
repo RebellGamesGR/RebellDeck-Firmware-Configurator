@@ -1,3 +1,4 @@
+import { platform } from '../lib/platform'
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, X } from 'lucide-react'
 import { Button } from './ui/button'
@@ -35,8 +36,8 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
     // A renderer built against an older preload has no `update` group; the dialog
     // then simply has nothing to say rather than throwing on open.
     try {
-      window.electron.update.state().then((next: UpdateState) => live && setState(next)).catch(() => {})
-      window.electron.update.onState((next: UpdateState) => live && setState(next))
+      platform.update.state().then((next: UpdateState) => live && setState(next)).catch(() => {})
+      platform.update.onState((next: UpdateState) => live && setState(next))
     } catch {
       /* no bridge: idle */
     }
@@ -56,7 +57,7 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
   const check = useCallback(async () => {
     setBusy(true)
     try {
-      setState(await window.electron.update.check())
+      setState(await platform.update.check())
     } catch (error: any) {
       setState({ status: 'error', message: String(error?.message || error) })
     } finally {
@@ -67,7 +68,7 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
   const download = useCallback(async () => {
     setBusy(true)
     try {
-      await window.electron.update.download()
+      await platform.update.download()
     } catch (error: any) {
       setState({ status: 'error', message: String(error?.message || error) })
     } finally {
@@ -121,7 +122,7 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
               <CheckCircle2 className="mt-px h-4 w-4 shrink-0" />
               <span>Version {state.version} is downloaded. It installs when you restart.</span>
             </p>
-            <Button onClick={() => window.electron.update.install()} className="w-full">
+            <Button onClick={() => platform.update.install()} className="w-full">
               Restart and install
             </Button>
           </div>

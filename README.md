@@ -259,6 +259,22 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.7
+
+U0 of the UI reorganisation: the fourteen-step wizard is now grouped into four workspaces, and
+every shell call in the window goes through one adapter.
+
+- **Four workspaces in the sidebar — Deck, Controls, OBS, Build.** Deck holds Architecture and
+  the board components; Controls holds every component's settings; OBS holds the OBS mapping
+  page as it is today; Build holds Build & Flash and Live View. Each tab opens the first step of
+  its workspace and the sidebar lists only that workspace's steps, with a one-line hint of what
+  the workspace is for. Nothing inside the steps moved yet — that is U1 (one OBS page) and U2
+  (deck as navigator, status bar, first-run checklist).
+- **One door to the shell.** Every component now calls `lib/platform.ts` instead of
+  `window.electron` directly; the Electron implementation forwards to the same preload bridge,
+  so behaviour is identical, and the Tauri shell will implement the same object. A test fails
+  the build if a component reaches around it.
+
 ## What's New in v3.0.0-beta.6
 
 Under the hood, the first piece of the v4 work: the deck's MIDI can now be carried by a native

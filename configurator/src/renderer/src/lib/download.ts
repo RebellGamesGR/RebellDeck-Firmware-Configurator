@@ -11,18 +11,8 @@
  * fallback for the renderer being opened outside Electron.
  */
 
+import { hasShell, platform } from './platform'
 type SaveResult = 'saved' | 'cancelled' | 'failed'
-
-type DesktopBridge = {
-  dialog?: { saveFile: (options: unknown) => Promise<{ canceled: boolean; filePath?: string }> }
-  fs?: { writeFile: (path: string, content: string) => Promise<{ success: boolean; error?: string }> }
-}
-
-/** What the preload exposes on `window.electron`, if anything. */
-function bridge(): DesktopBridge | null {
-  const electron = (window as unknown as { electron?: DesktopBridge }).electron
-  return electron && electron.dialog && electron.fs ? electron : null
-}
 
 const FILTERS: Record<string, { name: string; extensions: string[] }[]> = {
   'application/json': [{ name: 'JSON', extensions: ['json'] }],
@@ -39,15 +29,14 @@ export async function saveText(
   text: string,
   type = 'application/json'
 ): Promise<SaveResult> {
-  const desktop = bridge()
-  if (desktop && desktop.dialog && desktop.fs) {
+  if (hasShell()) {
     try {
-      const target = await desktop.dialog.saveFile({
+      const target = await platform.dialog.saveFile({
         defaultPath: filename,
         filters: FILTERS[type] || [{ name: 'All files', extensions: ['*'] }],
       })
       if (target.canceled || !target.filePath) return 'cancelled'
-      const written = await desktop.fs.writeFile(target.filePath, text)
+      const written = await platform.fs.writeFile(target.filePath, text)
       return written && written.success ? 'saved' : 'failed'
     } catch {
       return 'failed'

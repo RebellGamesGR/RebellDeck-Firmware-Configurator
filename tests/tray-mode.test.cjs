@@ -58,8 +58,9 @@ for (const fn of ['getAutostart', 'setAutostart', 'trayInfo', 'hideToTray']) {
   assert.ok(preload.includes(`${fn}:`), `preload exposes app.${fn}`)
 }
 assert.ok(preload.includes("ipcRenderer.invoke('app:setAutostart', enabled)"), 'setAutostart reaches main')
-assert.ok(dialog.includes('window.electron.app.getAutostart()'), 'Deck Settings reads autostart')
-assert.ok(dialog.includes('window.electron.app.setAutostart(next)'), 'Deck Settings toggles autostart')
+// U0: components reach the shell through lib/platform.ts, never window.electron directly
+assert.ok(dialog.includes('platform.app.getAutostart()'), 'Deck Settings reads autostart through the platform adapter')
+assert.ok(dialog.includes('platform.app.setAutostart(next)'), 'Deck Settings toggles autostart through the platform adapter')
 assert.ok(dialog.includes('Closing the window hides RebellDeck to the system tray'), 'the dialog says what closing the window does')
 
 // 7. The tray icon ships with the packaged app on every platform.

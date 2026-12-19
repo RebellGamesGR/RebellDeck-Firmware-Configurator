@@ -1,3 +1,5 @@
+import { platform } from './lib/platform'
+import { WORKSPACES, stepsInWorkspace, workspaceOf, type WorkspaceId } from './app/workspaces'
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs'
 import { Button } from './components/ui/button'
@@ -517,16 +519,16 @@ async function resolvePlatformIO(
 ): Promise<{ cmd: string; args: string[] }> {
   if (paths.platform === 'win32') {
     const exe = bundledPython(paths)
-    const bundled = ((await window.electron.fs.readFile(exe)) as any)?.success
+    const bundled = ((await platform.fs.readFile(exe)) as any)?.success
     return bundled ? { cmd: exe, args: ['-m', 'platformio'] } : { cmd: 'pio', args: [] }
   }
 
   const venv = joinPath(paths.userData, 'toolchain')
   const venvPython = joinPath(venv, 'bin', 'python3')
-  const ready = ((await window.electron.fs.readFile(venvPython)) as any)?.success
+  const ready = ((await platform.fs.readFile(venvPython)) as any)?.success
   if (!ready) {
     say('Preparing the firmware toolchain (first run, this takes a minute)...')
-    const make = await window.electron.process.spawn(systemPython, ['-m', 'venv', venv])
+    const make = await platform.process.spawn(systemPython, ['-m', 'venv', venv])
     if (make.code !== 0) {
       throw new Error(
         'python3 with venv support is required to build firmware. On Debian or Ubuntu: ' +
@@ -534,7 +536,7 @@ async function resolvePlatformIO(
       )
     }
     say('Installing PlatformIO into that environment...')
-    const pip = await window.electron.process.spawn(venvPython, ['-m', 'pip', 'install', '--upgrade', 'platformio'])
+    const pip = await platform.process.spawn(venvPython, ['-m', 'pip', 'install', '--upgrade', 'platformio'])
     if (pip.code !== 0) throw new Error(`Could not install PlatformIO: ${pip.stderr || pip.stdout}`)
     say('✓ PlatformIO installed')
   }
@@ -599,8 +601,8 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.electron.obs.status().then((snapshot) => { if (snapshot) setObsSnapshot(snapshot) }).catch(() => {})
-      const off = window.electron.obs.onStatus((snapshot) => setObsSnapshot(snapshot))
+      platform.obs.status().then((snapshot) => { if (snapshot) setObsSnapshot(snapshot) }).catch(() => {})
+      const off = platform.obs.onStatus((snapshot) => setObsSnapshot(snapshot))
       return () => { if (off) off() }
     } catch {
       /* preload without the obs group: no suggestions, nothing else changes */
@@ -622,7 +624,7 @@ export default function App() {
   const mappingKey = useMemo(() => JSON.stringify(mappingOf(config)), [config])
   useEffect(() => {
     try {
-      void window.electron.bridge.configure(mappingOf(config))
+      void platform.bridge.configure(mappingOf(config))
     } catch {
       /* older preload */
     }
@@ -647,7 +649,7 @@ export default function App() {
     void (async () => {
       try {
         const started = await startDeckInput(config, (control, value) => {
-          void window.electron.bridge.deck(control, value).catch(() => {})
+          void platform.bridge.deck(control, value).catch(() => {})
         })
         if (cancelled) {
           started.stop()
@@ -660,7 +662,7 @@ export default function App() {
           return
         }
         output = out
-        offNote = window.electron.feedback.onNote((note) => {
+        offNote = platform.feedback.onNote((note) => {
           output?.send(note.control, note.velocity)
         })
         setDeckInput({
@@ -686,12 +688,12 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.electron.transport.get().then((info) => {
+      platform.transport.get().then((info) => {
         if (!info) return
         setTransportInfo(info)
         if (info.decision?.ask) setShowFirstRun(true)
       }).catch(() => {})
-      window.electron.transport.onChanged((info) => setTransportInfo(info))
+      platform.transport.onChanged((info) => setTransportInfo(info))
     } catch {
       /* preload without transport: nothing to ask, nothing to switch */
     }
@@ -699,7 +701,7 @@ export default function App() {
 
   const chooseTransport = useCallback(async (mode: TransportMode, remember: boolean) => {
     try {
-      const info = await window.electron.transport.set(mode, remember)
+      const info = await platform.transport.set(mode, remember)
       if (info) setTransportInfo(info)
       setShowFirstRun(false)
     } catch {
@@ -722,15 +724,15 @@ export default function App() {
   const [zoomPercent, setZoomPercent] = useState<number | null>(null)
   useEffect(() => {
     try {
-      window.electron.ui.getZoom().then((res) => setZoomPercent(res?.percent ?? null))
-      window.electron.ui.onZoomChanged((percent) => setZoomPercent(percent))
+      platform.ui.getZoom().then((res) => setZoomPercent(res?.percent ?? null))
+      platform.ui.onZoomChanged((percent) => setZoomPercent(percent))
     } catch {
       setZoomPercent(null)
     }
   }, [])
   const changeZoom = useCallback((percent: number) => {
     try {
-      window.electron.ui.setZoom(percent).then((res) => setZoomPercent(res?.percent ?? percent))
+      platform.ui.setZoom(percent).then((res) => setZoomPercent(res?.percent ?? percent))
     } catch {
       /* no bridge to the main process: leave the window as it is */
     }
@@ -744,7 +746,7 @@ export default function App() {
   const [showAbout, setShowAbout] = useState(false)
   useEffect(() => {
     try {
-      window.electron.app
+      platform.app
         .getPaths()
         .then((paths) => setAppVersion((paths as any)?.version || null))
         .catch(() => setAppVersion(null))
@@ -891,6 +893,14 @@ export default function App() {
   const currentStep = steps[step] || steps[0]
   const goNext = () => setStep((s) => Math.min(s + 1, steps.length - 1))
   const goBack = () => setStep((s) => Math.max(s - 1, 0))
+  // U0 — the sidebar is grouped into four workspaces; the step in view decides the
+  // workspace, and clicking a workspace tab lands on its first step.
+  const workspace = workspaceOf(currentStep.id)
+  const workspaceSteps = stepsInWorkspace(steps, workspace)
+  const goWorkspace = (id: WorkspaceId) => {
+    const first = stepsInWorkspace(steps, id)[0]
+    if (first) setStep(first.index)
+  }
 
   /** Which phase of the job a step belongs to; the sidebar prints a heading
    *  whenever this changes, so twelve flat rows read as five short groups. */
@@ -921,7 +931,7 @@ export default function App() {
       setCapabilityStatus('No firmware folder selected yet.')
       return
     }
-    const res: any = await window.electron.fs.readFile(joinPath(dir, 'capabilities.json'))
+    const res: any = await platform.fs.readFile(joinPath(dir, 'capabilities.json'))
     if (!res?.success) {
       setCapabilities(null)
       setCapabilityStatus('No capabilities.json in that folder — options cannot be verified against this firmware.')
@@ -964,17 +974,17 @@ export default function App() {
     const timer = setTimeout(async () => {
       if (busy) return
       try {
-        const paths = await window.electron.app.getPaths()
+        const paths = await platform.app.getPaths()
         const generatorPath = joinPath(paths.resources, 'generator', 'cli.py')
-        const hasGenerator = (await window.electron.fs.readFile(generatorPath) as any)?.success
+        const hasGenerator = (await platform.fs.readFile(generatorPath) as any)?.success
         if (!hasGenerator) {
           setValidation({ status: 'unavailable', message: `no generator at ${generatorPath}` })
           return
         }
         const pythonExe = bundledPython(paths)
-        const bundled = (await window.electron.fs.readFile(pythonExe) as any)?.success
+        const bundled = (await platform.fs.readFile(pythonExe) as any)?.success
         const generatorPython = paths.platform === 'win32' ? (bundled ? pythonExe : 'python') : systemPython
-        const res = await window.electron.process.spawn(
+        const res = await platform.process.spawn(
           generatorPython,
           [generatorPath, '--config', '-', '--validate-only'],
           { input: JSON.stringify(config, null, 2) }
@@ -1028,14 +1038,14 @@ export default function App() {
     setBuildOutput('Generating firmware headers...')
     setBuildProgress(10)
     try {
-      const paths = await window.electron.app.getPaths()
+      const paths = await platform.app.getPaths()
       const generatorPath = joinPath(paths.resources, 'generator', 'cli.py')
       const pythonExe = bundledPython(paths)
-      const pythonCheck = await window.electron.fs.readFile(pythonExe)
+      const pythonCheck = await platform.fs.readFile(pythonExe)
       const pythonCmd = paths.platform === 'win32' ? (pythonCheck.success ? pythonExe : 'python') : systemPython
       const outDir = joinPath(paths.userData, `generated_headers_${Date.now()}`)
 
-      const result = await window.electron.process.spawn(pythonCmd, [generatorPath, '--config', '-', '--out', outDir], {
+      const result = await platform.process.spawn(pythonCmd, [generatorPath, '--config', '-', '--out', outDir], {
         input: JSON.stringify(config, null, 2),
       })
       if (result.code !== 0) throw new Error(result.stderr || result.stdout || 'Generator failed')
@@ -1068,10 +1078,10 @@ export default function App() {
     say: (text: string) => void,
     setProgress: (percent: number) => void
   ) => {
-    const paths = await window.electron.app.getPaths()
+    const paths = await platform.app.getPaths()
 
     // The firmware project must be a real PlatformIO project
-    const pioIni = await window.electron.fs.readFile(joinPath(projectDir, 'platformio.ini'))
+    const pioIni = await platform.fs.readFile(joinPath(projectDir, 'platformio.ini'))
     if (!(pioIni as any).success) {
       throw new Error(`No platformio.ini in ${projectDir} — pick the RebellDeck firmware folder`)
     }
@@ -1092,9 +1102,9 @@ export default function App() {
     ]
     write('Copying generated headers into the firmware project...')
     for (const name of HEADER_NAMES) {
-      const src = await window.electron.fs.readFile(joinPath(headersDir, name))
+      const src = await platform.fs.readFile(joinPath(headersDir, name))
       if (!(src as any).success) throw new Error(`Missing generated header: ${name}`)
-      const dst = await window.electron.fs.writeFile(joinPath(projectDir, 'include', name), (src as any).content)
+      const dst = await platform.fs.writeFile(joinPath(projectDir, 'include', name), (src as any).content)
       if (!(dst as any).success) throw new Error(`Could not write ${name}: ${(dst as any).error}`)
     }
     setProgress(15)
@@ -1107,14 +1117,14 @@ export default function App() {
     let progress = 20
     for (const env of envs) {
       write(`Building ${env}...`)
-      const build = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env], { cwd: projectDir })
+      const build = await platform.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env], { cwd: projectDir })
       if (build.code !== 0) throw new Error(`${env} build failed:\n${build.stderr || build.stdout}`)
       progress += 20
       setProgress(progress)
 
       write(`\u2713 ${env} built`)
       write(`Flashing ${env}...`)
-      const upload = await window.electron.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env, '-t', 'upload'], { cwd: projectDir })
+      const upload = await platform.process.spawn(pioCmd, [...pioArgs, 'run', '-e', env, '-t', 'upload'], { cwd: projectDir })
       if (upload.code !== 0) {
         throw new Error(`${env} upload failed (is the board in BOOTSEL mode?):\n${upload.stderr || upload.stdout}`)
       }
@@ -1156,9 +1166,9 @@ export default function App() {
     setRecoveryStatus('running')
     setRecoveryOutput('Reading the configuration this build ships...')
     try {
-      const paths = await window.electron.app.getPaths()
+      const paths = await platform.app.getPaths()
       const arch = config.architecture
-      const shipped = await window.electron.fs.readFile(joinPath(paths.resources, 'contract', 'default-configs', `${arch}.json`))
+      const shipped = await platform.fs.readFile(joinPath(paths.resources, 'contract', 'default-configs', `${arch}.json`))
       if (!(shipped as any).success || !(shipped as any).content) {
         throw new Error(`No shipped configuration for ${arch} at contract/default-configs/${arch}.json`)
       }
@@ -1168,7 +1178,7 @@ export default function App() {
       let projectDir = firmwareProject
       if (!projectDir) {
         setRecoveryOutput('Preparing the bundled firmware sources...')
-        const prepared: any = await window.electron.firmware.prepareBundled()
+        const prepared: any = await platform.firmware.prepareBundled()
         if (!prepared?.success || !prepared?.path) {
           throw new Error(prepared?.error || 'The bundled firmware copy failed.')
         }
@@ -1177,10 +1187,10 @@ export default function App() {
 
       setRecoveryOutput('Generating headers from the shipped configuration...')
       const pythonExe = bundledPython(paths)
-      const pythonCheck = await window.electron.fs.readFile(pythonExe)
+      const pythonCheck = await platform.fs.readFile(pythonExe)
       const pythonCmd = (pythonCheck as any).success ? pythonExe : 'python'
       const outDir = joinPath(paths.userData, `generated_headers_recovery_${Date.now()}`)
-      const result = await window.electron.process.spawn(
+      const result = await platform.process.spawn(
         pythonCmd,
         [joinPath(paths.resources, 'generator', 'cli.py'), '--config', '-', '--out', outDir],
         { input: (shipped as any).content }
@@ -2286,7 +2296,7 @@ export default function App() {
                     variant="outline"
                     className="w-full"
                     onClick={async () => {
-                      const res: any = await window.electron.dialog.openFile({
+                      const res: any = await platform.dialog.openFile({
                         properties: ['openDirectory'],
                         title: 'Select the RebellDeck firmware folder',
                       })
@@ -2305,7 +2315,7 @@ export default function App() {
                       // resources/firmware sits under Program Files, which is read-only:
                       // the main process copies it somewhere writable first, or the
                       // generate and flash steps die with EPERM.
-                      const prepared: any = await window.electron.firmware.prepareBundled()
+                      const prepared: any = await platform.firmware.prepareBundled()
                       if (!prepared?.success) {
                         setCapabilities(null)
                         setCapabilityStatus(prepared?.error || 'This build has no bundled firmware — select the folder manually.')
@@ -2602,12 +2612,37 @@ export default function App() {
               />
             </div>
           </div>
+          {/* U0 — four workspaces: Deck, Controls, OBS, Build. The steps of the active
+              workspace sit below; the old linear wizard is now one workspace at a time. */}
+          <div className="px-2 pt-2 grid grid-cols-4 gap-1" role="tablist" aria-label="Workspaces">
+            {WORKSPACES.map((w) => {
+              const active = w.id === workspace
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={`Workspace: ${w.label}`}
+                  title={w.hint}
+                  onClick={() => goWorkspace(w.id)}
+                  className={cn(
+                    'rounded-md px-1 py-1.5 text-[11px] font-medium transition-colors',
+                    active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+                  )}
+                >
+                  {w.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="px-3 pt-1.5 pb-1 text-[10px] leading-snug text-muted-foreground">{WORKSPACES.find((w) => w.id === workspace)?.hint}</div>
           <nav className="flex-1 p-2 overflow-y-auto">
-            {steps.map((s, i) => {
+            {workspaceSteps.map(({ step: s, index: i }, position) => {
               const isActive = i === step
               const isDone = i < step
               const group = stepGroup(s.id)
-              const prevGroup = i > 0 ? stepGroup(steps[i - 1].id) : null
+              const prevGroup = position > 0 ? stepGroup(workspaceSteps[position - 1].step.id) : null
               return (
                 <React.Fragment key={s.id}>
                   {group !== prevGroup && (
