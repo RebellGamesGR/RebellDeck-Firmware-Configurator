@@ -135,7 +135,17 @@ async function main() {
     const target = sampleTarget(M, spec)
     const requests = {}
     for (const value of [0, 64, 127]) requests[String(value)] = M.renderRequests(spec, target, value)
-    return { id: spec.id, label: M.actionLabel(spec), target, requests }
+    return {
+      id: spec.id,
+      label: M.actionLabel(spec),
+      shape: spec.shape,
+      thing: spec.thing,
+      wsRequest: spec.wsRequest,
+      range: spec.range || null,
+      fields: (spec.fields || []).map((f) => ({ key: f.key, required: f.required !== false, kind: f.kind, choices: (f.choices || []).map((c) => c.value) })),
+      target,
+      requests,
+    }
   })
   vectors.actionIds = M.bindableActions().map((s) => s.id)
 

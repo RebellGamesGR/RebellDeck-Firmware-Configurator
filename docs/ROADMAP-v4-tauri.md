@@ -277,9 +277,19 @@ connected, attempts 1, sessions 1, discovery found port 4455 authRequired passwo
 OBS 33.0.3 / obs-websocket 5.7.6 / rpc 1 / platform windows, **151 availableRequests**, 5 scenes
 [Recording, Repair, Game, Chat, Lobby], program Lobby (6 items), 27 sources; the OBS page read
 "Connected · OBS 33.0.3 · obs-websocket 5.7.6 · WebSocket direct · 5 scenes · 27 sources ·
-program: Lobby". Events total stayed 0 (nothing was changed in OBS on purpose). **Next: T3** —
-bridge + feedback in Rust (mapping module against `tests/fixtures/vectors/mapping-vectors.json`,
-deck input via the native MIDI crate, OBS events → LED notes).
+program: Lobby". Events total stayed 0 (nothing was changed in OBS on purpose).
+
+**T3 slice 1 — mapping in Rust (done):** `src-tauri/src/mapping.rs` ports the TypeScript
+mapping: the 37 bindable actions (id, label, shape, default range, required fields), `incomplete_fields`,
+`range_for`, `scale_range`, `shape_boolean`, `render_requests` (every op-6 request JSON), `layout_of`,
+`control_refs`, `control_label` (Master/Slave fader N, Button N, Keypad N), `control_messages`,
+`decode_deck_message`. The exporter (`scripts/export-mapping-vectors.mjs`) now also writes each
+action's `shape`, `thing`, `wsRequest`, `range` and `fields` (key, required, kind, choices) into the
+vectors file (136.6 KB). `cargo test -p rebelldeck-configurator` reads the golden vectors: 3 tests
+pass — every action renders the exact golden requests at 0/64/127; controlMessages / controlRefs /
+controlLabels / all decode cases match for all four configs; known value shapes (−60…0 → −29.8 at
+64). **Next in T3:** bridge (planBinding, previous-value edges, counters) and feedback (OBS events →
+LED notes) in Rust, deck input through `crates/rebelldeck-midi` as a library, live A2/A3 table.
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 

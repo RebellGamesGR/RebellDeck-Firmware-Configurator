@@ -2058,6 +2058,11 @@
   {
    "id": "streaming.status",
    "label": "Streaming · Streaming Status",
+   "shape": "toggle",
+   "thing": "output",
+   "wsRequest": "ToggleStream",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2080,6 +2085,11 @@
   {
    "id": "recording.status",
    "label": "Recording · Recording Status",
+   "shape": "toggle",
+   "thing": "output",
+   "wsRequest": "ToggleRecord",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2102,6 +2112,11 @@
   {
    "id": "recording.pause",
    "label": "Recording · Pause Status",
+   "shape": "toggle",
+   "thing": "output",
+   "wsRequest": "ToggleRecordPause",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2124,6 +2139,11 @@
   {
    "id": "virtualcam.status",
    "label": "VirtualCamera · Virtual Camera Status",
+   "shape": "toggle",
+   "thing": "output",
+   "wsRequest": "ToggleVirtualCam",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2146,6 +2166,11 @@
   {
    "id": "replaybuffer.status",
    "label": "ReplayBuffer · Replay Buffer Status",
+   "shape": "toggle",
+   "thing": "output",
+   "wsRequest": "ToggleReplayBuffer",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2168,6 +2193,11 @@
   {
    "id": "replaybuffer.save",
    "label": "ReplayBuffer · Save Replay Buffer",
+   "shape": "trigger",
+   "thing": "output",
+   "wsRequest": "SaveReplayBuffer",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2190,6 +2220,11 @@
   {
    "id": "studiomode.status",
    "label": "StudioMode · Studio Mode Status",
+   "shape": "switch",
+   "thing": "studio",
+   "wsRequest": "SetStudioModeEnabled",
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -2221,6 +2256,18 @@
   {
    "id": "studiomode.previewScene",
    "label": "StudioMode · Change Studio Mode Preview Scene",
+   "shape": "trigger",
+   "thing": "studio",
+   "wsRequest": "SetCurrentPreviewScene",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -2254,6 +2301,18 @@
   {
    "id": "scenes.switch",
    "label": "Scenes · Switch Scene",
+   "shape": "trigger",
+   "thing": "scene",
+   "wsRequest": "SetCurrentProgramScene",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -2287,6 +2346,24 @@
   {
    "id": "scenes.screenshot",
    "label": "Scenes · Take Screenshot",
+   "shape": "trigger",
+   "thing": "scene",
+   "wsRequest": "SaveSourceScreenshot",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "field": "C:/tmp/shot.png"
@@ -2327,6 +2404,49 @@
   {
    "id": "sceneitems.position",
    "label": "SceneItems · Position",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": 0,
+    "max": 1920,
+    "unit": "px"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "positionX",
+      "positionY"
+     ]
+    },
+    {
+     "key": "min",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "max",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3,
@@ -2374,6 +2494,24 @@
   {
    "id": "sceneitems.visibility",
    "label": "SceneItems · Visibility",
+   "shape": "switch",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemEnabled",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3
@@ -2414,6 +2552,24 @@
   {
    "id": "sceneitems.locking",
    "label": "SceneItems · Locking",
+   "shape": "switch",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemLocked",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3
@@ -2454,6 +2610,51 @@
   {
    "id": "sceneitems.crop",
    "label": "SceneItems · Crop",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": 0,
+    "max": 1080,
+    "unit": "px"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "cropLeft",
+      "cropRight",
+      "cropTop",
+      "cropBottom"
+     ]
+    },
+    {
+     "key": "min",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "max",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3,
@@ -2501,6 +2702,28 @@
   {
    "id": "sceneitems.alignment",
    "label": "SceneItems · Alignment",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": 0,
+    "max": 10,
+    "unit": "alignment"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3
@@ -2547,6 +2770,49 @@
   {
    "id": "sceneitems.scale",
    "label": "SceneItems · Scale",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": 0.1,
+    "max": 4,
+    "unit": "x"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "scaleX",
+      "scaleY"
+     ]
+    },
+    {
+     "key": "min",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "max",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3,
@@ -2594,6 +2860,11 @@
   {
    "id": "sceneitems.scaleFiltering",
    "label": "SceneItems · Scale Filtering",
+   "shape": "none",
+   "thing": "sceneItem",
+   "wsRequest": null,
+   "range": null,
+   "fields": [],
    "target": {},
    "requests": {
     "0": null,
@@ -2604,6 +2875,40 @@
   {
    "id": "sceneitems.rotation",
    "label": "SceneItems · Rotation",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": -180,
+    "max": 180,
+    "unit": "degrees"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "min",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "max",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3
@@ -2650,6 +2955,38 @@
   {
    "id": "sceneitems.boundsType",
    "label": "SceneItems · Bounding Box Type",
+   "shape": "trigger",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "OBS_BOUNDS_STRETCH",
+      "OBS_BOUNDS_SCALE_INNER",
+      "OBS_BOUNDS_SCALE_OUTER",
+      "OBS_BOUNDS_SCALE_TO_WIDTH",
+      "OBS_BOUNDS_SCALE_TO_HEIGHT",
+      "OBS_BOUNDS_MAX_ONLY",
+      "OBS_BOUNDS_NONE"
+     ]
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3,
@@ -2697,6 +3034,49 @@
   {
    "id": "sceneitems.boundsSize",
    "label": "SceneItems · Bounding Box Size",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": 0,
+    "max": 1920,
+    "unit": "px"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "boundsWidth",
+      "boundsHeight"
+     ]
+    },
+    {
+     "key": "min",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "max",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3,
@@ -2744,6 +3124,28 @@
   {
    "id": "sceneitems.boundsAlignment",
    "label": "SceneItems · Bounding Box Alignment",
+   "shape": "range",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemTransform",
+   "range": {
+    "min": 0,
+    "max": 10,
+    "unit": "alignment"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3
@@ -2790,6 +3192,38 @@
   {
    "id": "sceneitems.blendMode",
    "label": "SceneItems · Blending Mode",
+   "shape": "trigger",
+   "thing": "sceneItem",
+   "wsRequest": "SetSceneItemBlendMode",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "itemId",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "OBS_BLEND_NORMAL",
+      "OBS_BLEND_ADDITIVE",
+      "OBS_BLEND_SUBTRACT",
+      "OBS_BLEND_SCREEN",
+      "OBS_BLEND_MULTIPLY",
+      "OBS_BLEND_LIGHTEN",
+      "OBS_BLEND_DARKEN"
+     ]
+    }
+   ],
    "target": {
     "name": "Sample",
     "itemId": 3,
@@ -2831,6 +3265,22 @@
   {
    "id": "sources.volume",
    "label": "Sources · Volume",
+   "shape": "range",
+   "thing": "source",
+   "wsRequest": "SetInputVolume",
+   "range": {
+    "min": -60,
+    "max": 0,
+    "unit": "dB"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -2867,6 +3317,18 @@
   {
    "id": "sources.mute",
    "label": "Sources · Mute Status",
+   "shape": "toggle",
+   "thing": "source",
+   "wsRequest": "ToggleInputMute",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -2900,6 +3362,34 @@
   {
    "id": "sources.syncOffset",
    "label": "Sources · Sync Offset",
+   "shape": "range",
+   "thing": "source",
+   "wsRequest": "SetInputAudioSyncOffset",
+   "range": {
+    "min": -950,
+    "max": 950,
+    "unit": "ms"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "min",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    },
+    {
+     "key": "max",
+     "required": true,
+     "kind": "number",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -2936,6 +3426,18 @@
   {
    "id": "sources.monitor",
    "label": "Sources · Monitor",
+   "shape": "switch",
+   "thing": "source",
+   "wsRequest": "SetInputAudioMonitorType",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -2972,6 +3474,31 @@
   {
    "id": "sources.mediaStatus",
    "label": "Sources · Media Status",
+   "shape": "trigger",
+   "thing": "source",
+   "wsRequest": "TriggerMediaInputAction",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "choice",
+     "choices": [
+      "play",
+      "pause",
+      "restart",
+      "stop",
+      "next",
+      "previous"
+     ]
+    }
+   ],
    "target": {
     "name": "Sample",
     "field": "play"
@@ -3009,6 +3536,24 @@
   {
    "id": "sources.customSettings",
    "label": "Sources · Custom Source Settings",
+   "shape": "json",
+   "thing": "source",
+   "wsRequest": "SetInputSettings",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "json",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "field": "{\"a\": 1}"
@@ -3055,6 +3600,18 @@
   {
    "id": "transitions.current",
    "label": "Transitions · Change Current Transition",
+   "shape": "trigger",
+   "thing": "transition",
+   "wsRequest": "SetCurrentSceneTransition",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -3088,6 +3645,15 @@
   {
    "id": "transitions.tbar",
    "label": "Transitions · Set Transition Bar (Studio Mode)",
+   "shape": "range",
+   "thing": "transition",
+   "wsRequest": "SetTBarPosition",
+   "range": {
+    "min": 0,
+    "max": 1,
+    "unit": "position"
+   },
+   "fields": [],
    "target": {},
    "requests": {
     "0": [
@@ -3122,6 +3688,18 @@
   {
    "id": "transitions.customSettings",
    "label": "Transitions · Custom Transition Settings",
+   "shape": "json",
+   "thing": "transition",
+   "wsRequest": "SetCurrentSceneTransitionSettings",
+   "range": null,
+   "fields": [
+    {
+     "key": "field",
+     "required": true,
+     "kind": "json",
+     "choices": []
+    }
+   ],
    "target": {
     "field": "{\"a\": 1}"
    },
@@ -3164,6 +3742,24 @@
   {
    "id": "filters.visibility",
    "label": "Filters · Visibility",
+   "shape": "switch",
+   "thing": "filter",
+   "wsRequest": "SetSourceFilterEnabled",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "filter",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "filter": "Sample filter"
@@ -3204,6 +3800,28 @@
   {
    "id": "filters.reorder",
    "label": "Filters · Reorder Filter Appearance",
+   "shape": "range",
+   "thing": "filter",
+   "wsRequest": "SetSourceFilterIndex",
+   "range": {
+    "min": 0,
+    "max": 20,
+    "unit": "index"
+   },
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "filter",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "filter": "Sample filter"
@@ -3244,6 +3862,30 @@
   {
    "id": "filters.customSettings",
    "label": "Filters · Custom Filter Settings",
+   "shape": "json",
+   "thing": "filter",
+   "wsRequest": "SetSourceFilterSettings",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "filter",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "field",
+     "required": true,
+     "kind": "json",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "filter": "Sample filter",
@@ -3294,6 +3936,24 @@
   {
    "id": "hotkeys.trigger",
    "label": "Hotkeys · Activate Predefined Hotkey",
+   "shape": "trigger",
+   "thing": "hotkey",
+   "wsRequest": "TriggerHotkeyByName",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    },
+    {
+     "key": "group",
+     "required": false,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample",
     "group": "Frontend"
@@ -3331,6 +3991,18 @@
   {
    "id": "profiles.change",
    "label": "Profiles · Change Profiles",
+   "shape": "trigger",
+   "thing": "profile",
+   "wsRequest": "SetCurrentProfile",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
@@ -3364,6 +4036,18 @@
   {
    "id": "collections.change",
    "label": "Collections · Change Scene Collections",
+   "shape": "trigger",
+   "thing": "collection",
+   "wsRequest": "SetCurrentSceneCollection",
+   "range": null,
+   "fields": [
+    {
+     "key": "name",
+     "required": true,
+     "kind": "text",
+     "choices": []
+    }
+   ],
    "target": {
     "name": "Sample"
    },
