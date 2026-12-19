@@ -389,6 +389,26 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Update flow in the Tauri shell (2026-12-19):** `tauri-plugin-updater` v2 wired in: plugin init,
+  `updater:default` capability, `plugins.updater` in tauri.conf (minisign pubkey, endpoint
+  https://github.com/RebellGamesGR/.../releases/download/v3.0.0-beta.12/tauri-latest.json — note the
+  org is **RebellGamesGR**, double l; a one-letter typo gives "Could not fetch a valid release JSON"),
+  windows installMode passive. Commands update_state/check/download/install replace the stubs with
+  the Electron state machine: idle → checking → available{version} | current{version} | error{message}
+  → downloading{percent} (throttled per whole percent) → ready{version} → install (NSIS runs and the
+  app exits/relaunches). Events on `update:state`; `describe_update_error` maps network / signature
+  / 404 / first line ≤240 chars. Signing: `npx @tauri-apps/cli@^2 signer generate --ci -w keys/tauri-signing.key -p ""`
+  (keys/ gitignored — CI will need TAURI_SIGNING_PRIVATE_KEY as a secret), sign with
+  `npx tauri signer sign -f keys/tauri-signing.key -p "" <installer>` → .sig goes into the feed's
+  platforms.windows-x86_64.signature. Feed asset `tauri-latest.json` + installer live on release
+  v3.0.0-beta.12. **Measured live:** installed 3.0.0-beta.14 → check → events checking, available
+  3.0.0-beta.15 → download → 0..100% (204 events because a second listener was registered), ready →
+  install → installer replaced the exe and relaunched it → ProductVersion 3.0.0-beta.15, config
+  5,577 bytes and 24 bindings / 14 feedback controls kept, check → current 3.0.0-beta.15.
+  Pitfall: in Python never `open(p,'w').write(open(p).read()...)` — the w-open truncates first (it
+  emptied Cargo.toml once; `git checkout -- src-tauri/Cargo.toml` restored it, then re-add the
+  updater dep if the checkout predates it). UpdateDialog still says "About 105 MB" (Electron copy).
+
 **App icon (2026-12-19):** replaced the old cyan list glyph with a control-surface icon — dark
 squircle, 2×2 keypad pads (top-left and bottom-right lit cyan→violet, the diagonal reading as a
 control mapped to its lamp) and one wide fader with a pale knob. Generated with Pillow at 1024
