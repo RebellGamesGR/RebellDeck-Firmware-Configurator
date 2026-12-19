@@ -52,7 +52,7 @@ assert.ok(!/publishUpdateState\(\{ status: 'error', message: String\(/.test(main
 
 // 5. What the dialog promises -----------------------------------------------------
 assert.match(dialog, /Not code-signed/, 'the unsigned reality must be stated, not glossed')
-assert.match(dialog, /verified by the checksum in latest\.yml/, 'and what actually protects the download named')
+assert.match(dialog, /verified with the update signing key/, 'and what actually protects the download named')
 assert.match(dialog, /Restart and install/, 'the restart is a button, never automatic')
 assert.ok(!/electron-updater/.test(dialog), 'the renderer must not reach for the updater itself')
 

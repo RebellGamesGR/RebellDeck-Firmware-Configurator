@@ -10,8 +10,9 @@ import { cn } from '../lib/utils'
  *
  * Nothing here is code-signed, and saying so is part of the feature. The first
  * install meets SmartScreen because there is no certificate; the updates that
- * follow are verified by the sha512 in latest.yml, not by a publisher. A dialog
- * that implied otherwise would be lying about the one thing the user is deciding.
+ * follow are verified by the update signing key (minisign, in tauri-latest.json),
+ * not by a publisher. A dialog that implied otherwise would be lying about the
+ * one thing the user is deciding.
  *
  * The main process owns the update state and publishes it; this only renders the
  * latest thing it said, so a check started from the menu and one started here can
