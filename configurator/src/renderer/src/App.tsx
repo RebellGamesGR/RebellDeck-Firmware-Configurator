@@ -38,6 +38,8 @@ import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
 import { ObsMappingEditor } from './components/ObsMappingEditor'
 import { ObsWorkspace } from './components/ObsWorkspace'
 import { StatusBar } from './components/StatusBar'
+import { OnboardingChecklist } from './components/OnboardingChecklist'
+import { checklistItems } from './app/checklist'
 import { ObsOutputsDialog } from './components/ObsOutputsDialog'
 import { startDeckInput } from './lib/deck-input'
 import { startDeckOutput } from './lib/deck-output'
@@ -599,6 +601,14 @@ export default function App() {
   // (and, when the profile is rendered, the UUIDs the plugin matches on).
   const [obsSnapshot, setObsSnapshot] = useState<ObsSnapshot | null>(null)
   const [showObsOutputs, setShowObsOutputs] = useState(false)
+  // U2 — the Get started checklist hides itself when complete, or when the user hides it
+  const [checklistHidden, setChecklistHidden] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('rebelldeck.checklist.hidden') === '1'
+    } catch {
+      return false
+    }
+  })
   const [deckInput, setDeckInput] = useState<{ ports: string[]; reason: string | null } | null>(null)
 
   useEffect(() => {
@@ -905,6 +915,15 @@ export default function App() {
     if (first) setStep(first.index)
   }
 
+  const hideChecklist = () => {
+    setChecklistHidden(true)
+    try {
+      localStorage.setItem('rebelldeck.checklist.hidden', '1')
+    } catch {
+      /* private mode: the checklist simply shows again next time */
+    }
+  }
+
   /** Which phase of the job a step belongs to; the sidebar prints a heading
    *  whenever this changes, so twelve flat rows read as five short groups. */
   const stepGroup = (id: string) =>
@@ -1012,6 +1031,21 @@ export default function App() {
   // The connected deck answers a SysEx identity request; the app compares the
   // revision it reports with the one this configuration would compile.
   const [deviceState, setDeviceState] = useState<DeviceReportState>({ status: 'idle' })
+  // U2 — ticks come from the configuration itself (app/checklist.ts), never stored.
+  // Plain computation (cheap) so it reads state declared later in the component.
+  const enabledCount = (box: any) =>
+    Object.values(box || {}).filter((v: any) => v && typeof v === 'object' && 'enabled' in v && (v as any).enabled).length
+  const checklist = checklistItems({
+    boardCount,
+    enabledMaster: enabledCount(config.master),
+    enabledSlave: config.slave ? enabledCount(config.slave) : 0,
+    isDual,
+    transportChosen: Boolean(transportInfo?.transport || transportInfo?.effective),
+    effective: transportInfo?.effective ?? null,
+    bindings: mappingOf(config).bindings.length,
+    deckAnswered: deviceState.status === 'ready',
+    builtOrRead: buildStatus === 'success' || deviceState.status === 'ready',
+  })
 
   const readConnectedDeck = useCallback(async () => {
     setDeviceState({ status: 'reading' })
@@ -2644,6 +2678,9 @@ export default function App() {
           <div className="flex-1 flex flex-col min-w-0 border-r border-border">
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               <PinConflictBanner conflicts={pinConflicts} />
+              {!checklistHidden && checklist.some((item) => !item.done) ? (
+                <OnboardingChecklist items={checklist} onGo={goWorkspace} onHide={hideChecklist} />
+              ) : null}
               <ValidationBanner validation={validation} />
               {renderStep()}
             </div>

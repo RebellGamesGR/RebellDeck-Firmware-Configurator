@@ -259,6 +259,22 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.10
+
+U2, second part: a Get started checklist for new owners, and the keypad map shows what each key
+actually does.
+
+- **Get started checklist** at the top of the content: four plain steps — choose your boards, set
+  up your controls, connect OBS and decide what each control does, build and flash the firmware.
+  Each tick is derived from the configuration itself, so it cannot be stale; clicking a row opens
+  the workspace that answers it, and Hide remembers the choice. Once all four are done the
+  checklist disappears on its own. In MIDI mode "connect OBS" needs only the transport choice
+  (obs-midi-mg does the answering); in WebSocket mode it needs at least one mapped control.
+- **The keypad map now says what each key does.** Under each key's note and pixel, the OBS action
+  bound to it is shown the way the OBS page names it, with its target: "Scenes · Switch Scene —
+  Lobby", "Hotkeys · Activate Predefined Hotkey — Soundboard: 'AGHHHHHH!'", "Recording · Pause
+  Status", "No action (LED only)" for a lamp-only key — and nothing for an unbound key.
+
 ## What's New in v3.0.0-beta.9
 
 U2, first part: a status bar and a tidier toolbar, plus the three readability fixes the UI gate

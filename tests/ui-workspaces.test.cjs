@@ -20,7 +20,7 @@ async function load() {
   const esbuild = requireFromConfigurator('esbuild')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebelldeck-ui-ws-'))
   const entry = path.join(dir, 'entry.ts')
-  fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(REN, 'app/workspaces.ts'))}\n`)
+  fs.writeFileSync(entry, [`export * from ${JSON.stringify(path.join(REN, 'app/workspaces.ts'))}`, `export * from ${JSON.stringify(path.join(REN, 'app/checklist.ts'))}`].join('\n'))
   const outfile = path.join(dir, 'bundle.cjs')
   await esbuild.build({ entryPoints: [entry], bundle: true, format: 'cjs', platform: 'node', outfile, logLevel: 'silent' })
   return require(outfile)
@@ -157,6 +157,39 @@ async function main() {
   assert.ok(!preview.includes('text-muted-foreground/50'), 'preview GPIO numbers are no longer 50% muted (2.66:1 measured)')
   const keypadMap = fs.readFileSync(path.join(REN, 'components/KeypadMap.tsx'), 'utf-8')
   assert.ok(!keypadMap.includes('text-[9px]') && keypadMap.includes('text-[10px]'), 'keypad map editor text is 10px, not 9px')
+
+  // --- 6. U2 — the Get started checklist and the keypad map's OBS action -----------
+  const base = { boardCount: 2, enabledMaster: 2, enabledSlave: 3, isDual: true, transportChosen: true, effective: 'websocket', bindings: 4, deckAnswered: false, builtOrRead: false }
+  const items = W.checklistItems(base)
+  assert.deepStrictEqual(items.map((i) => i.id), ['deck', 'controls', 'obs', 'build'])
+  assert.deepStrictEqual(items.map((i) => i.workspace), ['deck', 'controls', 'obs', 'build'])
+  const by = (list) => Object.fromEntries(list.map((i) => [i.id, i.done]))
+  assert.strictEqual(by(items).deck, true, 'boards are always chosen (the app starts from a default)')
+  assert.strictEqual(by(items).controls, true, 'dual deck with both boards configured')
+  assert.strictEqual(by(items).obs, true, 'websocket with bindings')
+  assert.strictEqual(by(items).build, false, 'not flashed yet')
+  assert.strictEqual(by(W.checklistItems({ ...base, bindings: 0 })).obs, false, 'websocket with no bindings is not done')
+  assert.strictEqual(by(W.checklistItems({ ...base, bindings: 0, effective: 'midi' })).obs, true, 'MIDI needs only the choice — obs-midi-mg answers')
+  assert.strictEqual(by(W.checklistItems({ ...base, transportChosen: false })).obs, false, 'no transport chosen is not done')
+  assert.strictEqual(by(W.checklistItems({ ...base, isDual: true, enabledSlave: 0 })).controls, false, 'dual deck with an empty slave is not done')
+  assert.strictEqual(by(W.checklistItems({ ...base, isDual: false, enabledSlave: 0 })).controls, true, 'single deck needs only the master')
+  assert.strictEqual(by(W.checklistItems({ ...base, builtOrRead: true })).build, true, 'a finished build or an answered identity ticks Build')
+  assert.deepStrictEqual(W.checklistProgress(items), { done: 3, total: 4, complete: false })
+  assert.deepStrictEqual(W.checklistProgress(W.checklistItems({ ...base, builtOrRead: true })), { done: 4, total: 4, complete: true })
+
+  const checklist = fs.readFileSync(path.join(REN, 'components/OnboardingChecklist.tsx'), 'utf-8')
+  for (const pin of ['data-testid="onboarding-checklist"', 'Get started', 'data-testid={`checklist-${item.id}`}', 'data-done={item.done ? \'true\' : \'false\'}', 'Hide']) {
+    assert.ok(checklist.includes(pin), `the checklist carries ${pin}`)
+  }
+  assert.ok(app.includes("from './components/OnboardingChecklist'") && app.includes('<OnboardingChecklist items={checklist} onGo={goWorkspace} onHide={hideChecklist} />'), 'App renders the checklist')
+  assert.ok(app.includes('!checklistHidden && checklist.some((item) => !item.done)'), 'the checklist hides itself when complete or hidden')
+  assert.ok(app.includes("localStorage.getItem('rebelldeck.checklist.hidden')") && app.includes("localStorage.setItem('rebelldeck.checklist.hidden', '1')"), 'hiding the checklist is remembered')
+  assert.ok(app.includes('checklistItems({'), 'ticks come from app/checklist.ts, not from stored flags')
+
+  const keypadMapSource = fs.readFileSync(path.join(REN, 'components/KeypadMap.tsx'), 'utf-8')
+  assert.ok(keypadMapSource.includes("from '../../../shared/obs-mapping'") && keypadMap.includes('bindingFor(mapping, `key.${index}`)'), 'the keypad map looks up each key’s OBS binding')
+  assert.ok(keypadMapSource.includes('actionLabel') && keypadMap.includes('actionSpec'), 'and renders the action label')
+  assert.ok(keypadMapSource.includes('data-testid={`key-${') && keypadMap.includes('-action`}'), 'with a test id per key')
 
   console.log('UI-WORKSPACES TEST: PASS')
 }

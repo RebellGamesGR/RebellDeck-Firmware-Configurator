@@ -4,6 +4,7 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import type { Config } from '../lib/default-config'
+import { actionLabel, actionSpec, bindingFor, mappingOf } from '../../../shared/obs-mapping'
 
 // The PCB chain runs left to right, then right to left. Pixel 0 is the
 // sacrificial booster and is never assigned, so positions start at 1.
@@ -48,6 +49,18 @@ export function KeypadMapEditor({
 
   const notes = resolve(keypad.key_notes, count, (index) => Math.min(127, baseNote + index))
   const leds = resolve(keypad.led_map, count, (index) => SERPENTINE[index] ?? 0)
+
+  // U2 — what each key does in OBS, straight from the mapping: the same label the
+  // OBS page shows for that control, plus its target (a scene, a source, a hotkey).
+  const mapping = mappingOf(config)
+  const actionFor = (index: number): string | null => {
+    const binding = bindingFor(mapping, `key.${index}`)
+    if (!binding) return null
+    const spec = actionSpec(binding.action)
+    const label = spec ? actionLabel(spec) : binding.action
+    const target = binding.target?.name
+    return target ? `${label} — ${target}` : label
+  }
 
   const pixelCount = Math.max(1, config.slave?.ws2812?.pixel_count || 17)
   const highestPixel = pixelCount - 1
@@ -136,6 +149,17 @@ export function KeypadMapEditor({
                   L{pixel}
                 </span>
               </div>
+              {actionFor(index) ? (
+                <p
+                  className="mt-1 truncate text-[10px] text-primary-soft"
+                  title={`OBS: ${actionFor(index)}`}
+                  data-testid={`key-${
+                    index + 1
+                  }-action`}
+                >
+                  {actionFor(index)}
+                </p>
+              ) : null}
               <div className="mt-2 space-y-1">
                 <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">Note</Label>
                 <Input

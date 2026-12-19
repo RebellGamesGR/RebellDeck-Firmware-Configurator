@@ -436,8 +436,22 @@ full `text-muted-foreground` (was /50), sidebar group headings full muted (was /
 `text-[10px]` (was 9). Measured live: bar read "RebellDeck 3.0.0-beta.9 · OBS 33.0.3 ·
 WebSocket direct · RebellDeck v2 on MIDI · Configuration valid"; footer list = Export, Import,
 Wiring, OBS, undo, redo, Pin Editor, Deck Settings; screenshot `shot-u2-statusbar.png`.
-**Still to do in U2:** deck mock as selection surface, first-run checklist, keypad map showing
-the imported action (D).
+**Progress (3.0.0-beta.10, second part):** `app/checklist.ts` — `checklistItems(input)` derives
+four ticks from the configuration (deck always; controls = master and, on a dual deck, slave
+components enabled; obs = transport chosen and, in WebSocket mode, at least one binding; build =
+a finished build or the identity read answered) plus `checklistProgress`; `components/
+OnboardingChecklist.tsx` renders "Get started · N of 4 done", each row a button that jumps to its
+workspace via `goWorkspace`, Hide persisted in `localStorage['rebelldeck.checklist.hidden']`;
+`App.tsx` shows it above the validation banner only while something is unticked. `KeypadMap.tsx`
+now prints each key's OBS action (from `mappingOf`/`bindingFor` + `actionLabel` + target name)
+under the key header, `data-testid="key-N-action"`. Tests in `ui-workspaces.test.cjs` section 6.
+Measured live: checklist read "Get started 3 of 4 done", clicking "Set up your controls" landed on
+Controls; the keypad step showed 12 captions — "Recording · Recording Status", "Recording · Pause
+Status", "ReplayBuffer · Save Replay Buffer", "Streaming · Streaming Status", "Scenes · Switch
+Scene — Lobby/Chat/Game/Recording", "Hotkeys · Activate Predefined Hotkey — Soundboard:
+'AGHHHHHH!'". Screenshot `shot-u2-keypad-checklist.png`.
+**Still to do in U2:** the deck drawing as a click-to-navigate surface (the mock lives in a
+preview side panel; its click selects a board for the preview, not a step).
 - **U3 — carried into Tauri:** visual gate on WebKitGTK at the Debian box; adjust CSS only where
   WebKit differs; screenshots attached per workspace.
 
