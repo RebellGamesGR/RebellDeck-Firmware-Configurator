@@ -77,9 +77,10 @@ impl Endpoint {
     }
 }
 
-/// Where OBS keeps the obs-websocket config, per platform. Read-only.
-pub fn config_path() -> Option<PathBuf> {
-    let base = if cfg!(windows) {
+/// Base directory holding OBS's config (Windows %APPDATA%, macOS Application Support,
+/// Linux XDG_CONFIG_HOME or ~/.config).
+fn config_base() -> Option<PathBuf> {
+    if cfg!(windows) {
         std::env::var("APPDATA").ok().map(PathBuf::from)
     } else if cfg!(target_os = "macos") {
         std::env::var("HOME")
@@ -90,8 +91,58 @@ pub fn config_path() -> Option<PathBuf> {
             .ok()
             .map(PathBuf::from)
             .or_else(|| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".config")))
-    }?;
-    Some(base.join("obs-studio/plugin_config/obs-websocket/config.json"))
+    }
+}
+
+/// Where OBS keeps the obs-websocket config (obs-websocket 5.2+ and anything bundled in
+/// OBS 30+), per platform. Read-only.
+pub fn config_path() -> Option<PathBuf> {
+    Some(config_base()?.join("obs-studio/plugin_config/obs-websocket/config.json"))
+}
+
+/// Older obs-websocket (5.1.x — what Debian 12 ships with OBS 29.0.2) keeps its settings in
+/// OBS's global.ini under [OBSWebSocket] instead: FirstLoad, ServerEnabled, ServerPort,
+/// AlertsEnabled, AuthRequired, ServerPassword. Read-only.
+pub fn legacy_config_path() -> Option<PathBuf> {
+    Some(config_base()?.join("obs-studio/global.ini"))
+}
+
+/// Parse the [OBSWebSocket] section of global.ini → (server_enabled, port, auth_required,
+/// password). None when the section is absent.
+pub fn parse_legacy_global_ini(text: &str) -> Option<(bool, u16, bool, Option<String>)> {
+    let mut in_section = false;
+    let mut seen = false;
+    let mut enabled = false;
+    let mut port = OBS_DEFAULT_PORT;
+    let mut auth = true;
+    let mut password: Option<String> = None;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.starts_with('[') {
+            in_section = line.eq_ignore_ascii_case("[OBSWebSocket]");
+            if in_section {
+                seen = true;
+            }
+            continue;
+        }
+        if !in_section || line.is_empty() || line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else { continue };
+        let (key, value) = (key.trim(), value.trim());
+        match key.to_ascii_lowercase().as_str() {
+            "serverenabled" => enabled = value.eq_ignore_ascii_case("true"),
+            "serverport" => port = value.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(OBS_DEFAULT_PORT),
+            "authrequired" => auth = value.eq_ignore_ascii_case("true"),
+            "serverpassword" => password = if value.is_empty() { None } else { Some(value.to_string()) },
+            _ => {}
+        }
+    }
+    if seen {
+        Some((enabled, port, auth, password))
+    } else {
+        None
+    }
 }
 
 /// Read OBS's own obs-websocket config. Never writes to it.
@@ -102,6 +153,22 @@ pub fn discover() -> Endpoint {
     let shown = path.to_string_lossy().to_string();
     let parsed: Option<Value> = std::fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str(&text).ok());
     let Some(parsed) = parsed else {
+        // No config.json: older obs-websocket (OBS 29 / 5.1.x) keeps the same settings in
+        // OBS's global.ini under [OBSWebSocket].
+        if let Some(legacy) = legacy_config_path() {
+            if let Ok(text) = std::fs::read_to_string(&legacy) {
+                if let Some((enabled, port, auth, password)) = parse_legacy_global_ini(&text) {
+                    return Endpoint {
+                        config_found: true,
+                        server_enabled: enabled,
+                        port,
+                        auth_required: auth,
+                        password,
+                        config_path: Some(legacy.to_string_lossy().to_string()),
+                    };
+                }
+            }
+        }
         return Endpoint { config_found: false, server_enabled: false, port: OBS_DEFAULT_PORT, auth_required: true, password: None, config_path: Some(shown) };
     };
     let port = parsed
@@ -688,5 +755,25 @@ async fn request(
             }
             Some(Ok(_)) => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_global_ini_section_is_parsed() {
+        let ini = "[General]\nLanguage=en-US\n\n[OBSWebSocket]\nFirstLoad=false\nServerEnabled=true\nServerPort=4455\nAlertsEnabled=false\nAuthRequired=true\nServerPassword=rebelldeck-vm-4455\n\n[Other]\nServerPassword=wrong\n";
+        let (enabled, port, auth, password) = parse_legacy_global_ini(ini).expect("section present");
+        assert!(enabled);
+        assert_eq!(port, 4455);
+        assert!(auth);
+        assert_eq!(password.as_deref(), Some("rebelldeck-vm-4455"));
+    }
+
+    #[test]
+    fn legacy_global_ini_without_section_is_none() {
+        assert!(parse_legacy_global_ini("[General]\nFirstRun=true\n").is_none());
     }
 }
