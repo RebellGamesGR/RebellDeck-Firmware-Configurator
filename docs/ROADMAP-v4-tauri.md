@@ -399,7 +399,13 @@ dialog gone on the next launch.
   latest.yml; new "What's New in v3.0.0-beta.17". Release `v3.0.0-beta.17` (prerelease) carries the
   Tauri assets for Windows/Linux/macOS + the three-platform feed; Electron 3.0.0-beta.12 stays as
   the legacy release. The Electron app (configurator/ package, beta.12) is no longer bumped; the
-  Tauri version is the app version from here on.
+  Tauri version is the app version from here on. **Released:** CI run 50520986279 green,
+  release v3.0.0-beta.17 (prerelease, tag pushed) with 10 assets — Setup exe + .sig (15.6 MB),
+  AppImage 81.5 MB + .sig, .deb 7.1 MB + .sig, aarch64 dmg 5.6 MB, app.tar.gz + .sig, and the
+  three-platform tauri-latest.json (URLs on the v3.0.0-beta.17 tag). Verified by installing the
+  release exe: version 3.0.0-beta.17, OBS connected 33.0.3, update_check → current. The old v3.0.0-beta.12
+  release keeps the Electron + Tauri-preview assets; its tauri-latest.json still points at beta.16
+  so Tauri previews update to beta.16 and then, via the new endpoint, to beta.17.
 
 **`--selftest` headless report (2026-12-19), Tauri 3.0.0-beta.16:** a command-line flag that
   starts the shell hidden, waits up to 20 s for OBS, asks the deck identity, runs the generator over
