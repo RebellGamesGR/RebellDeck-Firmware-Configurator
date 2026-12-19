@@ -21,15 +21,16 @@ export interface WorkspaceDef {
 export const WORKSPACES: WorkspaceDef[] = [
   { id: 'deck', label: 'Deck', hint: 'What the hardware is: boards, components' },
   { id: 'controls', label: 'Controls', hint: 'Every control on the deck' },
-  { id: 'obs', label: 'OBS', hint: 'MIDI, the mapping and the connection' },
+  { id: 'obs', label: 'OBS', hint: 'Connect OBS, map every control, preview both outputs' },
   { id: 'build', label: 'Build', hint: 'Flash the firmware and watch it live' },
 ]
 
 export function workspaceOf(stepId: string): WorkspaceId {
   if (stepId === 'arch' || stepId === 'master_components' || stepId === 'slave_components') return 'deck'
-  // 'advanced' holds I²C, MIDI, features and the OBS Mapping editor for now; U1
-  // gives OBS its own page and Advanced goes back under Controls.
-  if (stepId === 'advanced') return 'obs'
+  // U1 — OBS has its own page; 'advanced' is the remaining global settings
+  // (project, I²C, MIDI, presets, features) and belongs with Controls.
+  if (stepId === 'obs') return 'obs'
+  if (stepId === 'advanced') return 'controls'
   if (stepId === 'build' || stepId === 'live') return 'build'
   return 'controls'
 }

@@ -404,6 +404,22 @@ done yet; the steps render exactly as before.
   Feedback cards from `ObsDiagnosticsDialog` into one page with three sections (Connection &
   transport, Mapping, Outputs preview & diagnostics); import panel stays at the top of Mapping;
   both output previews become tabs instead of a modal.
+
+**Progress (3.0.0-beta.8):** `components/ObsWorkspace.tsx` is the OBS page, reached as its own
+step (`id: 'obs'`, label OBS, order 12 of 15) in the OBS workspace. Three cards: **OBS Link**
+(live status pill "Connected · OBS 33.0.3 · obs-websocket 5.7.6", transport label, scenes /
+sources / program scene, deck-MIDI line from `deckInput`, Refresh, the diagnostics dialog button),
+**OBS Mapping** (the editor + Preview both outputs + the WebSocket listening note) and
+**obs-midi-mg profile** (export toggle, profile name, scene collection, explanation). The OBS
+sections were removed from Advanced, which is now the last step of the Controls workspace
+(project metadata, I²C, presets, MIDI mapping, USB identity, features). `workspaceOf('obs') →
+'obs'`, `workspaceOf('advanced') → 'controls'`. `tests/ui-workspaces.test.cjs` pins the page and
+the removal. Measured live: OBS page showed the connected status, "5 scenes · 27 sources ·
+program: Lobby", "Listening to the deck on RebellDeck v2" (sidecar); Advanced showed Feature
+Toggles and I²C and no OBS Mapping; screenshot `shot-u1-obs-page.png`. **Still open in U1:** the
+diagnostics dialog is still a dialog (linked from the link card, not absorbed), the footer still
+carries the OBS / OBS Outputs / OBS Link shortcuts, and the both-outputs preview is still a
+dialog rather than tabs on the page.
 - **U2 — deck as navigator, status bar, checklist (≈1–1.5):** deck mock as selection surface;
   status bar fed by trayInfo + obs status + device report; first-run checklist; validation chip
   with jump-to-field; fix the three contrast failures; keypad map shows imported actions

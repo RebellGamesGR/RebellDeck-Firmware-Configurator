@@ -46,10 +46,11 @@ async function main() {
   assert.strictEqual(W.workspaceOf('arch'), 'deck')
   assert.strictEqual(W.workspaceOf('master_components'), 'deck')
   assert.strictEqual(W.workspaceOf('slave_components'), 'deck')
-  assert.strictEqual(W.workspaceOf('advanced'), 'obs', 'Advanced holds the OBS mapping until U1')
+  assert.strictEqual(W.workspaceOf('obs'), 'obs', 'OBS has its own page')
+  assert.strictEqual(W.workspaceOf('advanced'), 'controls', 'Advanced is global settings now that OBS moved out')
   assert.strictEqual(W.workspaceOf('build'), 'build')
   assert.strictEqual(W.workspaceOf('live'), 'build')
-  for (const control of ['master_display', 'master_encoder', 'master_faders', 'master_leds', 'slave_faders', 'slave_leds', 'slave_keypad', 'slave_buttons']) {
+  for (const control of ['master_display', 'master_encoder', 'master_faders', 'master_leds', 'slave_faders', 'slave_leds', 'slave_keypad', 'slave_buttons', 'advanced']) {
     assert.strictEqual(W.workspaceOf(control), 'controls', `${control} belongs to Controls`)
   }
 
@@ -59,7 +60,7 @@ async function main() {
     { id: 'arch' }, { id: 'master_components' }, { id: 'slave_components' },
     { id: 'master_display' }, { id: 'master_encoder' }, { id: 'master_faders' }, { id: 'master_leds' },
     { id: 'slave_faders' }, { id: 'slave_leds' }, { id: 'slave_keypad' }, { id: 'slave_buttons' },
-    { id: 'advanced' }, { id: 'build' }, { id: 'live' },
+    { id: 'obs' }, { id: 'advanced' }, { id: 'build' }, { id: 'live' },
   ]
   const seen = new Set()
   for (const w of W.WORKSPACES) {
@@ -76,7 +77,8 @@ async function main() {
   const deck = W.stepsInWorkspace(steps, 'deck').map((e) => e.step.id)
   assert.deepStrictEqual(deck, ['arch', 'master_components', 'slave_components'], 'Deck is the hardware steps, in order')
   const obs = W.stepsInWorkspace(steps, 'obs').map((e) => e.step.id)
-  assert.deepStrictEqual(obs, ['advanced'])
+  assert.deepStrictEqual(obs, ['obs'], 'the OBS workspace is the OBS page')
+  assert.strictEqual(W.stepsInWorkspace(steps, 'controls').map((e) => e.step.id).pop(), 'advanced', 'Advanced closes the Controls workspace')
   assert.deepStrictEqual(W.stepsInWorkspace(steps, 'build').map((e) => e.step.id), ['build', 'live'])
 
   // --- 2. the platform adapter -------------------------------------------------------
@@ -120,6 +122,22 @@ async function main() {
   assert.ok(app.includes('workspaceSteps.map('), 'the nav lists only the active workspace’s steps')
   assert.ok(app.includes('const workspace = workspaceOf(currentStep.id)'), 'the workspace follows the step in view')
   assert.ok(!/steps\.map\(\(s, i\) =>/.test(app), 'the old flat list is gone from the sidebar')
+
+  // --- 4. U1 — the OBS page -----------------------------------------------------------
+  assert.ok(app.includes("from './components/ObsWorkspace'"), 'App imports the OBS page')
+  assert.ok(app.includes("case 'obs': {"), 'there is an obs step in the switch')
+  assert.ok(/case 'obs':[\s\S]{0,900}<ObsWorkspace/.test(app), 'the obs step renders ObsWorkspace')
+  const obsPage = fs.readFileSync(path.join(REN, 'components/ObsWorkspace.tsx'), 'utf-8')
+  for (const pin of ['data-testid="obs-workspace"', 'title="OBS Link"', 'title="OBS Mapping"', 'title="obs-midi-mg profile"', 'OBS Link &amp; diagnostics', 'Preview both outputs', 'ObsMappingEditor', 'platform.obs.refresh()']) {
+    assert.ok(obsPage.includes(pin), `the OBS page carries ${pin}`)
+  }
+  assert.ok(obsPage.includes('Transport') && obsPage.includes('Deck MIDI'), 'the link card says transport and deck MIDI state')
+  // the OBS content left Advanced: its case must not hold the mapping editor or the profile fields
+  const advanced = app.slice(app.indexOf("case 'advanced': {"), app.indexOf("case 'build': {"))
+  assert.ok(!advanced.includes('ObsMappingEditor'), 'the mapping editor is no longer in Advanced')
+  assert.ok(!advanced.includes('OBS Studio MIDI-MG Integration'), 'the obs-midi-mg fields are no longer in Advanced')
+  assert.ok(!advanced.includes('title="OBS Mapping"'), 'the OBS Mapping section is no longer in Advanced')
+  assert.ok(advanced.includes('Feature Toggles') && advanced.includes('I²C Interconnect Bus'), 'Advanced keeps the global settings')
 
   console.log('UI-WORKSPACES TEST: PASS')
 }

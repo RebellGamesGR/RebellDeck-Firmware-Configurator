@@ -36,6 +36,7 @@ import { DeckSettingsDialog } from './components/DeckSettingsDialog'
 import { FirstRunDialog } from './components/FirstRunDialog'
 import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
 import { ObsMappingEditor } from './components/ObsMappingEditor'
+import { ObsWorkspace } from './components/ObsWorkspace'
 import { ObsOutputsDialog } from './components/ObsOutputsDialog'
 import { startDeckInput } from './lib/deck-input'
 import { startDeckOutput } from './lib/deck-output'
@@ -882,7 +883,8 @@ export default function App() {
     })
 
     s.push(
-      { id: 'advanced', label: 'Advanced', icon: Wrench, desc: 'I²C, MIDI, features & OBS' },
+      { id: 'obs', label: 'OBS', icon: Radio, desc: 'OBS link, the mapping and both outputs' },
+      { id: 'advanced', label: 'Advanced', icon: Wrench, desc: 'Project, I²C, MIDI, presets & features' },
       { id: 'build', label: 'Build & Flash', icon: HardDrive, desc: 'Generate headers & flash boards' },
       { id: 'live', label: 'Live View', icon: Activity, desc: 'Watch what the deck actually sees' }
     )
@@ -907,9 +909,11 @@ export default function App() {
   const stepGroup = (id: string) =>
     id === 'arch' ? 'Setup'
       : id === 'master_components' || id === 'slave_components' ? 'Components'
-        : id === 'advanced' || id === 'build' || id === 'live' ? 'Finish'
-          : id.startsWith('master_') ? 'Master settings'
-            : 'Slave settings'
+        : id === 'obs' ? 'OBS'
+          : id === 'build' || id === 'live' ? 'Finish'
+            : id === 'advanced' ? 'Global'
+              : id.startsWith('master_') ? 'Master settings'
+                : 'Slave settings'
 
   // The current step sets the default board, but an explicit click in the
   // preview wins until the wizard moves to another step.
@@ -1994,6 +1998,22 @@ export default function App() {
       }
 
       // Advanced Settings
+      // U1 — the OBS page: link, mapping and the obs-midi-mg profile fields together.
+      case 'obs': {
+        return (
+          <ObsWorkspace
+            config={config}
+            updateConfig={updateConfig}
+            snapshot={obsSnapshot}
+            resolve={obsImportResolve}
+            transport={transportInfo}
+            deckInput={deckInput}
+            onOpenDiagnostics={() => setShowObsDiagnostics(true)}
+            onOpenOutputs={() => setShowObsOutputs(true)}
+          />
+        )
+      }
+
       case 'advanced': {
         return (
           <StepContent title="Advanced Settings" icon={Wrench} description="I²C interconnect bus, USB MIDI identity, feature toggles, and OBS MIDI-MG integration">
@@ -2127,79 +2147,6 @@ export default function App() {
                   <NumberInput label="Product ID (hex)" value={config.midi.product_id} onChange={(v) => updateConfig('midi.product_id', v)} min={0} max={0xFFFF} />
                   <NumberInput label="MIDI Channel Base (0-15)" value={config.midi.channel_base} onChange={(v) => updateConfig('midi.channel_base', v)} min={0} max={15} />
                 </FormGrid>
-              </Section>
-
-              <Section title="OBS Studio MIDI-MG Integration" icon={Radio} description="Generate profile mappings for the obs-midi-mg plugin">
-                <FormGrid>
-                  <div className="flex items-center gap-2 pt-4">
-                    <Checkbox checked={config.obs_midi_mg.enabled} onCheckedChange={(c) => updateConfig('obs_midi_mg.enabled', c)} />
-                    <span className="text-sm font-medium">Enable OBS MIDI-MG Profile Export</span>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label className="text-xs font-medium text-muted-foreground">Profile Name</Label>
-                    <Input value={config.obs_midi_mg.profile_name} onChange={(e) => updateConfig('obs_midi_mg.profile_name', e.target.value)} placeholder="RebellDeck Profile" />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label className="text-xs font-medium text-muted-foreground">OBS Scene Collection Target</Label>
-                    <Input value={config.obs_midi_mg.scene_collection} onChange={(e) => updateConfig('obs_midi_mg.scene_collection', e.target.value)} placeholder="Main" />
-                  </div>
-                  <div className="sm:col-span-2 pt-2">
-                    <Label className="text-xs font-medium text-muted-foreground">What the export contains</Label>
-                    <div className="space-y-1 p-3 bg-muted/30 rounded-lg border border-border/50 text-xs text-muted-foreground">
-                      <p>
-                        One binding per control, with the MIDI message already filled in: the encoder as CC, the faders as
-                        CC, the buttons and keypad as notes on their configured channel.
-                      </p>
-                      <p>
-                        A control bound in the OBS Mapping section below ships with a real action and its target, resolved
-                        to the UUIDs the plugin matches on from the connected OBS. Unbound controls keep the placeholder
-                        action: pick the scene or source in obs-midi-mg after importing.
-                      </p>
-                      <p>
-                        The device name is the one Windows enumerates, so the bindings attach to the deck without editing.
-                      </p>
-                    </div>
-                  </div>
-                </FormGrid>
-              </Section>
-
-              <Section
-                title="OBS Mapping"
-                icon={Radio}
-                description="One target per control, transport-neutral: renders both the obs-midi-mg profile and the WebSocket bridge config"
-              >
-                <div className="space-y-3">
-                  <ObsMappingEditor
-                    config={config}
-                    suggestions={{
-                      scenes: obsSnapshot?.scenes?.names || [],
-                      sources: (obsSnapshot?.sources?.items || []).map((item: any) => item.name),
-                    }}
-                    resolve={obsImportResolve}
-                    onChange={(mapping) => updateConfig('obs.bindings', mapping.bindings as any)}
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setShowObsOutputs(true)}>
-                      <Layers className="mr-1.5 h-3.5 w-3.5" />
-                      Preview both outputs
-                    </Button>
-                    <span className="text-[11px] text-muted-foreground">
-                      {obsSnapshot?.connection?.phase === 'connected'
-                        ? 'OBS connected — targets resolve to UUIDs'
-                        : 'OBS not connected — the profile leaves targets for the plugin'}
-                    </span>
-                  </div>
-                  {transportInfo?.effective === 'websocket' ? (
-                    <p className="text-[11px] leading-snug text-muted-foreground">
-                      WebSocket mode is active: the bridge in this app executes these bindings from the deck&rsquo;s MIDI
-                      {deckInput
-                        ? deckInput.ports.length
-                          ? ` (listening on ${deckInput.ports.join(', ')})`
-                          : ` — ${deckInput.reason || 'no deck port found'}`
-                        : '…'}.
-                    </p>
-                  ) : null}
-                </div>
               </Section>
 
               <Section title="Feature Toggles" icon={Sparkles} description="Behavioural features are compiled into the firmware or left out of it by the generated headers — a change here needs Generate Headers and a flash to take effect.">

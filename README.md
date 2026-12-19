@@ -259,6 +259,24 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.8
+
+U1: OBS has its own page. Everything OBS was spread across is now in one place, the OBS workspace
+in the sidebar.
+
+- **OBS Link** card: whether the app is connected (OBS and obs-websocket versions when it is), the
+  transport in use, how many scenes and sources OBS reports with the current program scene, and
+  what the deck's MIDI is doing — "Listening to the deck on RebellDeck v2" in WebSocket mode, or
+  that obs-midi-mg drives the deck in MIDI mode. A Refresh button and a jump to the full
+  diagnostics dialog; the transport is changed in Deck Settings.
+- **OBS Mapping** card: the same mapping editor as before (actions, LED per key, the
+  Import obs-midi-mg profile button) with "Preview both outputs" beside it. It is no longer inside
+  Advanced.
+- **obs-midi-mg profile** card: the export switch, profile name and scene collection, with the
+  plain-language note about what the export carries.
+- **Advanced** now holds only the global settings (project metadata, I²C, presets, MIDI mapping,
+  USB identity, feature toggles) and sits at the end of the Controls workspace.
+
 ## What's New in v3.0.0-beta.7
 
 U0 of the UI reorganisation: the fourteen-step wizard is now grouped into four workspaces, and
