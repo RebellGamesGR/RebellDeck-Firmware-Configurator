@@ -389,6 +389,20 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Linux .deb updater fix (2026-12-19, feed only):** owner's deb install of beta.18 showed
+  "invalid updater binary format" after downloading. Cause: Tauri's updater picks the manifest entry
+  `{os}-{arch}-{installer}` (e.g. `linux-x86_64-deb`) first and falls back to `linux-x86_64`; the
+  bundle marker is compile-time (deb binary → install_deb verifies a .deb and runs dpkg via pkexec;
+  AppImage binary → install_appimage verifies ELF/gz). Our feed had only `linux-x86_64` pointing at
+  the AppImage, so a .deb install downloaded the AppImage and refused it. Fix: feed now carries all
+  installer-specific keys — windows-x86_64-nsis, windows-x86_64, linux-x86_64-appimage,
+  linux-x86_64, linux-x86_64-deb (.deb + .deb.sig), darwin-aarch64-app, darwin-aarch64 — and
+  `v4/scripts/make-release-feed.mjs <version> <tag> <assets-dir> [out]` builds the complete feed
+  from the collected release assets (verified byte-identical keys/urls/sigs to the uploaded one).
+  Uploaded to releases beta.19, beta.18, beta.17, beta.12 (each URL checked: deb key present).
+  Windows updater confirmed working by the owner (beta.18 → beta.19). Debian .deb update install
+  (pkexec password prompt) still to be confirmed by the owner.
+
 **Hotfix v3.0.0-beta.19 — AppImage broke the generator (owner's Debian 12 test, 2026-12-19):**
   banner "Python path configuration:". Cause: the Tauri Linux AppImage wrapper (`AppRun.wrapped`,
   linuxdeploy) exports `PYTHONHOME=<mount>/usr/`, `PYTHONPATH`, `PATH`, `LD_LIBRARY_PATH`,
