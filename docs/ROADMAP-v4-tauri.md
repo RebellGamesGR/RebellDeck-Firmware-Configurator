@@ -1,0 +1,411 @@
+# RebellDeck v4 — Tauri migration and a re-organised UI
+
+Status: **plan, not started.** Written 2026-12-19 against the tree at `v3.0.0-beta.5`
+(`553dba4`). This is the successor to the "Parked: the Tauri migration" note in
+`docs/ROADMAP-v3.md`; A is now done, so the migration's precondition is settled.
+
+Two tracks that can run side by side:
+
+- **T** — Electron → Tauri: the same product, the same two transports, on a smaller shell.
+- **U** — the UI reorganisation: renderer-only, startable now in Electron, carried into Tauri
+  because the renderer source is the same.
+
+The rule for both: **nothing is lost without a test that says so.** The 30 node suites, the
+firmware host suites (79 master / 17 preset / 20 slave), `check_contract.py`, and the live
+verification protocol (real OBS 33.0.3, obs-websocket 5.7.6, port 4455, auth on, deck on the
+bench) are the net. A phase is done when those pass and the live checks are measured again, not
+when the code compiles.
+
+---
+
+## 1. Where the code stands (measured, not estimated)
+
+| Piece | Size | Notes |
+| --- | --- | --- |
+| Main process | ~2.5k lines TS | `index.ts` 875 (IPC, tray, autostart, single-instance, mapping file, updater), `obs-service.ts` 496, `obs-client.ts` 449, `obs-feedback.ts` 552, `obs-bridge.ts` 134, `obs-auth.ts` 17 |
+| Shared logic | ~2.0k lines TS | `obs-mapping.ts` 1014 (catalog, LED catalogue, role/label/message tables, bridge config), `obs-transport.ts` 474, `obs-profile-import.ts` 305, `obs-ws-protocol.ts` 175 |
+| Preload | 194 lines | 10 groups, 28 `ipcMain.handle` channels, 6 main→renderer event channels |
+| Renderer | ~8.5k lines TS/TSX | `App.tsx` 2806; components: `ObsMappingEditor` 421, `DeckSettingsDialog` 493, `ObsDiagnosticsDialog` 481, `LiveView` 374, `PinEditor` 310, `ObsOutputsDialog` 236, `KeypadMap`, `PinEditorDialog`, `FirstRunDialog`, `DeviceReport`, `UpdateDialog`, `TemplateGallery`; libs: `pin-table` 503, `obs-profile` 412, `deck-settings` 357, `live-view` 263, `default-config`, `deck-input`, `deck-output`, `device-report`, `obs-colours-read`, `config-revision`, `download` |
+| Electron coupling in the renderer | 51 `window.electron.*` call sites | 27 distinct methods, all through `preload/index.ts` |
+| Web MIDI in the renderer | **7 libs** | `deck-input.ts` (control messages), `deck-output.ts` (LED notes), `deck-settings.ts`, `live-view.ts`, `device-report.ts` (SysEx identity), `pin-table.ts`, `obs-colours-read.ts` — every one calls `navigator.requestMIDIAccess` |
+| Installer (beta.5, Windows) | Setup **105.7 MB**, MSI 115.0 MB | signed: no (deliberate) |
+| Unpacked app | **357 MB** | `exe` 181 MB (Chromium), `locales` 41 MB, `resources` 89 MB = **python runtime 58 MB** + `app.asar` 30 MB, `icudtl.dat` 10 MB, `libGLESv2.dll` 8 MB |
+| Tests | 30 app suites + 79/17/20 firmware + contract | all green at beta.5 |
+
+### What Tauri actually buys (and what it does not)
+
+The v3 note said "101 MB, almost all Chromium; Tauri would land nearer 10 MB". The first half is
+right, the second is not, measured now: 58 MB of the 89 MB `resources` folder is the bundled
+Python + PlatformIO runtime the firmware build needs on Windows, and it ships whatever the shell
+is. Tauri removes Chromium's 181 MB exe and 41 MB of locales; the rest (python runtime, generator,
+schema, firmware sources, the app's own JS assets and now a Rust binary) stays. Realistic numbers:
+
+- unpacked ≈ **130 MB** (from 357 MB);
+- installer ≈ **55–65 MB** (from 105.7 MB);
+- start-to-window and idle memory drop (Chromium out of the process, no Node runtime);
+- three WebViews instead of one Chromium: WebView2 (Windows), WebKitGTK (Linux), WKWebView (macOS)
+  — that is the main new risk and the reason for U (the renderer stays plain React + Tailwind,
+  tested against the strictest one, WebKitGTK).
+
+If the only goal were installer size, the honest answer is "not worth it". The reason to do it is
+the shell: no bundled Node, no Electron updater, native MIDI/serial/USB already in Rust, one
+runtime for tray, hotkeys and flashing — and the deck's MIDI **must** move native anyway, because
+WebKitGTK has no Web MIDI. So T0 is the same work the v3 note identified, and A1's OBS work made
+it smaller.
+
+---
+
+## 2. Fixed decisions carried over (do not re-litigate)
+
+- Both transports stay; obs-midi-mg keeps working exactly as in 2.8.2; one mapping renders both.
+- OBS runs on the same machine as the app; discovery reads `%APPDATA%/obs-studio/plugin_config/obs-websocket/config.json`;
+  the app never writes into the user's OBS config, and never switches the plugin off for them.
+- The bridge is the app in the tray, not a service; closing the window hides it; Quit is real.
+- Autostart is opt-in; a fresh install is asked which transport to use, an existing install is
+  pre-answered MIDI.
+- No code signing anywhere (Windows, macOS). No macOS signing or notarisation in v4 either.
+- Encoder is deck-only. Keypad colours stay per key. Scene keys follow the program scene.
+- The macOS runner of record is GitHub's; the Hackintosh is a tester, not the runner.
+- Electron v3.0.x stays the shipping build until T5 passes; it is not deleted on the day Tauri
+  works, it is kept as the fallback channel for at least one release.
+
+---
+
+## 3. Target architecture
+
+```
+rebelldeck/
+  tauri/                 the new shell (Rust, Tauri v2)
+    src-tauri/
+      src/main.rs          app setup, window, tray, single instance, autostart, commands
+      src/commands.rs      the 28 IPC channels as Tauri commands (same names, camelCase args)
+      src/events.rs        the 6 main→renderer events as tauri::Emitter channels
+      src/settings.rs      app-settings.json (transport + remembered), mapping file (obs-mapping.json)
+      src/obs/             ws protocol (Hello/Identify/op6/op7/events), auth (sha256 challenge), client (tokio-tungstenite), service (request table, UUID maps)
+      src/bridge/          deck input → OBS requests (the A2 bridge), target map from obs-mapping
+      src/feedback/        OBS events → control LED state (the A3 engine), same state rules
+      src/mapping/         the catalog: actions, 20 LED states, control refs/labels/messages, DEFAULT_LED, ledStateOf/ledTargetOf, render bridge config
+      src/profile/         obs-midi-mg profile import (obs-profile-import.ts) + build profile (obs-profile.ts)
+      src/midi/            midir: port scan ("RebellDeck" / v2 device), note/CC decode, note output, SysEx read → device report
+      src/firmware/        generator (python spawn), PlatformIO resolve (bundled runtime on Windows, venv on Linux/macOS, pio on PATH), flash, UF2 copy (RPI-RP2 / Volumes/RPI-RP2), live view feed
+      src/update/          feed parse, download, SHA-256 verify, install (NSIS silent / AppImage swap / deb), rollback record
+  src/                   the renderer (unchanged React + Vite + Tailwind)
+    lib/platform.ts        THE adapter: one interface, two implementations (electron preload | tauri invoke/listen)
+    lib/midi.ts            one MIDI interface, two implementations (Web MIDI | native bridge via Tauri) — used by the 7 libs
+  legacy/electron/       v3 main/preload kept until the Tauri build is the default (read-only reference)
+```
+
+### Why the renderer is not rewritten
+
+`window.electron.*` is already a tiny, typed surface behind one file. U0 replaces it with
+`lib/platform.ts` — same methods, same shapes — so every component keeps working while the backend
+is swapped underneath. `platform.ts` has one implementation per shell; the Electron one wraps the
+existing preload, the Tauri one wraps `invoke`/`listen`. A grep test fails the build if any
+component calls `window.electron` or `window.__TAURI__` directly outside that file.
+
+`lib/midi.ts` does the same for Web MIDI: the Electron implementation keeps `navigator.requestMIDIAccess`
+today; the Tauri implementation forwards to the Rust MIDI thread (T0's crate) over Tauri commands
+and events. The seven libs that call `requestMIDIAccess` today get this adapter one by one, each
+with its own test.
+
+### Keeping one definition of the mapping
+
+The expensive part of this port is `obs-mapping.ts` (1014 lines) — the 79-row catalog, the 20 LED
+states, the message arithmetic, the role rules — and `obs-feedback.ts` (552 lines). These must not
+be re-derived in Rust by memory. Two guards:
+
+1. **Golden vectors.** A generator script (`scripts/export-mapping-vectors.mjs`) runs the TS
+   implementation over every catalog row, every LED state, every control ref of the shipped
+   configs, every import/export fixture, and writes JSON into `tests/fixtures/vectors/`:
+   `controlMessages(config)`, `controlLabel`, `decodeDeckMessage` for every message of every
+   config, `renderBridgeConfig(config)` (full request JSON per value), `ledStateOf`/`ledTargetOf`
+   for each binding shape, `normaliseObsMapping` cases, `importObsMidiMgProfile` fixtures (the
+   owner's 50-binding profile plus the synthetic cases), `buildObsProfile` round-trip profiles.
+   The Rust `mapping`/`profile` modules have tests that read **the same files** and must produce
+   byte-identical output. Any beat of drift between the two implementations fails a test, not a
+   user's LED.
+2. **A differential harness in CI.** After the reset, one job runs the node suites and
+   `cargo test` and then compares the two implementations' outputs over an extended random set
+   (random configs × random bindings × random OBS events) so the fixtures cannot silently miss a
+   branch.
+
+### Protocol evidence for the OBS client
+
+`obs-client.ts` is already proven against the live server; its Rust twin gets the same treatment:
+`tests/fixtures/` gains captured frames from a real session (Hello, Identify challenge, op 6/7,
+event JSON for each subscribed event), and the Rust client, run as a fake-server test, must answer
+with the identical Identify payload and produce the identical request payloads the TS client does.
+Live check is the same protocol as A1/A3: connect from the running Tauri app to OBS 33.0.3 on
+4455 with auth on, list 151 request types, read the 5 scenes / 27 sources, toggle Music mute,
+watch a note arrive.
+
+---
+
+## 4. Phases
+
+Sizes are working sessions (half-days to a day) for one developer with the agent; each phase ends
+with the suites and a measured live check, and is committed with its evidence in the docs.
+
+### T0 — Native MIDI transport, still inside Electron (≈1–1.5)
+
+The one piece the WebView change forces. Build `crates/rebelldeck-midi`: a small Rust binary
+speaking line-delimited JSON over stdio (or a cdylib later):
+
+- `ports` → list of MIDI ports matching the deck's product name;
+- `in` → forward every note/CC on the deck's port (`{kind, channel, number, value, raw}`), decode
+  left to `controlMessages` + `decodeDeckMessage` as today;
+- `out` → send note on/off for LED feedback;
+- `sysex` → send the identity request and parse the reply (current `device-report.ts` logic)
+  including WS2812 colour read (`obs-colours-read.ts`).
+
+Electron's `main/index.ts` spawns it and exposes it as a new IPC group `midi:*`. `lib/midi.ts` in
+the renderer prefers `midi:*` behind a setting `nativeMidi` (default: off in T0, on in T4), falling
+back to Web MIDI. Tests: `tests/midi-native.test.cjs` pins the protocol against a fake deck on a
+virtual MIDI port (loopMIDI on Windows; `snd-virmidi` on Linux) — real hardware on the bench once
+by hand: input note visible in log, LED note produced, identity answer printed. **This phase is
+worth doing even if Tauri never ships:** it is what makes the bridge work without Web MIDI on
+Linux.
+
+Gate: same telemetry with native MIDI as with Web MIDI for the A2/A3 scripted checks (Music
+volume, button mute lamp, keypad scene switch), on the real deck.
+
+### T1 — Contract freeze and the platform adapter (≈0.5–1)
+
+- Enumerate the 28 IPC channels and 6 events into `src/renderer/src/lib/platform.ts` with types
+  and JSDoc; generate the Electron and Tauri bindings from that one table.
+- Add `scripts/check-platform-surface.mjs` to the test chain: fails if a component touches
+  `window.electron` directly, if a channel exists in one shell and not the other, or if the
+  vector fixture set is stale.
+- Golden-vector exporter as in §3.1; committed under `tests/fixtures/vectors/`.
+- A contract test that runs the exporter and compares with the committed files (so a changed
+  rule is a deliberate diff, like `check_contract.py` does for the firmware).
+
+Gate: every suite green, no behaviour change in Electron, `git diff` on the vectors is empty.
+
+### T2 — Tauri shell, Windows first (≈2–3)
+
+- Tauri v2 app in `tauri/`, same Vite renderer build. Commands for: `dialog:*`, `shell:*`,
+  `fs:*`, `app:getPaths/getAutostart/setAutostart/trayInfo/hideToTray`, `ui:getZoom/setZoom`,
+  `transport:get/set/onChanged`, `settings` (app-settings.json), mapping file read/write.
+- Window: close hides to tray (`isQuitting` from `RunEvent::ExitRequested`), tray menu rebuilt on
+  status change (icon from `resources/icon.png`), single instance brings the window back,
+  `--hidden`, autostart kept as our own code (Run key with quoted exe path, XDG file, login item).
+- OBS: Rust `obs` module (protocol/auth/client/service) driven by the golden vectors; connect from
+  the Tauri app to the live OBS 33.0.3 on 4455 auth-on; expose `obs:status/refresh/onStatus`.
+- Renderer runs unchanged through `platform.ts` (Tauri binding) on WebView2.
+
+Gate, measured live: tray reports "OBS connected · 33.0.3 · WebSocket bridge"; scenes/sources/
+151 request types match the Electron numbers exactly; config and mapping files load in the same
+places; window hides on WM_CLOSE and keeps working; second launch re-shows the window.
+
+### T3 — Bridge and feedback in Rust (≈2–3)
+
+- `mapping` + `bridge` + `feedback` ported with vector tests (`cargo test` reading the same JSON).
+- GTK/WebKitGTK build on the Debian box, native MIDI on (T0 crate).
+- Gateway: the A2/A3 scripted live checks
+
+  | Check | Expected |
+  | --- | --- |
+  | Fader 5 mid-travel | Music −26.22 dB → −29.8 dB, restored to −26.22 |
+  | Button 5 press (Music) | Music muted; LED note `button.4 on — source Music muted` in the log; telemetry `leds=010000`; press again → `000000` |
+  | Keypad scene key | Game → Lobby → Game; notes emitted on the key's own number, 127 on / 0 off |
+  | Multi-keypad LED state | recording + pause → both notes 127 through a pause, pause note back to 0 on resume, record stays 127 until stop |
+  | Transport handoff | switch to MIDI → owner false, 0 notes; back → repaint |
+  | Hidden window | mute changed in OBS while hidden → note logged, window never shown |
+
+Gate: the table passes on the Tauri Windows build and the Tauri Linux build with the real deck.
+Any row failing is a parity bug, not a known difference.
+
+### T4 — Firmware plumbing on the Tauri shell (≈1.5–2)
+
+- `firmware` group: generator spawn against the bundled python (`resources/runtime/python` on
+  Windows; system python3 / venv `toolchain` on Linux), `firmware:prepareBundled`, PlatformIO
+  resolve identical to today's `resolvePlatformIO`, build & flash sequence (master then slave),
+  UF2 mounting detection (drive letters on Windows, `/Volumes/RPI-RP2` on macOS, `RPI-RP2` block
+  device / udisks path on Linux), output streaming, live view from the native MIDI feed,
+  device report over SysEx.
+- `process:spawn` becomes a Rust command with the same `{code, stdout, stderr}` answer and the
+  same `process:stdout/stderr` events, so the renderer's Build & Flash code needs no rewrite.
+
+Gate: Build & Flash of the current config from the Tauri app produces both UF2s and flashes both
+boards over BOOTSEL; Live View shows the keys the dashboard sees; device report reads identity;
+`firmware` version check passes after flashing 3.0.5.
+
+### T5 — Packaging, updates, migration (≈1.5–2)
+
+- Bundles: Windows NSIS + MSI; Linux AppImage and deb (webkit2gtk-4.1, libayatana-appindicator or
+  GTK status icon fallback — record the distro deps in the README); macOS dmg comes with C's runner.
+  Windows WebView2: runtime present on Win11; offer the evergreen bootstrapper for old Win10.
+- Update logic in Rust (not `tauri-plugin-updater` — it requires signed updates; ours are not
+  signed): read `latest.yml` / `SHA256SUMS` from the release, download with progress, verify the
+  SHA-256, run the installer silently (NSIS `/S`), keep the previous installer, mark
+  `pending-start`, and if two launches fail offer the previous version. This is B's logic once,
+  in one place.
+- **Data migration.** Before T5, ship one Electron 3.x point release that also writes
+  `userData/rebelldeck.config.json` (the active config) beside the existing files. The Tauri app
+  on first run reads that file, `app-settings.json` and `obs-mapping.json`; if absent it offers
+  "Import configuration…" (the file the Export button already produces). Chromium's LevelDB is
+  never parsed.
+- Installer: Tauri NSIS installer uses a different app id — migrate the user's data, remove the
+  Electron install (or let the user keep both during the beta), keep the desktop shortcut name.
+
+Gate: a 3.0.x install on the user's Debian box updates/installs to the Tauri build with its
+config; a deliberately broken build rolls back to the previous one without editing anything.
+
+### T6 — Make it the default, keep the way back (≈1)
+
+- Tauri becomes the release asset on Windows and Linux for a `-tauri` beta channel; Electron 3.0.x
+  stays published as fallback for one release cycle and the README says so.
+- Collect findings from the user's real Debian install and Hackintosh; fix; then Electron assets
+  are dropped from the next release and `legacy/` is deleted with the last tag that contains it.
+
+Total estimate: **8–11 sessions**, most of it T2–T3. If T2 stalls on WebKitGTK rendering, the
+escape hatch is already allowed by the architecture: ship Tauri on Windows (WebView2) and keep
+Electron on Linux until the renderer is clean under WebKitGTK — the same renderer source, two
+shells, chosen per platform at packaging time.
+
+---
+
+## 5. Risk register
+
+| Risk | Where it bites | Mitigation |
+| --- | --- | --- |
+| Web MIDI missing in WebKitGTK | Linux MIDI | T0 native MIDI first, inside Electron |
+| WebView CSS/JS differences (scrollbars, `backdrop-filter`, `color-mix`, font metrics, `structuredClone`, ResizeObserver quirks) | the UI | WebKitGTK is the reference for the renderer gate; visual check on the Debian box each U phase; avoid bleeding-edge CSS |
+| Two definitions of the mapping drift | actions, LEDs, labels | golden vectors from TS run in `cargo test`; differential random harness in CI |
+| obs-websocket auth/Hello details differ in Rust | connection | captured frames as fixtures; live check on 33.0.3 every phase |
+| Tray differences (Wayland, macOS menubar) | close-to-tray, menu | window close handler independent of the tray; tray optional where the platform refuses; test on Debian GNOME |
+| Unsigned updates vs Tauri's signed updater | auto-update | own updater module (§T5), SHA-256 from the release, honest dialog |
+| Installer size still ~60 MB because of python runtime | expectation | measured in §1; optionally slim the runtime later (separate decision) |
+| User data loss across the switch | config, mapping, settings | config JSON mirror written by a 3.x Electron release; import fallback; never parse LevelDB |
+| Regression while both shells exist | everything | one renderer source, one platform interface, one vector fixture set, the 30+ suites gate every commit |
+| GitHub Actions limit blocks CI (until 14 Jan 2027) | verification | all phases are locally verifiable on Windows + the Debian box; CI re-runs them when it returns; macOS waits for the runner |
+
+---
+
+## 6. Track U — the UI reorganisation
+
+### What is wrong today
+
+The app is a linear wizard of **14 steps** in five sidebar groups (Setup, Components, Master
+settings…, Slave settings…, Finish) with these facts from the code:
+
+- Settings that belong to different jobs share one "Advanced" step: I²C, MIDI mapping, feature
+  flags **and the OBS Mapping editor** (its 28 control rows, LED pickers, import panel and the
+  "Preview both outputs" button) all live in it.
+- OBS is spread over four places: the Advanced step (mapping), the "OBS Link" dialog (connection
+  + feedback diagnostics), the "OBS Outputs" dialog (both outputs preview), and the first-run
+  transport question. The user changes transport, mapping and diagnostics in three different
+  places.
+- The footer alone carries Export, Import, Wiring, OBS, undo, redo, Pin Editor and Deck Settings;
+  the top bar carries step count, four text sizes, Preview and the version.
+- The "next/back" wizard forces a path: someone who only wants to change one key's OBS target has
+  to pass through Architecture and Components to reach the row.
+- The deck has a live visual (LiveView, preview mock) but it is a destination at the end of the
+  wizard, not a way to navigate.
+
+### Target information architecture
+
+Four workspaces, a persistent status bar, a project bar for file-level actions. The guided wizard
+survives only as an optional first-run checklist.
+
+```
+┌ status:  RebellDeck 3.0.0   ● OBS connected · 33.0.3 · WebSocket bridge   ● Deck: RebellDeck v2 (fw 3.0.5)   [Deck Settings] [Updates]
+├ workspaces ──────────────────────────────────────────────────────────────────────────────────────
+│  DECK        (what the hardware is)
+│    Architecture · Boards & components · Pins & wiring (Pin Editor inline + diagram) · Templates
+│  CONTROLS    (what the controls do on the deck)
+│    Display · Encoder · Master faders · Slave faders · Buttons · Keypad & map · Discrete LEDs ·
+│    WS2812 colours · MIDI notes/CC table      — with the deck mock always visible, click = select
+│  OBS         (one page, everything OBS)
+│    Transport (MIDI / WebSocket) · Link & diagnostics · Mapping (28 rows) · LEDs per key ·
+│    Import obs-midi-mg profile · Both outputs preview · Connection/Feedback cards
+│  BUILD       (make it real)
+│    Validation summary · Build & Flash (both boards) · Live View · Device report & firmware version
+├ project bar:  Open · Save · Export config · Import config · Undo · Redo        validation chip ✗ 2  →
+└
+```
+
+Design rules for the rebuild:
+
+1. **One page per noun.** If it is about OBS it is on the OBS page; if it is about a pin it is
+   on the Deck page. Dialogs are for one-shot confirms and pickers (Pin Editor dialog, Update,
+   About, First Run), not for whole surfaces (OBS Link/OBS Outputs fold into the OBS page as
+   cards/sections).
+2. **Select on the deck.** The mock/live view becomes the navigator: click a key → its control
+   row in Controls or its OBS mapping row opens. Same component reused in both workspaces.
+3. **Progressive disclosure.** Rare settings (I²C frequency, calibration thresholds, reset
+   modes, advanced MIDI fields) sit behind "Advanced" disclosures within their own card, not in
+   a global drawer.
+4. **State is visible before it is asked.** Status bar: app version, OBS link (owner state,
+   transport), deck on USB with firmware build. The same strings the tray uses (one source in
+   the shared layer).
+5. **Validation is an address.** The validation chip lists errors; each item scrolls/focuses the
+   field. No "jump to step and hunt".
+6. **One primary action per view.** Deck: nothing (autosaved). OBS: "Apply & repaint" only when
+   needed. Build: "Build & Flash Both Boards".
+7. **Consistent density.** One size scale (fix the 9 px keypad text and the two contrast failures
+   from D as part of U2); the UI scale control stays, moved into Deck Settings → Appearance.
+8. **First run is a checklist,** not a mode: Architecture → Components → Controls → OBS →
+   Build. Once past it the checklist collapses to a 5-dot progress indicator.
+
+### U phases (renderer-only, do them in Electron now)
+
+- **U0 — foundations (≈1):** `platform.ts` adapter (T1's renderer half); split `App.tsx` into
+  `app/AppShell.tsx` + `workspaces/{Deck,Controls,Obs,Build}/*` + `state/useConfig.ts` +
+  `state/useOBS.ts`; routing by workspace (no wizard gate; wizard state only for first run).
+  URL-less, hash-based so a reload lands on the same workspace. No visual redesign yet; tests:
+  component render smoke via the existing suite pattern + grep tests.
+- **U1 — the OBS page (≈1–1.5):** fold `ObsMappingEditor`, `ObsOutputsDialog`, the OBS Link and
+  Feedback cards from `ObsDiagnosticsDialog` into one page with three sections (Connection &
+  transport, Mapping, Outputs preview & diagnostics); import panel stays at the top of Mapping;
+  both output previews become tabs instead of a modal.
+- **U2 — deck as navigator, status bar, checklist (≈1–1.5):** deck mock as selection surface;
+  status bar fed by trayInfo + obs status + device report; first-run checklist; validation chip
+  with jump-to-field; fix the three contrast failures; keypad map shows imported actions
+  (the D item).
+- **U3 — carried into Tauri:** visual gate on WebKitGTK at the Debian box; adjust CSS only where
+  WebKit differs; screenshots attached per workspace.
+
+U can start today because it touches no backend. It should land before T3 so the port and the
+reorganisation do not overlap in the same files.
+
+---
+
+## 7. Order of work and decision gates
+
+1. **U0** (now, Electron) — adapter + workspaces split. Gate: all suites, UI unchanged in
+   screenshots except navigation.
+2. **T0** (now, Electron) — native MIDI sidecar behind a flag. Gate: bench telemetry equal to
+   Web MIDI; this also unblocks Linux CI tests.
+3. **U1 + U2** — OBS page and deck-as-navigator. Gate: the OBS flow (connect → map → lamp) done on
+   the OBS page alone; screenshots.
+4. **T1** — contract + vectors. Gate: vectors committed, contract tests in the chain.
+5. **T2 → T3** — Tauri shell + bridge/feedback on Windows, then Debian. Gate: the A2/A3 live table
+   on both.
+6. **T4** — build/flash/live/device report on Tauri. Gate: flash both boards from the Tauri app.
+7. **U3** — WebKitGTK pass.
+8. **T5 → T6** — release plumbing, migration, default switch. **After 14 Jan 2027** for CI-backed
+   assets: tag v4.0.0-beta.1 from the tagged commit, Linux AppImage/deb, macOS dmg via C.
+
+Things to decide when we get there, not now: whether the updated Linux python runtime stays
+bundled or resolves to system python3; whether the Rust MIDI sidecar remains a separate process
+in Tauri or becomes a crate linked into the shell; whether v3.0.x's Electron release is re-tagged
+as LTS fallback.
+
+---
+
+## 8. Acceptance for v4.0.0
+
+- Windows and Linux installers built from the tagged commit by CI; sizes recorded (target ≤ 70 MB
+  installer, unpacked ≤ 150 MB).
+- On the user's Debian 12 box and the Windows dev box, from a clean install: the app starts in the
+  tray, asks the transport question, connects to live OBS 33.0.3 over WebSocket with auth, takes an
+  imported obs-midi-mg profile, flashes both boards, and the deck's keys/lamps work — measured with
+  the same scripted checks as A2/A3.
+- The 30 app suites' equivalents (`cargo test` + the renderer suite + vectors contract) are green
+  in CI, and the firmware suites are untouched and green.
+- A 3.0.x install carries its configuration across without the user exporting anything.
+- One deliberately broken build rolls back from the app, without the terminal.
+- Screenshots of the four workspaces on Windows and Linux, and the same on macOS via the
+  Hackintosh with its caveats recorded.

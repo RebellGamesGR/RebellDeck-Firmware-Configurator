@@ -330,7 +330,8 @@ Two machines were offered — the Mac and a Linux box — and both are useful in
 
 ## Parked: the Tauri migration
 
-After A, and only after A.
+After A, and only after A. **Now planned in `docs/ROADMAP-v4-tauri.md`** (T0–T6, plus
+track U for the UI reorganisation); the note below is kept for the reasoning it recorded.
 
 The installer is 101 MB, almost all of it Electron's Chromium; Tauri would land nearer 10 MB with a
 faster start and less memory. It waits because the deck is reached through Web MIDI with sysex,
