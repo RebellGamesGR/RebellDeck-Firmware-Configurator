@@ -1,5 +1,5 @@
 import type { Config } from './default-config'
-import { bindingFor, mappingOf, midiOutputKind, type ObsBinding } from '../../../shared/obs-mapping'
+import { bindingFor, ledStateOf, ledTargetOf, mappingOf, midiOutputKind, type ObsBinding } from '../../../shared/obs-mapping'
 
 // obs-midi-mg v3 configuration (file_version 4). These ids come from a real
 // export of the plugin: a CC message, a Note On message, and the placeholder
@@ -253,9 +253,56 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
 
   // The companion that lights a lamp or a keypad pixel: an output binding whose message is
   // sent back to the deck on the control's own channel and number, with the velocity mapped
-  // from the condition it watches. The source is deliberately empty — only the user knows
-  // which audio source or scene a control owns.
-  const addLamp = (label: string, message: ObsMessage) => {
+  // from the condition it watches.
+  //
+  // The condition is the control's LED from the mapping — the same LED the WebSocket bridge
+  // lights — written in the exact shape the plugin itself writes (measured against the
+  // owner's profile: Recording status 0x0201 with `record_state`, Pause 0x0281 with
+  // `pause_state`, Replay Buffer 0x0401 `repbuf_state`, Streaming 0x0101 `stream_state`,
+  // Scenes 0x1102 `live` + scene UUID, Mute 0x1302 `muted` + source UUID). Every state field
+  // is list mode [false, true] so false sends 0 and true sends 127. An unbound control, or an
+  // LED the plugin has no event condition for (filters, scene items, transitions, profiles,
+  // collections, media, monitor), keeps the 2.8.x shape: a mute condition with no source,
+  // which the user points at a source in the plugin.
+  const LAMP_CONDITIONS: Record<string, { id: number; field: string; target?: 'source' | 'scene' }> = {
+    'sources.muteChanged': { id: OBS_ACTION_SET_MUTE, field: 'muted', target: 'source' },
+    'streaming.statusChanged': { id: 0x0101, field: 'stream_state' },
+    'recording.statusChanged': { id: 0x0201, field: 'record_state' },
+    'recording.pauseChanged': { id: 0x0281, field: 'pause_state' },
+    'replaybuffer.statusChanged': { id: 0x0401, field: 'repbuf_state' },
+    'virtualcam.statusChanged': { id: 0x0301, field: 'vircam_state' },
+    'studiomode.statusChanged': { id: 0x1001, field: 'studio_state' },
+    'scenes.statusChange': { id: 0x1102, field: 'live', target: 'scene' },
+    'scenes.switched': { id: 0x1102, field: 'live', target: 'scene' },
+  }
+
+  const lampAction = (control: string): Record<string, unknown> => {
+    const binding = plan(control)
+    const led = binding ? ledStateOf(binding) : null
+    const spec = led ? LAMP_CONDITIONS[led] : null
+    if (!binding || !spec) {
+      return {
+        id: OBS_ACTION_SET_MUTE,
+        name: 'Event Condition',
+        source: { state: 0, value: '' },
+        // List mode, and the order is what turns the boolean into a number: false at
+        // index 0, true at index 1. A fixed condition stores no value at all and the
+        // plugin falls back to velocity 0, which reads as unmuted for ever.
+        muted: { state: 1, values: [false, true], index: 0 },
+      }
+    }
+    const target = ledTargetOf(binding)
+    const action: Record<string, unknown> = {
+      id: spec.id,
+      name: 'Event Condition',
+      [spec.field]: { index: 0, state: 1, values: [false, true] },
+    }
+    if (spec.target === 'source') action.source = { state: 0, value: target?.name ? resolve?.sources?.[target.name] || '' : '' }
+    if (spec.target === 'scene') action.scene = { state: 0, value: target?.name ? resolve?.scenes?.[target.name] || '' : '' }
+    return action
+  }
+
+  const addLamp = (label: string, message: ObsMessage, control: string) => {
     bindings.push({
       name: `${label} lamp`,
       enabled: true,
@@ -272,17 +319,7 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
             : { velocity: { state: OBS_VALUE_RANGE, min: 0, max: 127, index: 0 } }),
         },
       ],
-      actions: [
-        {
-          id: OBS_ACTION_SET_MUTE,
-          name: 'Event Condition',
-          source: { state: 0, value: '' },
-          // List mode, and the order is what turns the boolean into a number: false at
-          // index 0, true at index 1. A fixed condition stores no value at all and the
-          // plugin falls back to velocity 0, which reads as unmuted for ever.
-          muted: { state: 1, values: [false, true], index: 0 },
-        },
-      ],
+      actions: [lampAction(control)],
     })
   }
 
@@ -322,7 +359,7 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
       add(label, note(mappings.slave_buttons.channel + 1, number, label), midiAction(`button.${index}`, false, volume))
 
       // Each white LED mirrors a mute state the deck is told about on the button's own note.
-      addLamp(label, note(mappings.slave_buttons.channel + 1, number, label))
+      addLamp(label, note(mappings.slave_buttons.channel + 1, number, label), `button.${index}`)
     }
   }
 
@@ -347,7 +384,11 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
         )
         // The keypad's pixel follows the same rule as a white LED: a note (or CC) back on the
         // key's own number. The strip only draws it in the OBS effect mode.
-        addLamp(label, isCc ? cc(mappings.slave_keypad.channel + 1, value, label, 1) : note(mappings.slave_keypad.channel + 1, value, label))
+        addLamp(
+          label,
+          isCc ? cc(mappings.slave_keypad.channel + 1, value, label, 1) : note(mappings.slave_keypad.channel + 1, value, label),
+          `key.${index}`,
+        )
       }
     }
   }

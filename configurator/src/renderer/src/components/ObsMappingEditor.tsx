@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { AlertTriangle, Plus, Trash2, Upload } from 'lucide-react'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
@@ -28,6 +28,7 @@ import {
   type ObsTarget,
   type TargetFieldSpec,
 } from '../../../shared/obs-mapping'
+import { importObsMidiMgProfile, type ObsProfileImportResult } from '../../../shared/obs-profile-import'
 
 /**
  * A2/A3 — the mapping editor: one row per deck control, one transport-neutral target.
@@ -125,10 +126,13 @@ function BindingFields({
 export function ObsMappingEditor({
   config,
   suggestions,
+  resolve,
   onChange,
 }: {
   config: any
   suggestions: { scenes: string[]; sources: string[] }
+  /** A4: uuid → name maps from the connected OBS, so an imported profile's UUIDs become names */
+  resolve?: { scenes?: Record<string, string>; sources?: Record<string, string> }
   onChange: (mapping: ObsMapping) => void
 }) {
   const layout = useMemo(() => layoutOf(config), [config])
@@ -138,6 +142,37 @@ export function ObsMappingEditor({
   const actions = useMemo(() => bindableActions(), [])
 
   const bound = mapping.bindings.length
+  const [imported, setImported] = useState<({ fileName: string } & ObsProfileImportResult) | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+
+  const pickProfile = async () => {
+    setImportError(null)
+    setImported(null)
+    try {
+      const res: any = await window.electron.dialog.openFile({
+        properties: ['openFile'],
+        filters: [{ name: 'obs-midi-mg profile', extensions: ['json'] }],
+      })
+      if (!res || res.canceled || !res.filePaths?.length) return
+      const file = String(res.filePaths[0])
+      const read: any = await window.electron.fs.readFile(file)
+      if (!read?.success) {
+        setImportError(read?.error || 'Could not read that file.')
+        return
+      }
+      let profile: any
+      try {
+        profile = JSON.parse(read.content)
+      } catch {
+        setImportError('That file is not JSON — pick the obs-midi-mg profile you exported (obs-midi-mg-config.json).')
+        return
+      }
+      const result = importObsMidiMgProfile(profile, { messages, scenes: resolve?.scenes, sources: resolve?.sources })
+      setImported({ fileName: file.split(/[\\/]/).pop() || file, ...result })
+    } catch (error: any) {
+      setImportError(String(error?.message || error))
+    }
+  }
 
   const write = (control: string, next: ObsBinding | null) => {
     const rest = mapping.bindings.filter((binding) => binding.control !== control)
@@ -165,6 +200,66 @@ export function ObsMappingEditor({
         {refs.length} controls bound. Every button and key also chooses its own LED state, like the plugin&rsquo;s
         output binding: the action&rsquo;s state by default, or any OBS output.
       </p>
+      {/* A4 — bring an obs-midi-mg profile in: its input bindings become the actions,
+          its output bindings the LEDs of the same controls. Whatever cannot be
+          translated is named, not dropped silently. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => void pickProfile()}>
+          <Upload className="mr-1.5 h-3.5 w-3.5" />
+          Import obs-midi-mg profile…
+        </Button>
+        <span className="text-[10px] text-muted-foreground">
+          Reads an exported plugin profile (obs-midi-mg-config.json) into this mapping, and says what it could not translate.
+        </span>
+      </div>
+      {importError ? <p className="text-[11px] text-red-400">{importError}</p> : null}
+      {imported ? (
+        <div className="space-y-1.5 rounded-md border border-primary/40 bg-primary/5 p-2 text-[11px]">
+          <p>
+            <span className="font-medium">{imported.fileName}</span> — {imported.report.imported} control{imported.report.imported === 1 ? '' : 's'}:{' '}
+            {imported.report.actions} action{imported.report.actions === 1 ? '' : 's'}, {imported.report.leds} LED{imported.report.leds === 1 ? '' : 's'}
+            {imported.report.ledOnly ? ` (${imported.report.ledOnly} LED-only)` : ''}
+            {imported.report.disabled ? ` · ${imported.report.disabled} disabled in the profile` : ''}
+            {imported.report.empty ? ` · ${imported.report.empty} empty` : ''}
+            {imported.report.unmatched.length ? ` · ${imported.report.unmatched.length} not for this deck` : ''}
+            {imported.report.unsupported.length ? ` · ${imported.report.unsupported.length} not translated` : ''}
+          </p>
+          {[
+            { title: 'Not translated — bind these by hand', items: imported.report.unsupported, tone: 'text-amber-500' },
+            { title: 'Not for this configuration', items: imported.report.unmatched, tone: 'text-amber-500' },
+            { title: 'Check these', items: imported.report.warnings, tone: 'text-muted-foreground' },
+          ]
+            .filter((group) => group.items.length > 0)
+            .map((group) => (
+              <div key={group.title}>
+                <p className={`text-[10px] font-medium uppercase tracking-wide ${group.tone}`}>{group.title}</p>
+                <ul className="list-disc space-y-0.5 pl-4 text-[10px] text-muted-foreground">
+                  {group.items.slice(0, 12).map((issue, index) => (
+                    <li key={index}>
+                      <span className="font-medium text-foreground">{issue.binding}</span> — {issue.message}
+                    </li>
+                  ))}
+                  {group.items.length > 12 ? <li>…and {group.items.length - 12} more</li> : null}
+                </ul>
+              </div>
+            ))}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                onChange({ bindings: imported.mapping.bindings })
+                setImported(null)
+              }}
+            >
+              Apply — replace this mapping
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => setImported(null)}>
+              Discard
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {refs.length === 0 ? (
         <p className="text-xs text-muted-foreground">This configuration declares no faders, buttons or keys to bind.</p>
       ) : null}

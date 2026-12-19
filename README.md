@@ -259,6 +259,32 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.5
+
+A4: an obs-midi-mg profile can now be imported into the mapping, edited once and rendered back
+out to either transport — and the obs-midi-mg export now writes every LED the mapping knows, not
+just a mute placeholder.
+
+- **Import obs-midi-mg profile…** sits at the top of Advanced → OBS Mapping. Pick the
+  `obs-midi-mg-config.json` the plugin exported: each input binding becomes the control's action
+  (volume, mute, scene switch, stream, record, pause, replay buffer status/save, virtual camera,
+  studio mode, hotkey with its group) and each output binding becomes that control's LED — the
+  same controls, the same lamps, now in one mapping. Source and scene UUIDs are resolved against
+  the connected OBS; a UUID that cannot be resolved is reported, never guessed.
+- **Before anything changes you get the report:** how many controls, actions and LEDs came in,
+  how many rows the profile had disabled or empty, which rows are *not translated yet* (bind
+  those by hand: filters, scene-item visibility/lock, screenshot, custom settings), which rows
+  *are not for this configuration* (a MIDI message no control of the deck sends), and what to
+  check (missing targets, inverted lamp conditions, duplicate controls). **Apply — replace this
+  mapping** commits it; **Discard** leaves the mapping untouched.
+- **The obs-midi-mg export now writes real LED conditions.** Each button and keypad key exports
+  the condition its LED actually follows, in the plugin's own shape: mute (0x1302, source UUID),
+  scenes (0x1102 live + scene UUID), streaming (0x0101), recording (0x0201), pause (0x0281),
+  replay buffer (0x0401), virtual camera (0x0301), studio mode (0x1001). A lamp the plugin has no
+  event condition for, or an unbound control, keeps the 2.8.x mute placeholder. Tested round
+  trip: importing the owner's 50-binding profile yields 21 controls/actions and 14 LEDs, and
+  every input action re-exports with its original plugin id and target UUID.
+
 ## What's New in v3.0.0-beta.4
 
 A5: RebellDeck now lives in the system tray, and the bridge keeps running with the window closed.

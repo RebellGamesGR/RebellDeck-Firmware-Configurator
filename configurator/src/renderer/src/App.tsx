@@ -607,6 +607,16 @@ export default function App() {
     }
   }, [])
 
+  // A4 — uuid → name maps for importing an obs-midi-mg profile: the plugin stores
+  // UUIDs, this app's mapping stores names, and the connected OBS knows both.
+  const obsImportResolve = useMemo(() => {
+    const scenes: Record<string, string> = {}
+    for (const [name, uuid] of Object.entries((obsSnapshot?.scenes?.uuids || {}) as Record<string, string>)) scenes[uuid] = name
+    const sources: Record<string, string> = {}
+    for (const item of obsSnapshot?.sources?.items || []) sources[item.uuid] = item.name
+    return { scenes, sources }
+  }, [obsSnapshot])
+
   // The bridge in main gets the active mapping whenever it changes, so a press is
   // answered with the target the user just typed rather than the one from launch.
   const mappingKey = useMemo(() => JSON.stringify(mappingOf(config)), [config])
@@ -2155,6 +2165,7 @@ export default function App() {
                       scenes: obsSnapshot?.scenes?.names || [],
                       sources: (obsSnapshot?.sources?.items || []).map((item: any) => item.name),
                     }}
+                    resolve={obsImportResolve}
                     onChange={(mapping) => updateConfig('obs.bindings', mapping.bindings as any)}
                   />
                   <div className="flex flex-wrap items-center gap-2">

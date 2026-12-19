@@ -116,6 +116,30 @@ section in `tests/obs-client.test.cjs`.
 it straight back out, so an existing setup can be edited once and then used either way. Report
 honestly what could not be mapped: filters, transitions and plugin-specific actions.
 
+**Shipped in 3.0.0-beta.5.** `shared/obs-profile-import.ts`: `importObsMidiMgProfile(profile, ctx)`
+reads the plugin's collections — input bindings (type 0) become the control's action, output
+bindings (type 1) become the same control's LED by matching the MIDI message (CC 16560 / Note
+16528, 1-based channel) against `controlMessages(config)`; UUIDs resolve through the caller's
+uuid → name maps from the connected OBS (`App.tsx` builds `obsImportResolve` from the snapshot).
+Translated set: volume 0x1301, mute 0x1302, scene switch 0x1101, streaming 0x0101, recording
+0x0201, pause 0x0281, replay buffer 0x0401/0x0481, virtual camera 0x0301, studio mode 0x1001/0x1002,
+hotkey 0x1601 (name + group); LEDs: mute, scenes live, streaming, recording, pause, replay buffer,
+virtual camera, studio mode. An LED equal to the action's default is not stored as an override; a
+lamp different from the default is stored as `lamp` + `lampTarget`; an output with no input becomes
+`none.action` (LED-only). Untranslated action ids (filters 0x1501, scene items 0x1201/0x1202,
+screenshot 0x1111, …) are reported as *not translated yet — bind these by hand*, unmatched
+messages as *not for this configuration*, unresolved UUIDs / inverted `[true,false]` conditions /
+duplicate controls as warnings. UI: Import button + report panel in `ObsMappingEditor.tsx` with
+Apply (replaces) / Discard. Export: `obs-profile.ts` `lampAction()` writes the verified plugin
+condition for each LED instead of the mute placeholder when the mapping knows one (unbound or
+untranslatable LED keeps the 2.8.x placeholder). Proved on the owner's real 50-binding profile
+(`tests/fixtures/obs-midi-mg-rebell-profile.json`): 21 controls, 21 actions, 14 LEDs, 8 disabled,
+7 empty, zero warnings; the 21 input actions round-trip to the same plugin ids and UUIDs; live in
+the dev build through the real file dialog: report panel read "21 controls: 21 actions, 14 LEDs ·
+8 disabled in the profile · 7 empty", Apply rewrote `userData/obs-mapping.json` to 21 bindings
+(Keypad 3 → `replaybuffer.save` with `replaybuffer.statusChanged`), row text confirmed in the UI.
+Test: `tests/obs-profile-import.test.cjs` (in `npm test`).
+
 **A5 — running it, from the tray.** The bridge is the app itself, and the app lives in the system
 tray: closing the window hides it, and the deck keeps working. One process, one thing to install,
 one place to see whether it is connected. The tray menu carries the status line, the transport in
