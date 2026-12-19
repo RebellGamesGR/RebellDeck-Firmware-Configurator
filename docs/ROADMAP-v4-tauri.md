@@ -389,6 +389,18 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**T6 — the default switch (2026-12-19), Tauri 3.0.0-beta.17:** the Tauri build is the app now.
+  CI collects each platform's bundle into `v4/dist-tauri/` under its release name
+  (`RebellDeck-Configurator-Setup-<v>.exe`, `…-<v>-x86_64.AppImage/.deb`, `…-<v>-aarch64.dmg`,
+  `…-aarch64.app.tar.gz`, each with `.sig`; the Windows job still writes `tauri-latest.json`).
+  Tauri version 3.0.0-beta.17, updater endpoint moved to the `v3.0.0-beta.17` release feed.
+  README: "Installing the app" is Tauri-first (Windows exe, Linux deb/AppImage, macOS Apple-silicon
+  dmg), the Electron build is documented as the legacy download at v3.0.0-beta.12 with its own
+  latest.yml; new "What's New in v3.0.0-beta.17". Release `v3.0.0-beta.17` (prerelease) carries the
+  Tauri assets for Windows/Linux/macOS + the three-platform feed; Electron 3.0.0-beta.12 stays as
+  the legacy release. The Electron app (configurator/ package, beta.12) is no longer bumped; the
+  Tauri version is the app version from here on.
+
 **`--selftest` headless report (2026-12-19), Tauri 3.0.0-beta.16:** a command-line flag that
   starts the shell hidden, waits up to 20 s for OBS, asks the deck identity, runs the generator over
   the shipped config (`python3` on Linux/macOS, bundled runtime on Windows), writes JSON to the

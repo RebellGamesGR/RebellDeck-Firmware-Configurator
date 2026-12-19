@@ -63,29 +63,34 @@ change the numbers in the app's pin editor and the firmware follows.
 
 ## Installing the app
 
-1. Download from the
-   [Releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/latest).
-   Take whichever suits you:
+Download from the [Releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
+From v3.0.0-beta.17 the app is the Tauri build; everything the app needs (the generator, the
+bundled firmware project, PlatformIO and on Windows a private Python) is inside the installer.
 
-   - `...-Setup-<version>.exe` — the usual installer, with a Start menu entry and an uninstaller
-   - `...-Setup-<version>.msi` — the same, for managed or silent installs
-   - `...-Portable-<version>.exe` — one file, no installation: put it on a stick and run it
+- **Windows** — `RebellDeck-Configurator-Setup-<version>.exe`: the installer, with a Start menu
+  entry and an uninstaller.
+- **Linux** — `RebellDeck-Configurator-<version>-x86_64.deb`
+  (`sudo apt install ./RebellDeck-Configurator-<version>-x86_64.deb`; needs `python3` and
+  `python3-venv` for the firmware toolchain) or `RebellDeck-Configurator-<version>-x86_64.AppImage`
+  (`chmod +x` and run; newer distributions need `libfuse2`).
+- **macOS (Apple silicon)** — `RebellDeck-Configurator-<version>-aarch64.dmg`. The build is not
+  code-signed: the first time, right-click the app and choose Open.
 
-2. If you took an installer, run it. It needs nothing else — the compiler and the board tooling
-   are inside it.
-3. If you took the portable one, put it wherever you like and run it. It keeps its settings and
-   its PlatformIO cache in a `data` folder beside itself, so the stick carries your setup, and
-   it never updates itself: to upgrade, replace the file with a newer download.
-4. Start it and pick the layout closest to your build, or begin from scratch.
+Start it and pick the layout closest to your build, or begin from scratch. If the previous
+(Electron) build of the app was installed on the same computer, the first start offers to import
+its configuration, OBS bindings, transport choice and zoom — the old app is left untouched and
+can be uninstalled afterwards.
 
-### On Linux
+The app checks for updates from the About dialog (GitHub release feed, signed installer) and
+installs the new version when you restart. Nothing is downloaded until you ask.
 
-Two packages are published: a `.deb` for Debian and Ubuntu, and an AppImage that runs anywhere.
+### The previous Electron build (legacy)
 
-- **Debian/Ubuntu**: `sudo apt install ./RebellDeck-Configurator-<version>.deb`. The package pulls
-  in `python3` and `python3-venv`, which the firmware toolchain needs.
-- **AppImage**: `chmod +x RebellDeck-Configurator-<version>.AppImage` and run it. Newer
-  distributions need `libfuse2` installed for an AppImage to mount itself.
+The Electron build stays available at the
+[v3.0.0-beta.12 release](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/tag/v3.0.0-beta.12)
+as `RebellDeck-Configurator-Setup-3.0.0-beta.12.exe` (+ `.msi`, portable `.exe`, Linux AppImage
+and `.deb`). It keeps updating through its own `latest.yml` feed; new installations should use
+the Tauri build above.
 
 The first flash does two things on its own: it creates a private PlatformIO environment under
 the app's data folder — no `sudo`, nothing installed system-wide — and PlatformIO then downloads
@@ -258,6 +263,19 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
+
+## What's New in v3.0.0-beta.17
+
+- **The Tauri build is now the app.** One download per platform, everything inside: the deck
+  configurator with its four workspaces, OBS over WebSocket (bridge and lamp feedback in Rust),
+  native MIDI without Web MIDI, the Python generator with live validation, Build & Flash with
+  PlatformIO 6.2.0, and a signed self-updater (check, download, install on restart).
+- **Bring your setup over from the previous app** on first start (configuration, OBS bindings,
+  transport, zoom) — the old app is not touched.
+- **Smaller and built on every push by GitHub Actions**: Windows installer 16 MB (was ~105 MB),
+  Linux `.deb` ~7 MB, AppImage ~82 MB, macOS `.dmg` ~6 MB.
+- **Headless live report** for support: `rebelldeck-configurator --selftest out.json`.
+- The previous Electron build (`v3.0.0-beta.12`) stays on its release page as the legacy download.
 
 ## What's New in v3.0.0-beta.12
 

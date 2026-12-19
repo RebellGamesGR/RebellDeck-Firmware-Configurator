@@ -215,21 +215,19 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx --yes @tauri-apps/cli@^2 build --bundles nsis
-      - name: Name the asset and write the update feed
+      - name: Collect the asset and write the update feed
         shell: bash
         run: |
           VERSION=$(node -p "require('./v4/src-tauri/tauri.conf.json').version")
           NSIS=v4/target/release/bundle/nsis
-          cp "$NSIS/RebellDeck Configurator_${VERSION}_x64-setup.exe" "$NSIS/RebellDeck-Configurator-Tauri-Setup-${VERSION}.exe"
-          cp "$NSIS/RebellDeck Configurator_${VERSION}_x64-setup.exe.sig" "$NSIS/RebellDeck-Configurator-Tauri-Setup-${VERSION}.exe.sig"
-          node v4/scripts/make-feed.mjs "$NSIS/RebellDeck-Configurator-Tauri-Setup-${VERSION}.exe" "$VERSION" "${GITHUB_REF_NAME}" windows-x86_64 --out v4/tauri-latest.json
+          mkdir -p v4/dist-tauri
+          cp "$NSIS/RebellDeck Configurator_${VERSION}_x64-setup.exe" "v4/dist-tauri/RebellDeck-Configurator-Setup-${VERSION}.exe"
+          cp "$NSIS/RebellDeck Configurator_${VERSION}_x64-setup.exe.sig" "v4/dist-tauri/RebellDeck-Configurator-Setup-${VERSION}.exe.sig"
+          node v4/scripts/make-feed.mjs "v4/dist-tauri/RebellDeck-Configurator-Setup-${VERSION}.exe" "$VERSION" "${GITHUB_REF_NAME}" windows-x86_64 --out v4/dist-tauri/tauri-latest.json
       - uses: actions/upload-artifact@v4
         with:
           name: tauri-windows
-          path: |
-            v4/target/release/bundle/nsis/RebellDeck-Configurator-Tauri-Setup-*.exe
-            v4/target/release/bundle/nsis/RebellDeck-Configurator-Tauri-Setup-*.exe.sig
-            v4/tauri-latest.json
+          path: v4/dist-tauri/*
           if-no-files-found: error
 
   tauri-linux:
@@ -268,14 +266,19 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx --yes @tauri-apps/cli@^2 build --bundles deb,appimage
+      - name: Collect the assets under their release names
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./v4/src-tauri/tauri.conf.json').version")
+          mkdir -p v4/dist-tauri
+          cp "v4/target/release/bundle/appimage/RebellDeck Configurator_${VERSION}_amd64.AppImage" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-x86_64.AppImage"
+          cp "v4/target/release/bundle/appimage/RebellDeck Configurator_${VERSION}_amd64.AppImage.sig" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-x86_64.AppImage.sig"
+          cp "v4/target/release/bundle/deb/RebellDeck Configurator_${VERSION}_amd64.deb" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-x86_64.deb"
+          cp "v4/target/release/bundle/deb/RebellDeck Configurator_${VERSION}_amd64.deb.sig" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-x86_64.deb.sig"
       - uses: actions/upload-artifact@v4
         with:
           name: tauri-linux
-          path: |
-            v4/target/release/bundle/deb/*.deb
-            v4/target/release/bundle/appimage/*.AppImage
-            v4/target/release/bundle/appimage/*.sig
-            v4/target/release/bundle/deb/*.sig
+          path: v4/dist-tauri/*
           if-no-files-found: error
 
   tauri-macos:
@@ -314,11 +317,16 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx --yes @tauri-apps/cli@^2 build --bundles app,dmg
+      - name: Collect the assets under their release names
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./v4/src-tauri/tauri.conf.json').version")
+          mkdir -p v4/dist-tauri
+          cp "v4/target/release/bundle/dmg/RebellDeck Configurator_${VERSION}_aarch64.dmg" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-aarch64.dmg"
+          cp "v4/target/release/bundle/macos/RebellDeck Configurator.app.tar.gz" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-aarch64.app.tar.gz"
+          cp "v4/target/release/bundle/macos/RebellDeck Configurator.app.tar.gz.sig" "v4/dist-tauri/RebellDeck-Configurator-${VERSION}-aarch64.app.tar.gz.sig"
       - uses: actions/upload-artifact@v4
         with:
           name: tauri-macos
-          path: |
-            v4/target/release/bundle/dmg/*.dmg
-            v4/target/release/bundle/macos/*.sig
-            v4/target/release/bundle/macos/*.tar.gz
+          path: v4/dist-tauri/*
           if-no-files-found: error

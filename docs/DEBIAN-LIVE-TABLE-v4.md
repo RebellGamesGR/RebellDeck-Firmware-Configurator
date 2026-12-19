@@ -6,15 +6,15 @@ enabled, and let the app write a headless report.
 
 ## 1. Get the app
 
-From the `v3.0.0-beta.12` prerelease page (assets named `RebellDeck-Configurator-Tauri-*`):
+From the `v3.0.0-beta.12` prerelease page (assets `RebellDeck-Configurator-*` of the `v3.0.0-beta.17` release (from beta.17 the Tauri build is the app; earlier Tauri previews carried a `-Tauri-` prefix)):
 
 ```
 # .deb (Debian 12 x86_64) — pulls webkit2gtk 4.1 etc. from the archive
-sudo apt install ./RebellDeck-Configurator-Tauri-3.0.0-beta.16-x86_64.deb
+sudo apt install ./RebellDeck-Configurator-3.0.0-beta.17-x86_64.deb
 
 # or the AppImage (needs fuse: sudo apt install libfuse2)
-chmod +x RebellDeck-Configurator-Tauri-3.0.0-beta.16-x86_64.AppImage
-./RebellDeck-Configurator-Tauri-3.0.0-beta.16-x86_64.AppImage --selftest /tmp/rd-selftest.json
+chmod +x RebellDeck-Configurator-3.0.0-beta.17-x86_64.AppImage
+./RebellDeck-Configurator-3.0.0-beta.17-x86_64.AppImage --selftest /tmp/rd-selftest.json
 ```
 
 Runtime packages the .deb should pull: `libwebkit2gtk-4.1-0`, `libgtk-3-0`,
@@ -39,7 +39,7 @@ exits. Paste the whole file back.
 ```json
 {
   "selftest": 1,
-  "version": "3.0.0-beta.16",
+  "version": "3.0.0-beta.17",
   "platform": "linux",
   "obs": { "phase": "connected", "obsVersion": "33.0.3", "webSocketVersion": "5.7.6", "scenes": 5, "sources": 27, "availableRequests": 151 },
   "feedback": { "owner": true, "connected": true, "controlled": 14 },
