@@ -389,6 +389,19 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**v3.0.0-beta.20 — Linux/macOS generator needs jsonschema (2026-12-19):** after the AppImage env
+  fix the system python3 ran and reported "jsonschema not installed" — Debian's python3 has no
+  jsonschema package; Windows was fine (bundled runtime). Fix in the renderer: `ensureToolchain(paths,
+  say)` replaces the ad-hoc python choice at all three generator call sites (live validation,
+  handleBuild, handleRecovery): Windows → bundled runtime; Linux/macOS → private venv
+  userData/toolchain (created once via `python3 -m venv` + `pip install --upgrade platformio
+  jsonschema`, stamped with toolchain.ready; single-flight promise shared with resolvePlatformIO
+  which now delegates to it). Selftest prefers userData/toolchain/bin/python3 when it exists.
+  Requires python3-venv on Debian. Renderer rebuilt; Electron package version stays beta.12 (legacy).
+  CI 50535353077 green; release v3.0.0-beta.20 (10 assets, feed via make-release-feed = 7 keys);
+  feeds on beta.12/17/18/19 roll forward to beta.20. Verified on Windows: typecheck/build, npm test,
+  cargo tests; Linux behaviour for the owner to confirm on Debian 12.
+
 **Linux .deb updater fix (2026-12-19, feed only):** owner's deb install of beta.18 showed
   "invalid updater binary format" after downloading. Cause: Tauri's updater picks the manifest entry
   `{os}-{arch}-{installer}` (e.g. `linux-x86_64-deb`) first and falls back to `linux-x86_64`; the
