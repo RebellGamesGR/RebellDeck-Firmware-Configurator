@@ -389,6 +389,26 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**v3.0.0-beta.22 + VM verification (2026-12-19):** added `--version`/`-V` (prints version, exits
+  before GTK init — needed because headless `--version` of beta.21 panicked at "Failed to initialize
+  GTK"). VM access resolved: the VM is at **192.168.2.4** (not .7), user jarvis. What was done on
+  the VM for testing: installed `xdotool`, `scrot`, `python3-venv`; enabled SDDM autologin
+  (`/etc/sddm.conf.d/10-autologin.conf`, Session=plasma → X11) so the GUI could be driven over
+  SSH; set kscreenlockerrc Autolock=false/Timeout=0 (Plasma 5.27 still locked once — the screen
+  lock prompt is unlocked by xdotool type + Return). Verified on the VM: (a) AppImage beta.21 →
+  beta.22 updater: after "Restart and install" the AppImage file at the same path was rewritten to
+  the beta.22 bytes (sha256 29fbf440… = release asset), pid changed 2153 → 3685, window shows
+  3.0.0-beta.22, profile kept; (b) .deb beta.21 → beta.22: KDialog askpass "Enter your password to
+  install the update:", dpkg Version 3.0.0-beta.21 → 3.0.0-beta.22, `/usr/bin/… --version` →
+  3.0.0-beta.22, app restarted itself; (c) toolchain: ensureToolchain created
+  ~/.local/share/com.rebelldeck.configurator/toolchain (platformio 6.2.0, jsonschema 4.26.0,
+  toolchain.ready) → notice gone, status bar "Configuration valid"; (d) `--selftest` needs an X
+  display on Linux (GTK init panics headless, exit 101): validation ok:true, python =
+  …/toolchain/bin/python3, obs unavailable (no OBS on the VM), midi identity error (no deck).
+  Release v3.0.0-beta.22 (10 assets, 7-key feed); feeds beta.12/17/18/19/20/21 roll forward.
+  Note: AppImage update rewrites the file in place and keeps its filename (beta.21 name now
+  contains beta.22 bytes); a fresh download has the proper name.
+
 **v3.0.0-beta.21 — Linux/macOS updater did not restart after install (owner, VM):** Tauri's
   `Update::install()` on AppImage/deb/mac replaces files on disk and returns — no relaunch (Electron
   `quitAndInstall` did it; NSIS on Windows still exits the app and relaunches itself, so Windows was
