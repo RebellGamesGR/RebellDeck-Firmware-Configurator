@@ -389,6 +389,21 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Linux OBS on the VM (2026-12-20, beta.23/beta.24):** installed OBS 29.0.2.1 + obs-websocket 5.1.0
+  from Debian's archive and ran the live table against it. Findings: (1) obs-websocket 5.1.x
+  ignores plugin_config/obs-websocket/config.json — its settings live in global.ini [OBSWebSocket]
+  (FirstLoad/ServerEnabled/ServerPort/AlertsEnabled/AuthRequired/ServerPassword); the plugin source
+  shows Config::GetConfigStore = obs_frontend_get_global_config(). Discovery now falls back to that
+  section when config.json is absent (beta.24, parse_legacy_global_ini, 2 unit tests) and reports
+  "found" with no config.json present. (2) selftest snapshotted at phase=connected before the first
+  fetch returned → nulls on a slow box; beta.23 waits for obs.version + 500 ms. (3) GUI OBS page on
+  the VM: "Connected · OBS 29.0.2 · obs-websocket 5.1.0", "1 scene · 1 source · program: Scene",
+  status bar "OBS 29.0.2 · no transport chosen". Report (beta.24): connected, discovery found,
+  port 4455, availableRequests 141 (OBS 33: 151), scenes 1, programScene "Scene", sources 1,
+  eventsTotal 0, feedback.connected true controlled 0, validation ok via toolchain python, midi
+  identity error (no deck; "Midi Through" port present). Both released with feeds rolled forward.
+  Not exercised: live events/bridge bindings on Linux (needs a mapped deck or a second scene).
+
 **v3.0.0-beta.22 + VM verification (2026-12-19):** added `--version`/`-V` (prints version, exits
   before GTK init — needed because headless `--version` of beta.21 panicked at "Failed to initialize
   GTK"). VM access resolved: the VM is at **192.168.2.4** (not .7), user jarvis. What was done on

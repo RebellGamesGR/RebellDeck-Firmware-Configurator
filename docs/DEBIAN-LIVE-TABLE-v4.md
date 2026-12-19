@@ -6,15 +6,15 @@ enabled, and let the app write a headless report.
 
 ## 1. Get the app
 
-From the `v3.0.0-beta.12` prerelease page (assets `RebellDeck-Configurator-*` of the `v3.0.0-beta.22` release (from beta.17 the Tauri build is the app; earlier Tauri previews carried a `-Tauri-` prefix)):
+From the `v3.0.0-beta.12` prerelease page (assets `RebellDeck-Configurator-*` of the `v3.0.0-beta.24` release (from beta.17 the Tauri build is the app; earlier Tauri previews carried a `-Tauri-` prefix)):
 
 ```
 # .deb (Debian 12 x86_64) — pulls webkit2gtk 4.1 etc. from the archive
-sudo apt install ./RebellDeck-Configurator-3.0.0-beta.22-x86_64.deb
+sudo apt install ./RebellDeck-Configurator-3.0.0-beta.24-x86_64.deb
 
 # or the AppImage (needs fuse: sudo apt install libfuse2)
-chmod +x RebellDeck-Configurator-3.0.0-beta.22-x86_64.AppImage
-./RebellDeck-Configurator-3.0.0-beta.22-x86_64.AppImage --selftest /tmp/rd-selftest.json
+chmod +x RebellDeck-Configurator-3.0.0-beta.24-x86_64.AppImage
+./RebellDeck-Configurator-3.0.0-beta.24-x86_64.AppImage --selftest /tmp/rd-selftest.json
 ```
 
 Runtime packages the .deb should pull: `libwebkit2gtk-4.1-0`, `libgtk-3-0`,
@@ -40,7 +40,7 @@ exits. Paste the whole file back.
 ```json
 {
   "selftest": 1,
-  "version": "3.0.0-beta.22",
+  "version": "3.0.0-beta.24",
   "platform": "linux",
   "obs": { "phase": "connected", "obsVersion": "33.0.3", "webSocketVersion": "5.7.6", "scenes": 5, "sources": 27, "availableRequests": 151 },
   "feedback": { "owner": true, "connected": true, "controlled": 14 },
@@ -49,7 +49,7 @@ exits. Paste the whole file back.
 }
 ```
 
-Since 3.0.0-beta.22 the app creates a private toolchain environment on first use
+Since 3.0.0-beta.24 the app creates a private toolchain environment on first use
 (`~/.local/share/com.rebelldeck.configurator/toolchain`, PlatformIO + jsonschema); validation and
 builds run with it, so `validation.python` points at `.../toolchain/bin/python3` once prepared,
 or `python3` before that. Debian needs `python3-venv` for it (`sudo apt install python3 python3-venv`).
@@ -79,20 +79,65 @@ No OBS and no deck on the VM, so the OBS/MIDI parts stay `unavailable`; the upda
 toolchain and validation were exercised for real:
 
 - **AppImage update beta.21 → beta.22**: About dialog → "Check for updates" ("Version
-  3.0.0-beta.22 is available") → "Download the update" → "Restart and install". Before: pid 2153,
+  3.0.0-beta.24 is available") → "Download the update" → "Restart and install". Before: pid 2153,
   AppImage sha256 `28e51062…` (beta.21). After: pid 3685, the same file path now holds the
   beta.22 bytes (sha256 `29fbf440…`, identical to the beta.22 release asset), window shows
-  `3.0.0-beta.22`, profile kept (Dual Pico, checklist 2/4).
+  `3.0.0-beta.24`, profile kept (Dual Pico, checklist 2/4).
 - **.deb update beta.21 → beta.22** (`rebell-deck-configurator` package): prompts
   "Enter your password to install the update:" (KDialog askpass), `dpkg -s` goes 3.0.0-beta.21 →
-  3.0.0-beta.22, `/usr/bin/rebelldeck-configurator --version` prints `3.0.0-beta.22`, the app
+  3.0.0-beta.24, `/usr/bin/rebelldeck-configurator --version` prints `3.0.0-beta.24`, the app
   restarts by itself into the new build, profile kept.
 - **Toolchain**: with `python3-venv` installed the app created
   `~/.local/share/com.rebelldeck.configurator/toolchain` (platformio 6.2.0, jsonschema 4.26.0,
   stamped `toolchain.ready`); the notice disappeared and the status bar read "Configuration valid".
 - **Selftest** (`--selftest /tmp/rd-selftest.json`, run inside the X session):
-  `{"selftest": 1, "version": "3.0.0-beta.22", "platform": "linux", "validation": {"ok": true,
+  `{"selftest": 1, "version": "3.0.0-beta.24", "platform": "linux", "validation": {"ok": true,
   "python": "/home/jarvis/.local/share/com.rebelldeck.configurator/toolchain/bin/python3"},
   "obs": {"phase": "unavailable"}, "bridge": {"bindings": 0, "executed": 0}, "feedback":
   {"connected": false}, "midi": {"identity": {"error": "the deck sent something that is…"}}}`.
 - `--version` / `-V` prints the build version and exits without touching GTK (added beta.22).
+
+## 7. OBS on the VM — 2026-12-20 (OBS 29.0.2.1, obs-websocket 5.1.0, auth on, port 4455)
+
+The VM had no OBS, so one was installed from Debian's archive (`sudo apt-get install obs-studio` →
+**OBS 29.0.2.1-1+b1**, obs-websocket **5.1.0**, RPC 1). Two different things came out of this:
+
+- **Where obs-websocket 5.1.x keeps its settings.** It does *not* create
+  `~/.config/obs-studio/plugin_config/obs-websocket/config.json` (the file our discovery read on
+  OBS 33); its settings live in `~/.config/obs-studio/global.ini` under `[OBSWebSocket]`
+  (`FirstLoad`, `ServerEnabled`, `ServerPort`, `AlertsEnabled`, `AuthRequired`, `ServerPassword`).
+  The app showed "Validation unavailable"-style discovery gaps until **3.0.0-beta.24**, which falls
+  back to that section when `config.json` is absent (read-only; unit-tested). With the `[OBSWebSocket]`
+  section set to `ServerEnabled=true`, `ServerPort=4455`, `AuthRequired=true`, `ServerPassword=…`
+  and no `plugin_config/obs-websocket/` directory at all, the report reads `"discovery": "found"`.
+- **`--selftest` race (fixed in 3.0.0-beta.23).** The report used to be written the instant the
+  session registered as connected — before GetVersion / GetSceneList came back — so on the VM the
+  OBS block was all nulls while the session was healthy. Now it also waits for the first fetch
+  (and 500 ms for first events).
+
+**GUI evidence (beta.22 on the VM, OBS page):** OBS Link card green pill
+`Connected · OBS 29.0.2 · obs-websocket 5.1.0`; `OBS scenes: 1 scene · 1 source · program: Scene`;
+`Transport: Not chosen yet — ask in Deck Settings`; status bar `OBS 29.0.2 · no transport chosen`,
+`Deck: not checked`, `Configuration valid`.
+
+**Report (beta.24, OBS 29.0.2, `config.json` absent — discovery from global.ini):**
+
+```json
+{
+  "selftest": 1, "version": "3.0.0-beta.24", "platform": "linux",
+  "obs": { "phase": "connected", "reason": null, "obsVersion": "29.0.2", "webSocketVersion": "5.1.0",
+           "discovery": "found", "port": 4455, "availableRequests": 141, "scenes": 1,
+           "programScene": "Scene", "sources": 1, "eventsTotal": 0 },
+  "feedback": { "connected": true, "controlled": 0, "notesSent": 0, "owner": false },
+  "bridge": { "bindings": 0, "executed": 0, "failed": 0, "ignored": 0 },
+  "validation": { "ok": true, "python": "/home/jarvis/.local/share/com.rebelldeck.configurator/toolchain/bin/python3" },
+  "midi": { "identity": { "ok": false, "error": "the deck sent something that is not this reply" },
+            "inputs": ["Midi Through:Midi Through Port-0 14:0"], "listening": false }
+}
+```
+
+OBS 29's `GetVersion` reports 141 request types (OBS 33 reports 151). The OBS 29 config was seeded
+by writing `[OBSWebSocket]` into `global.ini` while OBS was stopped (the GUI dialog wrote the same
+keys under a random password, which is how the password mismatch was found: obs-websocket logs close
+code 4009 "Authentication failed"). Not exercised on the VM: live events (no second scene, no
+transport/bindings) and the bridge/feedback with real bindings — those need a mapped deck.
