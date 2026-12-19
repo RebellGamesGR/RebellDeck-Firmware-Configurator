@@ -389,6 +389,20 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Hotfix v3.0.0-beta.19 — AppImage broke the generator (owner's Debian 12 test, 2026-12-19):**
+  banner "Python path configuration:". Cause: the Tauri Linux AppImage wrapper (`AppRun.wrapped`,
+  linuxdeploy) exports `PYTHONHOME=<mount>/usr/`, `PYTHONPATH`, `PATH`, `LD_LIBRARY_PATH`,
+  `XDG_DATA_DIRS`, `PERL5LIB`/`QT_PLUGIN_PATH`/`GTK_*` pointing into the mount (seen via `strings`
+  on AppRun.wrapped extracted with 7-Zip from the AppImage) — children inherit it, so system
+  `python3` looked for its stdlib in the mount and died in init with "Python path configuration:".
+  Fix in `run_process`: `sanitize_appimage_env` (Linux only) — if APPIMAGE or APPDIR set, drop
+  PYTHONHOME/PYTHONPATH/PYTHONSTARTUP/PYTHONUSERBASE/PYTHONDONTWRITEBYTECODE/PERLLIB/QT_PLUGIN_PATH/
+  GSETTINGS_SCHEMA_DIR and filter mount entries out of LD_LIBRARY_PATH/PATH/XDG_DATA_DIRS/
+  GI_TYPELIB_PATH/GIO_MODULE_DIR/GTK_PATH; applied before explicit options.env. Linux unit test
+  `appimage_env_tests::appimage_wrapper_variables_are_stripped` passed in CI (14 tests on Linux
+  run 50531968752). Released v3.0.0-beta.19 (10 assets); feeds on beta.12/17/18 roll forward.
+  The .deb was never affected. Still unverified by the owner on Debian: beta.19 AppImage selftest.
+
 **Hotfix v3.0.0-beta.18 — the CI-built Windows installer had a broken bundled Python (2026-12-19):**
   owner's screenshot: "jsonschema not installed". Root cause: `.gitignore`'s `*.py[cod]`, `build/`
   and `.vscode/` had kept 33 payload files of `configurator/build-resources/runtime/python` out
