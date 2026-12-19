@@ -38,8 +38,7 @@
       "resources/schema": "schema",
       "resources/examples": "examples",
       "resources/contract/default-configs": "contract/default-configs",
-      "resources/firmware": "firmware",
-      "resources/runtime": "runtime"
+      "resources/firmware": "firmware"
     },
     "createUpdaterArtifacts": true
   },
