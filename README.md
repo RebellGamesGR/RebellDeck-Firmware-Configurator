@@ -582,3 +582,23 @@ The keypad map page, corrected — four faults the panel showed that the suite c
 Built on the Raspberry Pi Pico SDK, PlatformIO, Electron and React, with Heart/TFT_eSPI for the
 panel and Adafruit NeoPixel for the lights. OBS integration depends on
 [obs-midi-mg](https://github.com/nhielost/obs-midi-mg) by nhielost.
+
+## License
+
+**Proprietary — all rights reserved.** Copyright (c) 2026 RebellDeck.
+
+No licence is granted to use, copy, modify, merge, publish, distribute, sublicense or sell this
+software or its source code, in whole or in part, except with the prior written permission of the
+copyright holder. The source code is public for transparency and issue reporting; viewing it does
+not grant those rights. The installer's End User License Agreement is
+`configurator/build-resources/LICENSE.txt`.
+
+Third-party components keep their own licences: Electron (MIT), React (MIT), Node.js (MIT),
+PlatformIO (Apache-2.0), Python (PSF), the Arm GNU Toolchain (GPLv3 with the runtime exception),
+the Raspberry Pi Pico SDK (BSD-3-Clause), Heart/TFT_eSPI and Adafruit NeoPixel (their own
+licences), and the npm dependencies in `configurator/package-lock.json`.
+
+Releases published before this change (v2.8.2 and the v3.0.0-beta.1 and beta.2 prereleases)
+carried the MIT licence that the installer EULA held at that time; that grant continues to
+apply to those already-published copies. Everything from v3.0.0-beta.3 onward is under the terms
+above.
