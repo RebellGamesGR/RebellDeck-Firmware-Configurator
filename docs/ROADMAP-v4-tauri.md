@@ -335,9 +335,19 @@ their LED notes (pressing the already-live scene is a no-op); counters executed 
 volume events counted and never painted. Not exercised by design on the owner's OBS:
 recording, pause, replay save, streaming, soundboard hotkeys, the two flashes.
 
-**Next in v4 — packaging (T4/T5):** Tauri bundle + sidecar-free build, installing over the
-Electron install, updater when CI resets 14/01/2027, Linux .deb/AppImage (then the Debian 12
-run of the live table), macOS.
+**T4 slice 1 — Windows NSIS bundle (done, see `docs/PACKAGING-v4.md`):** `npx --yes
+@tauri-apps/cli@^2 build --bundles nsis` → `target/release/bundle/nsis/RebellDeck Configurator_3.0.0-beta.11_x64-setup.exe`
+(2.50 MiB; Electron beta.5 installer was ~80 MB), no sidecar, release exe 11.4 MB. Installed
+silently per-user to `%LOCALAPPDATA%\RebellDeck Configurator` (+ Start Menu shortcut +
+HKCU uninstall key); the installed release exe launched with the UI at 3.0.0-beta.11, connected
+to OBS 33.0.3 / 5.7.6 (5 scenes, 27 sources), native MIDI available and listening, tray present;
+`uninstall.exe /S` removed dir, shortcut and key and left the Electron install and its profile
+untouched. `/D=` is not honoured by the Tauri NSIS script — it always installs per-user.
+
+**Next in v4 — T4 remainder / T5:** migration from the Electron install (import config +
+settings, remove the old app — the two installers do not replace each other), the updater when
+CI resets 14/01/2027, Linux .deb/AppImage (needs a Linux toolchain: no Docker/WSL on the dev
+box → the Debian 12 box or CI; then the Debian run of the live table), macOS, optional MSI.
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 
