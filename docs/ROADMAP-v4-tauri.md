@@ -389,6 +389,19 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**v3.0.0-beta.21 — Linux/macOS updater did not restart after install (owner, VM):** Tauri's
+  `Update::install()` on AppImage/deb/mac replaces files on disk and returns — no relaunch (Electron
+  `quitAndInstall` did it; NSIS on Windows still exits the app and relaunches itself, so Windows was
+  fine). `update_install` now publishes `restarting` and calls `app.request_restart()` on
+  `#[cfg(not(windows))]` after a successful install. UpdateDialog gained a `restarting` state, the
+  install button awaits install(), copy now says the update signing key (not latest.yml) and drops
+  "About 105 MB"; tests/update-flow.test.cjs assertion updated to the new wording (first CI run
+  50537960054 was red on it; 50538640116 green). Release v3.0.0-beta.21 (10 assets, 7-key feed);
+  feeds on beta.20/19/18/17/12 roll forward. VM 192.168.2.7: ping ok, 3389 open (krdp), TCP 22
+  times out from the dev box — SSH not reachable yet; asked owner to enable openssh-server / allow
+  port 22. Verified locally: cargo check, typecheck, npm test, CI all green; Linux restart behaviour
+  to confirm on VM.
+
 **v3.0.0-beta.20 — Linux/macOS generator needs jsonschema (2026-12-19):** after the AppImage env
   fix the system python3 ran and reported "jsonschema not installed" — Debian's python3 has no
   jsonschema package; Windows was fine (bundled runtime). Fix in the renderer: `ensureToolchain(paths,
