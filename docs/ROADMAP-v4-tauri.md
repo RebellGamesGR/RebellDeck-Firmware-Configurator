@@ -262,8 +262,24 @@ websocket/true answered `{effective:"websocket", remembered:true}` and wrote app
 the renderer rendered the full UI (workspaces Deck/Controls/OBS/Build, checklist, first-run
 question). `ui-workspaces.test.cjs` section 7 pins the Tauri branch and checks every invoked
 command exists in main.rs when the sibling repo is present (skipped in CI).
-**Next in T2:** the OBS client in Rust (protocol/auth/client/service) against the golden vectors
-and live OBS 33.0.3; then bridge + feedback in Rust (T3).
+**OBS client in Rust (done):** `src-tauri/src/obs.rs` — discovery reads OBS's own
+`obs-websocket/config.json` (APPDATA on Windows, platform paths elsewhere; never writes);
+`compute_auth` (sha256/base64 challenge), Hello → Identify (eventSubscriptions 2047, auth when
+asked) → Identified, op 6/7 requests with string ids, op 5 events counted (and
+`CurrentProgramSceneChanged` updates the program scene), one reconnecting session (3 s connect
+timeout, 2 s back-off, phases idle/identifying/connected/reconnecting/unavailable with reasons
+obs-not-running / server-disabled / config-missing / needs-password / auth-failed / protocol /
+timeout / closed, guidance title), first fetch = GetVersion, GetSceneList, GetCurrentProgramScene,
+GetSceneItemList, GetInputList → ObsSnapshot JSON in the renderer's shape; `ObsService::{request,
+refresh}` for later bridge use; commands `obs_status` / `obs_refresh` + `obs:status` events.
+Measured live from the Tauri window over CDP (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`): phase
+connected, attempts 1, sessions 1, discovery found port 4455 authRequired passwordAvailable,
+OBS 33.0.3 / obs-websocket 5.7.6 / rpc 1 / platform windows, **151 availableRequests**, 5 scenes
+[Recording, Repair, Game, Chat, Lobby], program Lobby (6 items), 27 sources; the OBS page read
+"Connected · OBS 33.0.3 · obs-websocket 5.7.6 · WebSocket direct · 5 scenes · 27 sources ·
+program: Lobby". Events total stayed 0 (nothing was changed in OBS on purpose). **Next: T3** —
+bridge + feedback in Rust (mapping module against `tests/fixtures/vectors/mapping-vectors.json`,
+deck input via the native MIDI crate, OBS events → LED notes).
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 
