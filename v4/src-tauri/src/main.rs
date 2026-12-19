@@ -428,6 +428,40 @@ async fn process_spawn(app: AppHandle, command: String, args: Vec<String>, optio
         .map_err(|e| e.to_string())?
 }
 
+/// The Linux AppImage wrapper (`AppRun.wrapped`, made by linuxdeploy) points the app's
+/// environment at the mounted image: PYTHONHOME=<mount>/usr/, PYTHONPATH/PATH/
+/// LD_LIBRARY_PATH/XDG_DATA_DIRS prepended with <mount>/usr/… . The app itself is fine
+/// with that, but any child it spawns inherits it — and the system `python3` then looks
+/// for its standard library under the AppImage mount and dies with
+/// "Python path configuration:" before running a single line of the generator.
+/// Children get the user's environment back: the Python variables removed, the mount's
+/// own entries filtered out of the path-like variables.
+#[cfg(target_os = "linux")]
+fn sanitize_appimage_env(cmd: &mut std::process::Command) {
+    let appdir = std::env::var("APPDIR").ok();
+    if std::env::var("APPIMAGE").is_err() && appdir.is_none() {
+        return;
+    }
+    for var in ["PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONUSERBASE", "PYTHONDONTWRITEBYTECODE", "PERLLIB", "QT_PLUGIN_PATH", "GSETTINGS_SCHEMA_DIR"] {
+        cmd.env_remove(var);
+    }
+    let Some(dir) = appdir else { return };
+    let dir = dir.trim_end_matches('/');
+    for var in ["LD_LIBRARY_PATH", "PATH", "XDG_DATA_DIRS", "GI_TYPELIB_PATH", "GIO_MODULE_DIR", "GTK_PATH", "LD_LIBRARY_PATH_ORIG"] {
+        if let Ok(value) = std::env::var(var) {
+            let kept: Vec<&str> = value.split(':').filter(|entry| !entry.is_empty() && !entry.trim_end_matches('/').starts_with(dir) && !entry.trim_end_matches('/').starts_with(&format!("{dir}//"))).collect();
+            if kept.is_empty() {
+                cmd.env_remove(var);
+            } else {
+                cmd.env(var, kept.join(":"));
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn sanitize_appimage_env(_cmd: &mut std::process::Command) {}
+
 fn run_process(app: &AppHandle, command: &str, args: &[String], cwd: Option<&str>, input: Option<&str>, env: &[(String, String)]) -> Result<Value, String> {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
@@ -439,6 +473,7 @@ fn run_process(app: &AppHandle, command: &str, args: &[String], cwd: Option<&str
     if let Some(cwd) = cwd {
         cmd.current_dir(cwd);
     }
+    sanitize_appimage_env(&mut cmd);
     for (key, value) in env {
         cmd.env(key, value);
     }
