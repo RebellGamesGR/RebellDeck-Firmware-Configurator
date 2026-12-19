@@ -675,8 +675,19 @@ async fn update_install(app: AppHandle, holder: tauri::State<'_, Arc<UpdateState
     };
     // On Windows this runs the NSIS installer and the app exits; on success the
     // process is replaced, so the answer below only matters when it failed.
+    // On Linux (AppImage / .deb) and macOS (app bundle) install() only replaces the
+    // files on disk and returns: the running process is still the old binary, so ask
+    // the event loop to restart into the new one (the Electron build's quitAndInstall
+    // did this for us; Tauri's installer does not).
     match update.install(&bytes) {
-        Ok(()) => Ok(json!({ "ok": true })),
+        Ok(()) => {
+            #[cfg(not(windows))]
+            {
+                publish_update(&app, &holder, json!({ "status": "restarting" }));
+                app.request_restart();
+            }
+            Ok(json!({ "ok": true }))
+        }
         Err(error) => {
             let message = describe_update_error(&error.to_string());
             publish_update(&app, &holder, json!({ "status": "error", "message": message.clone() }));

@@ -25,6 +25,7 @@ type UpdateState =
   | { status: 'available'; version: string }
   | { status: 'downloading'; percent: number }
   | { status: 'ready'; version: string }
+  | { status: 'restarting' }
   | { status: 'error'; message: string }
 
 export function UpdateDialog({ version, onClose }: { version: string | null; onClose: () => void }) {
@@ -102,7 +103,7 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
               Download the update
             </Button>
             <p className="text-[11px] leading-snug text-muted-foreground">
-              About 105 MB. It downloads in the background and asks before restarting.
+              Downloads in the background; nothing installs until you choose to restart.
             </p>
           </div>
         )
@@ -122,10 +123,29 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
               <CheckCircle2 className="mt-px h-4 w-4 shrink-0" />
               <span>Version {state.version} is downloaded. It installs when you restart.</span>
             </p>
-            <Button onClick={() => platform.update.install()} className="w-full">
+            <Button
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await platform.update.install()
+                } catch (error: any) {
+                  setState({ status: 'error', message: String(error?.message || error) })
+                } finally {
+                  setBusy(false)
+                }
+              }}
+              disabled={busy}
+              className="w-full"
+            >
               Restart and install
             </Button>
           </div>
+        )
+      case 'restarting':
+        return (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Restarting into the new version…
+          </p>
         )
       case 'error':
         return (
@@ -177,9 +197,9 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
             Check for updates
           </Button>
           <span className="text-right text-[10px] leading-snug text-muted-foreground">
-            Not code-signed: the first install meets SmartScreen.
+            Not code-signed: the first install meets SmartScreen on Windows.
             <br />
-            Updates are verified by the checksum in latest.yml.
+            Updates are verified with the update signing key.
           </span>
         </div>
       </div>
