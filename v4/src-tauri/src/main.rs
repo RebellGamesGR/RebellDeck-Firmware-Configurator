@@ -1027,6 +1027,12 @@ impl SettingsLock {
 }
 
 fn main() {
+    // --version: print the version and exit, without starting a window or the tray.
+    // Handy for support ("which build is that?") and for scripts.
+    if std::env::args().any(|arg| arg == "--version" || arg == "-V") {
+        println!("{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     // --selftest [out.json]: headless report for the live table (see docs/DEBIAN-LIVE-TABLE-v4.md)
     let selftest: Option<Option<String>> = std::env::args().position(|arg| arg == "--selftest").map(|index| {
         let args: Vec<String> = std::env::args().collect();
