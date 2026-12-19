@@ -376,7 +376,7 @@ function BoardPinGrid({ used, dim }: { used: Record<number, PinUse[]>; dim: bool
             title={uses.length ? uses.map((u) => `GP${pin} · ${u.component} ${u.pinName}`).join('\n') : `GP${pin} · free`}
             className={cn(
               'relative aspect-square rounded border flex items-center justify-center leading-none transition-colors',
-              !primary && 'border-border/40 text-muted-foreground/50',
+              !primary && 'border-border/40 text-muted-foreground',
               conflict && 'border-red-500 ring-1 ring-red-500/40',
             )}
             style={primary ? { borderColor: conflict ? undefined : colour?.hex, backgroundColor: `${colour?.hex}24`, color: colour?.hex } : undefined}

@@ -177,7 +177,7 @@ export function KeypadMapEditor({
                 <div
                   key={pixel}
                   title="Sacrificial booster pixel — never driven by a key"
-                  className="flex h-9 w-9 items-center justify-center rounded border border-dashed border-border text-[9px] text-muted-foreground"
+                  className="flex h-9 w-9 items-center justify-center rounded border border-dashed border-border text-[10px] text-muted-foreground"
                 >
                   SAC
                 </div>
@@ -190,7 +190,7 @@ export function KeypadMapEditor({
                 onMouseLeave={() => setHoveredKey(null)}
                 title={owner >= 0 ? `Pixel ${pixel} ← key ${owner + 1}` : `Pixel ${pixel} is unused`}
                 className={[
-                  'flex h-9 w-9 flex-col items-center justify-center rounded border text-[9px] leading-tight transition-colors',
+                  'flex h-9 w-9 flex-col items-center justify-center rounded border text-[10px] leading-tight transition-colors',
                   owner >= 0 ? 'border-primary/40 bg-primary/10 text-primary-soft' : 'border-border/60 bg-background/40 text-muted-foreground',
                   active ? 'ring-2 ring-primary-soft' : '',
                 ].join(' ')}

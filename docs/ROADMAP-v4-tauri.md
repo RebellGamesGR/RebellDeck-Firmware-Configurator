@@ -424,6 +424,20 @@ dialog rather than tabs on the page.
   status bar fed by trayInfo + obs status + device report; first-run checklist; validation chip
   with jump-to-field; fix the three contrast failures; keypad map shows imported actions
   (the D item).
+
+**Progress (3.0.0-beta.9, first part):** `components/StatusBar.tsx` at the bottom — version,
+OBS link + transport (from `obsSnapshot`/`transportInfo`), deck (device report firmware, else
+`deckInput` ports, else "not checked"), and a validation chip (error → "Configuration invalid —
+click to see", scrolls to `#validation-banner`; ok → "Configuration valid"; idle/checking/
+unavailable states). Body layout is now a column (main row + status bar; `titlebar-clearance`
+test updated for the `flex-col` class). Footer cleanup: the duplicate OBS Outputs and OBS Link
+buttons removed (both live on the OBS page). D contrast fixes: preview unused pin numbers use
+full `text-muted-foreground` (was /50), sidebar group headings full muted (was /70), KeypadMap
+`text-[10px]` (was 9). Measured live: bar read "RebellDeck 3.0.0-beta.9 · OBS 33.0.3 ·
+WebSocket direct · RebellDeck v2 on MIDI · Configuration valid"; footer list = Export, Import,
+Wiring, OBS, undo, redo, Pin Editor, Deck Settings; screenshot `shot-u2-statusbar.png`.
+**Still to do in U2:** deck mock as selection surface, first-run checklist, keypad map showing
+the imported action (D).
 - **U3 — carried into Tauri:** visual gate on WebKitGTK at the Debian box; adjust CSS only where
   WebKit differs; screenshots attached per workspace.
 

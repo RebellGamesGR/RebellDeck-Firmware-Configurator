@@ -17,7 +17,7 @@ import {
   Loader2, FileJson, FolderOpen, ChevronLeft, ChevronRight, Microchip, Cpu, PanelLeft, GitBranch,
   Cpu as CpuIcon, Wrench, Upload, Download, HelpCircle, ArrowLeft, ArrowRight, Sparkles,
   LayoutDashboard, ListMusic, CheckCircle as CheckCircleIcon, PlusCircle, MinusCircle, PanelRight, Grid3X3,
-  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard, PlugZap, Layers
+  Battery, BatteryCharging, RotateCcw, RotateCw, Minus, Plus, Maximize2, Minimize2, Type, Activity, CircuitBoard
 } from 'lucide-react'
 import { cn } from './lib/utils'
 import { readObsColours, writeObsColours, COLOUR_SWATCHES } from './lib/obs-colours-read'
@@ -37,6 +37,7 @@ import { FirstRunDialog } from './components/FirstRunDialog'
 import { ObsDiagnosticsDialog } from './components/ObsDiagnosticsDialog'
 import { ObsMappingEditor } from './components/ObsMappingEditor'
 import { ObsWorkspace } from './components/ObsWorkspace'
+import { StatusBar } from './components/StatusBar'
 import { ObsOutputsDialog } from './components/ObsOutputsDialog'
 import { startDeckInput } from './lib/deck-input'
 import { startDeckOutput } from './lib/deck-output'
@@ -318,7 +319,7 @@ function cleanValidatorMessage(raw: string): string {
 function ValidationBanner({ validation }: { validation: ValidationState }) {
   if (validation.status === 'error') {
     return (
-      <Card className="border-red-500/60 bg-red-500/5">
+      <Card id="validation-banner" className="border-red-500/60 bg-red-500/5">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-red-400">
             <XCircle className="h-4 w-4" />
@@ -2538,7 +2539,8 @@ export default function App() {
         onApplyToConfig={(patch) => commitConfig((prev) => applyPinPatch(prev, patch) as Config)}
       />
 
-      <div className="flex h-full w-full pt-10 overflow-hidden">
+      <div className="flex h-full w-full flex-col pt-10 overflow-hidden">
+        <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Navigation Sidebar — grouped into phases: twelve flat items in a row
             gave no sense of where the user was in the job. Shown from 960px
             rather than lg because text size is a zoom: at 130% a 1280px window
@@ -2593,7 +2595,7 @@ export default function App() {
               return (
                 <React.Fragment key={s.id}>
                   {group !== prevGroup && (
-                    <div className={cn('px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70', i === 0 ? 'pt-1 pb-1' : 'pt-3 pb-1')}>
+                    <div className={cn('px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground', i === 0 ? 'pt-1 pb-1' : 'pt-3 pb-1')}>
                       {group}
                     </div>
                   )}
@@ -2713,24 +2715,6 @@ export default function App() {
                   <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                   Deck Settings
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowObsOutputs(true)}
-                  title="Preview and export both OBS outputs: the obs-midi-mg profile and the WebSocket bridge config"
-                >
-                  <Layers className="mr-1.5 h-3.5 w-3.5" />
-                  OBS Outputs
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowObsDiagnostics(true)}
-                  title="The OBS link: transport in use, version, scene and source counts, and the request types this OBS supports"
-                >
-                  <PlugZap className="mr-1.5 h-3.5 w-3.5" />
-                  OBS Link
-                </Button>
               </div>
 
               <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -2783,6 +2767,16 @@ export default function App() {
             </div>
           </div>
         )}
+        </div>
+        <StatusBar
+          version={appVersion}
+          snapshot={obsSnapshot}
+          transport={transportInfo}
+          deckInput={deckInput}
+          deviceState={deviceState}
+          validation={validation}
+          onJumpValidation={() => document.getElementById('validation-banner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        />
       </div>
     </div>
   )

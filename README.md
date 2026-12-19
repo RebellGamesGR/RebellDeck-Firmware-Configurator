@@ -259,6 +259,23 @@ The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
 
+## What's New in v3.0.0-beta.9
+
+U2, first part: a status bar and a tidier toolbar, plus the three readability fixes the UI gate
+measured.
+
+- **Status bar at the bottom of the window:** the app version, the OBS link with its transport
+  ("OBS 33.0.3 · WebSocket direct", or "OBS not connected" with an amber dot), the deck on USB
+  (its firmware once the identity has been read, its port before that), and on the right whether
+  the configuration is valid — or "Configuration invalid — click to see", which jumps to the
+  message that says what is wrong.
+- **The toolbar is down to what it is for:** Export, Import, Wiring, the OBS profile export, undo,
+  redo, Pin Editor and Deck Settings. The OBS Outputs and OBS Link buttons are gone from it —
+  both live on the OBS page now.
+- **Readability:** unused preview GPIO numbers are no longer half transparent (measured 2.66:1),
+  sidebar group headings are no longer 70% muted (measured 4.21:1), and the keypad map editor
+  text is 10 px instead of 9.
+
 ## What's New in v3.0.0-beta.8
 
 U1: OBS has its own page. Everything OBS was spread across is now in one place, the OBS workspace

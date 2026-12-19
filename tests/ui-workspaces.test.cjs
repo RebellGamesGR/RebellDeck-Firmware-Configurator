@@ -139,6 +139,25 @@ async function main() {
   assert.ok(!advanced.includes('title="OBS Mapping"'), 'the OBS Mapping section is no longer in Advanced')
   assert.ok(advanced.includes('Feature Toggles') && advanced.includes('I²C Interconnect Bus'), 'Advanced keeps the global settings')
 
+  // --- 5. U2 — the status bar, the validation jump, the footer cleanup, the contrast fixes ----
+  assert.ok(app.includes("from './components/StatusBar'") && app.includes('<StatusBar'), 'App renders the status bar')
+  for (const prop of ['version={appVersion}', 'snapshot={obsSnapshot}', 'transport={transportInfo}', 'deckInput={deckInput}', 'deviceState={deviceState}', 'validation={validation}', "onJumpValidation={() => document.getElementById('validation-banner')"]) {
+    assert.ok(app.includes(prop), `the status bar gets ${prop}`)
+  }
+  assert.ok(app.includes('id="validation-banner"'), 'the validation banner has an anchor for the status chip')
+  assert.ok(!app.includes('OBS Outputs'), 'the duplicate OBS Outputs footer button is gone (it lives on the OBS page)')
+  assert.ok(!app.includes('>\n                  OBS Link') && !/className="mr-1\.5 h-3\.5 w-3\.5" \/>\s*OBS Link/.test(app), 'the duplicate OBS Link footer button is gone')
+  const statusBar = fs.readFileSync(path.join(REN, 'components/StatusBar.tsx'), 'utf-8')
+  for (const pin of ['data-testid="status-bar"', 'data-testid="status-obs"', 'data-testid="status-deck"', 'data-testid="status-validation"', 'OBS not connected', 'Deck: no answer', 'Configuration invalid — click to see', 'Configuration valid', 'aria-label="Status"']) {
+    assert.ok(statusBar.includes(pin), `the status bar carries ${pin}`)
+  }
+  // D: the three measured contrast/text failures
+  assert.ok(!app.includes('text-muted-foreground/70'), 'sidebar group headings are no longer 70% muted (4.21:1 measured)')
+  const preview = fs.readFileSync(path.join(REN, 'components/preview/HardwarePreview.tsx'), 'utf-8')
+  assert.ok(!preview.includes('text-muted-foreground/50'), 'preview GPIO numbers are no longer 50% muted (2.66:1 measured)')
+  const keypadMap = fs.readFileSync(path.join(REN, 'components/KeypadMap.tsx'), 'utf-8')
+  assert.ok(!keypadMap.includes('text-[9px]') && keypadMap.includes('text-[10px]'), 'keypad map editor text is 10px, not 9px')
+
   console.log('UI-WORKSPACES TEST: PASS')
 }
 

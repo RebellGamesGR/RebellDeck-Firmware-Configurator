@@ -23,7 +23,8 @@ const renderer = fs.readFileSync(path.join(ROOT, 'configurator/src/renderer/src/
 const headerStart = renderer.indexOf('className="drag-region fixed top-0 left-0 right-0 h-10')
 assert.ok(headerStart > 0, 'the drag region must still exist')
 // The header and its children run until the app's main row begins.
-const bodyStart = renderer.indexOf('className="flex h-full w-full pt-10', headerStart)
+// U2: the body is a column now (main row + status bar); the pt-10 strip is the same.
+const bodyStart = renderer.indexOf('className="flex h-full w-full flex-col pt-10', headerStart)
 assert.ok(bodyStart > headerStart, 'the header must still be followed by the main row')
 const header = renderer.slice(headerStart, bodyStart)
 
