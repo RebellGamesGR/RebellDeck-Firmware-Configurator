@@ -1,7 +1,9 @@
 # RebellDeck v4 — Tauri migration and a re-organised UI
 
-Status: **plan, not started.** Written 2026-12-19 against the tree at `v3.0.0-beta.5`
-(`553dba4`). This is the successor to the "Parked: the Tauri migration" note in
+Status: **in progress.** Written 2026-12-19 against the tree at `v3.0.0-beta.5` (`553dba4`).
+T0's Rust sidecar exists and is measured on the real deck (see T0 below). The Rust project lives in
+`C:/Users/agali/Documents/AI Projects/RebellDeck-Configurator Rust` (its own git repo, `main`),
+not inside this one. This is the successor to the "Parked: the Tauri migration" note in
 `docs/ROADMAP-v3.md`; A is now done, so the migration's precondition is settled.
 
 Two tracks that can run side by side:
@@ -168,6 +170,18 @@ Linux.
 
 Gate: same telemetry with native MIDI as with Web MIDI for the A2/A3 scripted checks (Music
 volume, button mute lamp, keypad scene switch), on the real deck.
+
+**Progress.** `crates/rebelldeck-midi` in the Rust project (commit `44885de`): a JSON-lines
+stdio service with `ports`, `listen`/`stop`, `send` (note/cc), `sysex`, and `identity` (the
+SysEx request with the 600/1500/2600 ms retries, accepting both the SysEx reply and the compact
+CC report); the identity parser is a port of `device-report.ts` with the same vectors
+(`cargo test`: 6 passed). Measured on the real deck, firmware 2.8.1: `ports` found input and
+output "RebellDeck v2"; `identity` answered `{firmware 2.8.1, contract 2, revision 0x0A89B2A4,
+9/9 features}`; `listen` produced 88 channel messages and 8 SysEx in 7.5 s (the 2-second announce
+with the compact CC report over CC 0x3F/0x40); `send note 60 value 127` turned the deck's telemetry
+to `leds=000001` and `value 0` back to `leds=000000`. **Left in T0:** spawn it from Electron main
+(`midi:*` IPC group), `lib/midi.ts` adapter with the `nativeMidi` setting off by default, the
+fake-deck protocol test, and the A2/A3 comparison table.
 
 ### T1 — Contract freeze and the platform adapter (≈0.5–1)
 
