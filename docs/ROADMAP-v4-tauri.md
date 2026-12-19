@@ -305,10 +305,31 @@ firmware 2.8.1, revision 176796324, 9 features; midi_send note 40 127/0 ok (LED 
 the real mapping (24 bindings from the renderer's config) pushed by the app itself; fader.4
 (Music volume) value 0 → OBS reports -60 dB, value 64 → -29.8 dB, restored to the original
 -22.2 dB read-back; button release skipped "release"; key.15 skipped "unbound"; counters
-executed 2 failed 0; last "SetInputVolume(inputName=\"Music\" inputVolumeDb=-29.8)". **Next in T3:**
-the feedback engine (OBS events → LED notes: obs-feedback.ts parity for the six outputs the deck
-uses — mute/scene/record/pause/replay/stream — and the remaining states), live A2/A3 table on
-Windows + Debian.
+executed 2 failed 0; last "SetInputVolume(inputName=\"Music\" inputVolumeDb=-29.8)".
+
+**T3 slice 3 — feedback engine in Rust (done, T3 complete):** `src-tauri/src/feedback.rs` is the
+port of obs-feedback.ts: all 20 LED states, the 350 ms flash for Replay Buffer Saved / Screenshot
+Taken, the desired-state rules, change-only emission, forced repaint on connect/mapping change,
+the initial reads (GetInputMute per bound source, GetCurrentProgramScene, GetRecordState,
+GetStreamStatus, GetVirtualCamStatus, GetReplayBufferStatus with 604 → false,
+GetStudioModeEnabled, scene item enabled/locked, monitor type, media status, filter, transition,
+profile, collection), the op-5 event switch (record pause rule: PAUSED keeps recording on; volume
+events counted, never painted), ownership exclusive to the WebSocket transport, and the
+FeedbackStatus snapshot. `obs.rs` gained `set_event_listener`. Wiring: `feedback:note` events to
+the window, `bridge_configure` also pushes the mapping to feedback, `transport_set`/startup set
+the owner, `feedback_status` real. `mapping.rs` gained LED_IDS, legacy lamp map, normalise_led_id,
+led_state_of (default LEDs), led_target_of, feedback_controls. 11 Rust tests (2 feedback tests:
+event rules + ownership). **Measured live (Tauri window, CDP, real OBS, bench deck):** initial
+paint owner true, connected true, controlled 14, notesSent 14, programScene Lobby, muted map of
+the six sources, recording/paused/streaming/replayBuffer false; real ToggleInputMute on Music →
+button.4 note 127 "source Music muted" (notesSent 15), unmute → note 0 (16); two volume changes →
+volumeEvents 2, notesSent unchanged 16, volume restored to −22.2 dB; transport flip to midi →
+owner false, lastIgnored "feedback owned by obs-midi-mg (MIDI transport)", notesSent frozen;
+back to websocket → owner true, repainted all 14 (notesSent 30), lastIgnored null.
+
+**T3 complete. Next in v4:** the live A2/A3 full table on Windows and the Debian 12 box, then
+the packaging plan (T4/T5): Tauri bundle + sidecar-free build, installing over the Electron
+install, updater when CI resets 14/01/2027, Linux .deb/AppImage, macOS.
 
 ### T3 — Bridge and feedback in Rust (≈2–3)
 
