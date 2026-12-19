@@ -404,7 +404,17 @@ dialog gone on the next launch.
   `v4/scripts/make-feed.mjs`), `tauri-linux` (deb + appimage on ubuntu-22.04 with webkit2gtk-4.1),
   `tauri-macos` (app + dmg on macos-latest) — each builds the renderer, stages firmware +
   resources, runs `cargo test`, builds, uploads artifacts. Secret `TAURI_SIGNING_PRIVATE_KEY`
-  set from the local key.
+  set from the local key. CI fixes along the way: Windows/macOS runners had no python `jsonschema`
+  for export-defaults (setup-python + pip install), `alsa-sys` needs `libasound2-dev` on Linux, and
+  the runtime resource must live ONLY in `tauri.windows.conf.json` (platform configs merge into
+  the base — a linux override listing fewer resources does not remove one; the base conf lists
+  resources without runtime, the windows conf adds it). **Run 50513727806 green: all three Tauri
+  jobs built** (Windows NSIS 16 MB signed + feed, Linux AppImage 82 MB + .deb 7 MB, macOS aarch64
+  dmg 5.7 MB + app.tar.gz). Artifacts uploaded to release v3.0.0-beta.12 as
+  `RebellDeck-Configurator-Tauri-3.0.0-beta.15-{x86_64.AppImage,x86_64.deb,aarch64.dmg,aarch64.app.tar.gz}`
+  with their `.sig`, the CI-built Windows setup (clobbered over the local one), and a three-platform
+  `tauri-latest.json`. The old sibling "RebellDeck-Configurator Rust" directory was moved into v4/
+  (its local git history stays in the reflog of the removed .git — commits 44885de…c8035a8).
 
 **Update flow in the Tauri shell (2026-12-19):** `tauri-plugin-updater` v2 wired in: plugin init,
   `updater:default` capability, `plugins.updater` in tauri.conf (minisign pubkey, endpoint
