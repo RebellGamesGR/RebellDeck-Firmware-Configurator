@@ -99,7 +99,11 @@ const ButtonIcon = () => <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none
 export function BoardPreview({ boardIndex, label, components, isActive, boardType }: BoardPreviewProps) {
   return (
     <div className={cn(
-      'flex-1 flex flex-col gap-4 p-4 bg-card rounded-xl border transition-all',
+      // h-full + min-h-0: the card fills the (constrained) wrapper and lets the component
+      // list scroll inside it. Without a bounded height the card grew past the board row on
+      // a short window (1280x800 on the Debian VM) and its bottom — and pins — painted over
+      // the GPIO Pin Usage Overview box below.
+      'flex-1 min-h-0 h-full flex flex-col gap-4 p-4 bg-card rounded-xl border transition-all overflow-hidden',
       isActive ? 'border-primary shadow-[0_0_0_1px_hsl(var(--primary))]' : 'border-border'
     )}>
       <div className="flex items-center gap-3">
@@ -118,7 +122,7 @@ export function BoardPreview({ boardIndex, label, components, isActive, boardTyp
         </div>
       </div>
 
-      <div className="space-y-2 flex-1 overflow-y-auto">
+      <div className="space-y-2 flex-1 min-h-0 overflow-y-auto">
         <ComponentBlock
           icon={<DisplayIcon />}
           label="Display"
@@ -250,7 +254,7 @@ export function HardwarePreview({
           title="Show the master board in the preview"
           onClick={() => onSelectBoard?.(0)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectBoard?.(0) }}
-          className="flex-1 min-w-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex-1 min-w-0 min-h-0 flex flex-col cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <BoardPreview
             boardIndex={0}
@@ -268,7 +272,7 @@ export function HardwarePreview({
             title="Show the slave board in the preview"
             onClick={() => onSelectBoard?.(1)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectBoard?.(1) }}
-            className="flex-1 min-w-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex-1 min-w-0 min-h-0 flex flex-col cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BoardPreview
               boardIndex={1}
@@ -281,8 +285,9 @@ export function HardwarePreview({
         )}
       </div>
 
-      {/* Pin Usage Summary */}
-      <div className="p-3 bg-card/50 rounded-lg border border-border">
+      {/* Pin Usage Summary: shrink-0 keeps its natural height out of the board row's way;
+          the board row above takes the rest and scrolls its own list. */}
+      <div className="shrink-0 p-3 bg-card/50 rounded-lg border border-border">
         <div className="text-xs font-medium text-muted-foreground mb-2">GPIO Pin Usage Overview</div>
         <PinUsageGrid config={config} architecture={architecture} selectedBoard={selectedBoard} />
       </div>
