@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { CircleDot, FileJson, Layers, Loader2, PlugZap, Radio, RefreshCw } from 'lucide-react'
+import { Activity, CircleDot, FileJson, Layers, Loader2, PlugZap, Radio, RefreshCw } from 'lucide-react'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { cn } from '../lib/utils'
 import { ObsMappingEditor } from './ObsMappingEditor'
+import { ObsDiagnosticsPanel } from './ObsDiagnosticsDialog'
+import { ObsOutputsPanel } from './ObsOutputsDialog'
 import { platform } from '../lib/platform'
 import { TRANSPORT_LABELS, type ObsSnapshot, type TransportInfo } from '../../../shared/obs-transport'
 
@@ -14,11 +16,13 @@ import { TRANSPORT_LABELS, type ObsSnapshot, type TransportInfo } from '../../..
  *
  * Until U1 the OBS pieces were spread over three places — the mapping editor inside
  * Advanced, the connection and feedback state inside a dialog, and the both-outputs
- * preview inside another. Here they are one page in three cards: the link (who is
- * connected, on which transport, and what the deck's MIDI is doing), the mapping
- * (the same editor, unchanged), and the obs-midi-mg profile fields. The full
- * diagnostics dialog stays for the deep detail (request list, event counts, the
- * parity verdict) and is opened from the link card.
+ * preview inside another. Here they are one page: the link (who is connected, on
+ * which transport, and what the deck's MIDI is doing), the mapping (the same
+ * editor, unchanged) with both outputs previewed as tabs right under it, the
+ * diagnostics panel itself (request list, event counts, parity verdict — folded
+ * in from its dialog, opened from the link card), and the obs-midi-mg profile
+ * fields. No modal is involved; the dialog frames remain only for Deck Settings
+ * and the footer OBS button.
  */
 
 function Card({
@@ -60,8 +64,6 @@ export function ObsWorkspace({
   resolve,
   transport,
   deckInput,
-  onOpenDiagnostics,
-  onOpenOutputs,
 }: {
   config: any
   updateConfig: (path: string, value: any) => void
@@ -69,10 +71,13 @@ export function ObsWorkspace({
   resolve: { scenes?: Record<string, string>; sources?: Record<string, string> }
   transport: TransportInfo | null
   deckInput: { ports: string[]; reason: string | null } | null
-  onOpenDiagnostics: () => void
-  onOpenOutputs: () => void
 }) {
   const [refreshing, setRefreshing] = useState(false)
+  const [showDiagnostics, setShowDiagnostics] = useState(false)
+  const outputsResolve =
+    resolve && resolve.scenes && resolve.sources
+      ? { scenes: resolve.scenes, sources: resolve.sources }
+      : null
   const connected = snapshot?.connection?.phase === 'connected'
   const effective = transport?.effective ?? transport?.transport ?? null
   const guidance = !connected ? snapshot?.connection?.guidance || null : null
@@ -151,7 +156,12 @@ export function ObsWorkspace({
             {refreshing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
             Refresh
           </Button>
-          <Button variant="outline" size="sm" onClick={onOpenDiagnostics}>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={showDiagnostics}
+            onClick={() => setShowDiagnostics((v) => !v)}
+          >
             OBS Link &amp; diagnostics
           </Button>
           <span className="text-[11px] text-muted-foreground">Change the transport in Deck Settings.</span>
@@ -173,16 +183,12 @@ export function ObsWorkspace({
             resolve={resolve}
             onChange={(mapping) => updateConfig('obs.bindings', mapping.bindings as any)}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onOpenOutputs}>
-              <Layers className="mr-1.5 h-3.5 w-3.5" />
+          <div className="border-t border-border/50 pt-3">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Layers className="h-3.5 w-3.5 text-primary" />
               Preview both outputs
-            </Button>
-            <span className="text-[11px] text-muted-foreground">
-              {connected
-                ? 'OBS connected — targets resolve to UUIDs'
-                : 'OBS not connected — the profile leaves targets for the plugin'}
-            </span>
+            </div>
+            <ObsOutputsPanel config={config} connected={connected} resolve={outputsResolve} />
           </div>
           {effective === 'websocket' ? (
             <p className="text-[11px] leading-snug text-muted-foreground">
@@ -196,6 +202,18 @@ export function ObsWorkspace({
           ) : null}
         </div>
       </Card>
+
+      {showDiagnostics ? (
+        <Card
+          title="OBS link diagnostics"
+          icon={Activity}
+          description="The connection detail on this page rather than in a dialog: discovery, session counters, feedback and bridge state, scenes, sources, events, and the request types this OBS supports."
+        >
+          <div data-testid="obs-diagnostics-panel">
+            <ObsDiagnosticsPanel transport={transport} active={showDiagnostics} />
+          </div>
+        </Card>
+      ) : null}
 
       <Card
         title="obs-midi-mg profile"

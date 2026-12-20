@@ -29,15 +29,13 @@ import {
  * with each binding's request type and a concrete example request at mid-travel.
  * Nothing is previewed that the emitters would not write.
  */
-export function ObsOutputsDialog({
-  open,
-  onClose,
+/** U1 — both outputs as tabs, rendered on the OBS page (the dialog below keeps the modal
+ *  frame for the footer's OBS button). */
+export function ObsOutputsPanel({
   config,
   connected,
   resolve,
 }: {
-  open: boolean
-  onClose: () => void
   config: any
   connected: boolean
   resolve: { scenes: Record<string, string>; sources: Record<string, string> } | null
@@ -50,8 +48,6 @@ export function ObsOutputsDialog({
   const mapping = useMemo(() => mappingOf(config), [config])
   const profile = useMemo(() => buildObsProfile(config, undefined, resolve || undefined), [config, resolve])
   const bridge = useMemo(() => renderBridgeConfig(config), [config])
-
-  if (!open) return null
 
   const profileJson = JSON.stringify(profile, null, 2)
   const bridgeJson = JSON.stringify(bridge, null, 2)
@@ -76,31 +72,11 @@ export function ObsOutputsDialog({
   }).length
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="OBS outputs"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-xl border border-border bg-card shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Layers className="h-4 w-4 shrink-0 text-primary" />
-            <h2 className="text-sm font-semibold">OBS outputs</h2>
-            <span className="truncate text-[11px] text-muted-foreground">
-              one mapping, two files — {boundControls.length} of {refs.length} controls bound
-            </span>
-          </div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <Tabs value={tab} onValueChange={(value) => setTab(value as 'midi' | 'bridge')}>
+    <div className="space-y-2" data-obs-outputs>
+      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+        one mapping, two files — {boundControls.length} of {refs.length} controls bound
+      </div>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as 'midi' | 'bridge')}>
             <TabsList>
               <TabsTrigger value="midi">obs-midi-mg profile</TabsTrigger>
               <TabsTrigger value="bridge">WebSocket bridge config</TabsTrigger>
@@ -222,7 +198,48 @@ export function ObsOutputsDialog({
                 {bridgeJson}
               </pre>
             </TabsContent>
-          </Tabs>
+      </Tabs>
+    </div>
+  )
+}
+
+/** The modal frame around ObsOutputsPanel (opened from the footer's OBS button). */
+export function ObsOutputsDialog({
+  open,
+  onClose,
+  config,
+  connected,
+  resolve,
+}: {
+  open: boolean
+  onClose: () => void
+  config: any
+  connected: boolean
+  resolve: { scenes: Record<string, string>; sources: Record<string, string> } | null
+}) {
+  if (!open) return null
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label="OBS outputs"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-xl border border-border bg-card shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Layers className="h-4 w-4 shrink-0 text-primary" />
+            <h2 className="text-sm font-semibold">OBS outputs</h2>
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <ObsOutputsPanel config={config} connected={connected} resolve={resolve} />
         </div>
       </div>
     </div>

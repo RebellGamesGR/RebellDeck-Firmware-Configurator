@@ -81,15 +81,9 @@ function StatusPill({ snapshot }: { snapshot: ObsSnapshot | null }) {
   )
 }
 
-export function ObsDiagnosticsDialog({
-  open,
-  onClose,
-  transport,
-}: {
-  open: boolean
-  onClose: () => void
-  transport: TransportInfo | null
-}) {
+/** U1 — the diagnostics content itself, without the modal frame, rendered on the OBS page.
+ *  `active` gates the status fetch and subscription (the dialog passes its `open`). */
+export function ObsDiagnosticsPanel({ transport, active = true }: { transport: TransportInfo | null; active?: boolean }) {
   const [snapshot, setSnapshot] = useState<ObsSnapshot | null>(null)
   const [bridge, setBridge] = useState<BridgeStatus | null>(null)
   const [feedback, setFeedback] = useState<FeedbackStatus | null>(null)
@@ -110,7 +104,7 @@ export function ObsDiagnosticsDialog({
   }, [])
 
   useEffect(() => {
-    if (!open) return
+    if (!active) return
     void pull()
     let off: (() => void) | null = null
     try {
@@ -121,16 +115,7 @@ export function ObsDiagnosticsDialog({
     return () => {
       if (off) off()
     }
-  }, [open, pull])
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [active, pull])
 
   const refresh = async () => {
     setRefreshing(true)
@@ -159,8 +144,6 @@ export function ObsDiagnosticsDialog({
     return entries.slice(0, 8)
   }, [snapshot?.events.counts])
 
-  if (!open) return null
-
   const connection = snapshot?.connection
   const discovery = snapshot?.discovery
   const obs = snapshot?.obs
@@ -169,40 +152,22 @@ export function ObsDiagnosticsDialog({
   const guidance = connection?.guidance ?? discovery?.guidance ?? null
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="OBS link diagnostics"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col rounded-xl border border-border bg-card shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <PlugZap className="h-4 w-4 shrink-0 text-primary" />
-            <h2 className="text-sm font-semibold">OBS link</h2>
-            <StatusPill snapshot={snapshot} />
-            {snapshot?.stale ? (
-              <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-500">
-                stale — showing the last session
-              </span>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={refreshing}>
-              {refreshing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
-              Reconnect
-            </Button>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+    <div className="space-y-3" data-obs-diagnostics>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <StatusPill snapshot={snapshot} />
+          {snapshot?.stale ? (
+            <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-500">
+              stale — showing the last session
+            </span>
+          ) : null}
         </div>
-
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          <p className="text-xs leading-relaxed text-muted-foreground" data-obs-detail>
+        <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={refreshing}>
+          {refreshing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}
+          Reconnect
+        </Button>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground" data-obs-detail>
             {connection?.detail || 'No status yet.'}
           </p>
 
@@ -473,6 +438,44 @@ export function ObsDiagnosticsDialog({
               })}
             </div>
           </Section>
+    </div>
+  )
+}
+
+/** The same diagnostics in a modal, still opened from Deck Settings (which has no room for
+ *  the panel inline) — the OBS page shows ObsDiagnosticsPanel directly. */
+export function ObsDiagnosticsDialog({ open, onClose, transport }: { open: boolean; onClose: () => void; transport: TransportInfo | null }) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-label="OBS link diagnostics"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col rounded-xl border border-border bg-card shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <PlugZap className="h-4 w-4 shrink-0 text-primary" />
+            <h2 className="text-sm font-semibold">OBS link</h2>
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <ObsDiagnosticsPanel transport={transport} active={open} />
         </div>
       </div>
     </div>
