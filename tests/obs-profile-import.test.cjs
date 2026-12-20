@@ -140,8 +140,8 @@ async function main() {
   }
   assert.deepStrictEqual(
     exportedByMessage['cc:21'],
-    { format: { state: 0, value: 'dB' }, id: 0x1301, name: exportedByMessage['cc:21'].name, source: { state: 0, value: '25fbb1ec-b9b3-4340-9edd-5a67babf67d0' }, volume: { index: 3, max: 0, min: -60, state: 2 } },
-    'Fader 1 goes back out as plugin action 0x1301 (Volume) on the Screen_Audio UUID (the export’s −60…0 dB range)',
+    { format: { state: 0, value: 'dB' }, id: 0x1301, name: exportedByMessage['cc:21'].name, source: { state: 0, value: '25fbb1ec-b9b3-4340-9edd-5a67babf67d0' }, volume: { index: 3, max: 0, min: -90, state: 2 } },
+    'Fader 1 goes back out as plugin action 0x1301 (Volume) on the Screen_Audio UUID (the export’s −90…0 dB range)',
   )
   const exportedLamp = exported.collections[0].bindings.find((b) => b.type === 1 && b.messages[0].note?.value === 60)
   assert.ok(exportedLamp, 'Button 1 has its lamp output binding back')
