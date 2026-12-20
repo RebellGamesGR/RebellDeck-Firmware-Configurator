@@ -61,6 +61,15 @@ one cable is enough.
 The default configuration uses the pin numbers of the reference build. If you wire differently,
 change the numbers in the app's pin editor and the firmware follows.
 
+### Hold-to-activate keys and buttons
+
+Each keypad key (1–16) and each extra button (1–6) can be given a **hold time** in whole seconds
+(0–5): the key only acts once it has been held that long, and letting go before then sends
+nothing. Set it under **Slave Keypad Matrix Config → Hold to Activate** and **Slave Extra Buttons
+Config → Hold to Activate** (0 = Instant). The timing is compiled into the deck firmware, so it
+behaves the same through obs-midi-mg and over the WebSocket bridge — generate headers and flash
+after changing it.
+
 ## Installing the app
 
 Download from the [Releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).

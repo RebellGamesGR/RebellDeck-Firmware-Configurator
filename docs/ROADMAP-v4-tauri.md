@@ -389,6 +389,26 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**User features (2026-12-20, beta.28/beta.29):** (a) fader volume range −60…0 dB → **−90…0 dB**
+  in obs-mapping.ts (range, note), obs-profile.ts (OBS_VOLUME_MIN_DB, comments), Rust mapping.rs
+  mirror + tests, vectors re-exported, tests updated (obs-mapping 64 → −44.6, 0 → −90;
+  obs-profile-import min −90), README text. (b) **Hold-to-activate** per keypad key and extra
+  button, whole seconds 0–5: schema (keypad_config.hold_seconds maxItems 16, buttons_config
+  maxItems 6, items integer 0..5), default-config (zero arrays; contract/default-configs
+  re-exported; revision unchanged since zero holds add no part), config-revision.ts +
+  generator/cli.py mirror (`keypad_hold`/`button_hold` parts only when any non-zero; verified
+  app == generator on hold configs), generator emits kBoard{0,1}KeypadHoldSeconds[16] /
+  kBoard{0,1}ButtonHoldSeconds[6], rebeldeck_config.h derives kButtonHoldMs[6]/kKeypadHoldMs[16],
+  master.cpp gates syncNote with MasterApp::heldLongEnough(down, holdMs, since, met) per button/key
+  (reset on setupState/setSlaveOnline; release before threshold sends nothing), master.h arrays
+  buttonHoldSince_/Met_, keypadHoldSince_/Met_. UI: "Hold to Activate" sections in slave_keypad
+  (16 Key N · hold selects) and slave_buttons (6 Button N · hold selects), 0 = "Instant"; VM
+  beta.29 screenshot shows the 4×4 grid rendering cleanly. Contract capabilities.json lists both
+  paths honoured. tests/hold-delay.test.cjs (schema bounds, generator tables, revision parity,
+  firmware logic strings, UI) added to the suite. CI 50598820740 green including firmware-host
+  (master.cpp compiled with the new logic); releases beta.28/beta.29 out, feeds rolled forward.
+  Not exercised on hardware: an actual held key sending after its delay (needs the bench deck).
+
 **UI track resumed (2026-12-20, beta.26/beta.27):** (a) deep links — `app/routing.ts`
   (hashToken/stepHash/resolveHash) + App wiring: hash applied once on start, mirrored with
   history.replaceState on every step change, hashchange listener, and the last step remembered in

@@ -8,6 +8,17 @@ reflash a board, or nothing at all.
 
 ---
 
+## What's New in v3.0.0-beta.29 and v3.0.0-beta.28
+
+- **Hold-to-activate delays (beta.29).** Every keypad key (1–16) and extra button (1–6) takes a
+  hold time in whole seconds, 0–5, in the app (Slave Keypad Matrix / Slave Extra Buttons → Hold to
+  Activate). Held that long, the note is sent and the action fires; released sooner, nothing is
+  sent. Compiled into the firmware (`hold_seconds` → kBoard1KeypadHoldSeconds /
+  kBoard1ButtonHoldSeconds → kButtonHoldMs / kKeypadHoldMs), so both transports behave alike.
+  Generate headers and flash after changing it; 0 (the default) behaves exactly as before.
+- **Faders down to −90 dB (beta.28).** The volume throw on both transports is −90 dB … 0 dB now
+  (was −60 dB); re-export an existing obs-midi-mg profile to pick it up.
+
 ## What's New in v3.0.0-beta.25 — the 3.0 beta line
 
 The 3.0 betas replace the Electron shell with a Tauri (Rust) one and add OBS over WebSocket next to
