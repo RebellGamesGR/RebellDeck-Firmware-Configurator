@@ -68,7 +68,7 @@ Each keypad key (1–16) and each extra button (1–6) can be given a **hold tim
 nothing. Set it under **Slave Keypad Matrix Config → Hold to Activate** and **Slave Extra Buttons
 Config → Hold to Activate** (0 = Instant). The timing is compiled into the deck firmware, so it
 behaves the same through obs-midi-mg and over the WebSocket bridge — generate headers and flash
-after changing it.
+after changing it. Typical use: give the keys that toggle Streaming and Recording a 2–3 second hold, so an accidental push can neither start nor stop a broadcast while everything else stays instant.
 
 ## Installing the app
 

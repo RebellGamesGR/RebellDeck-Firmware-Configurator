@@ -1615,7 +1615,7 @@ export default function App() {
             <Section
               title="Hold to Activate"
               icon={Keyboard}
-              description="Whole seconds a key must be held before it counts. A key let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. This lives in the deck firmware: generate headers and flash to apply it."
+              description="Whole seconds a key must be held before it counts. A key let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. Use it on keys that toggle Streaming or Recording, so an accidental push can neither start nor stop a broadcast. This lives in the deck firmware: generate headers and flash to apply it."
             >
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {Array.from({ length: 16 }).map((_, index) => {
@@ -1676,7 +1676,7 @@ export default function App() {
             <Section
               title="Hold to Activate"
               icon={Keyboard}
-              description="Whole seconds a button must be held before it counts. A button let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. This lives in the deck firmware: generate headers and flash to apply it."
+              description="Whole seconds a button must be held before it counts. A button let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. Use it on buttons that toggle Streaming or Recording, so an accidental push can neither start nor stop a broadcast. This lives in the deck firmware: generate headers and flash to apply it."
             >
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, index) => {
