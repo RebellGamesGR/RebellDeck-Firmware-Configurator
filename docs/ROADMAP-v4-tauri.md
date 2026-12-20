@@ -389,6 +389,18 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**STABLE RELEASE v3.0.0 (2026-12-20):** owner asked whether 3.0 was ready and decided the macOS
+  build stays marked **beta** (not yet tested on Apple hardware). Readiness: app suites 31 PASS,
+  Rust tests 16, firmware host + vendor green, CI green, bench flash + hold-to-activate verified
+  by the owner on Windows, Linux AppImage/.deb verified on the Debian 12 VM incl. OBS 29 and the
+  Electron-profile import. Released as a non-prerelease `v3.0.0`: tauri.conf/Cargo 3.0.0,
+  updater endpoint v3.0.0, kFirmwarePatch 0 (deck reports 3.0.0), 10 assets, 7-key feed, feed
+  rolled forward onto every older beta tag so beta installs are offered 3.0.0; About dialog shows
+  a "macOS beta" badge on darwin (UpdateDialog + update-flow assertions); README and
+  docs/RELEASE-NOTES carry the stable entry and mark macOS beta in the download list.
+  Deferred to 3.x (non-blocking): deck-as-navigator, rest of the App.tsx split, broken-build
+  update rollback exercise, macOS verification.
+
 **Firmware version label (2026-12-20, beta.32):** owner flashed the hold build and Check Deck
   read "firmware 3.0.12" although the firmware was new. Root cause: `firmware/include/rebeldeck_identity.h`
   kFirmwarePatch was pinned by `tests/firmware-version.test.cjs` to `configurator/package.json`,

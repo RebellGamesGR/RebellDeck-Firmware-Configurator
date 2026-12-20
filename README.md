@@ -73,8 +73,9 @@ after changing it. Typical use: give the keys that toggle Streaming and Recordin
 ## Installing the app
 
 Download from the [Releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
-From v3.0.0-beta.17 the app is the Tauri build; everything the app needs (the generator, the
-bundled firmware project, PlatformIO and on Windows a private Python) is inside the installer.
+Version 3.0 is the Tauri build (the previous Electron build ended at v3.0.0-beta.12); everything
+the app needs (the generator, the bundled firmware project, PlatformIO and on Windows a private
+Python) is inside the installer.
 
 - **Windows** — `RebellDeck-Configurator-Setup-<version>.exe`: the installer, with a Start menu
   entry and an uninstaller.
@@ -82,8 +83,9 @@ bundled firmware project, PlatformIO and on Windows a private Python) is inside 
   (`sudo apt install ./RebellDeck-Configurator-<version>-x86_64.deb`; needs `python3` and
   `python3-venv` for the firmware toolchain) or `RebellDeck-Configurator-<version>-x86_64.AppImage`
   (`chmod +x` and run; newer distributions need `libfuse2`).
-- **macOS (Apple silicon)** — `RebellDeck-Configurator-<version>-aarch64.dmg`. The build is not
-  code-signed: the first time, right-click the app and choose Open.
+- **macOS (Apple silicon) — beta** — `RebellDeck-Configurator-<version>-aarch64.dmg`. The build
+  is not code-signed (the first time, right-click the app and choose Open) and has not yet been
+  verified on Apple hardware; Windows and Linux are the tested 3.0 platforms.
 
 Start it and pick the layout closest to your build, or begin from scratch. If the previous
 (Electron) build of the app was installed on the same computer, the first start offers to import
@@ -246,15 +248,15 @@ positions, button states, which board answered, and the version running.
 
 ## What changed since version 2
 
-Version two was the Electron build. Everything that was deferred from it is now in the 3.0 beta
-line (the `v4` rewrite's plan and acceptance criteria live in
+Version two was the Electron build. Everything that was deferred from it is now in 3.0
+(the `v4` rewrite's plan and acceptance criteria live in
 [docs/ROADMAP-v4-tauri.md](docs/ROADMAP-v4-tauri.md)):
 
 - **WebSocket control — alongside obs-midi-mg, not instead of it.** The deck reaches OBS through
   the plugin exactly as before, or directly over OBS's WebSocket server, driven by the same
   mapping. A new installation is asked which transport it wants; the app stays in the system tray
   so the deck keeps working with the window closed.
-- **macOS build (Apple silicon, unsigned)** — the first start needs right-click → Open.
+- **macOS build (Apple silicon, unsigned) — beta** — the first start needs right-click → Open; not yet verified on Apple hardware.
 - **Auto-update.** The About dialog checks the release feed; the update downloads only when asked
   and installs when you choose to restart. Nothing is downloaded in the background.
 - **Off Electron, onto Tauri.** The shell is Rust + the system web view: the Windows installer is
@@ -272,6 +274,43 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
+
+## What's New in v3.0.0
+
+The first stable release of the 3.0 line. **Windows and Linux are the tested platforms; the
+macOS build is beta** — unsigned and not yet verified on Apple hardware. Downloads:
+`RebellDeck-Configurator-Setup-3.0.0.exe` (Windows), `RebellDeck-Configurator-3.0.0-x86_64.deb`
+and `…-x86_64.AppImage` (Linux), `RebellDeck-Configurator-3.0.0-aarch64.dmg` (macOS, beta).
+
+- **The Tauri app replaces Electron.** The Windows installer is 17 MB instead of ~80 MB, MIDI is
+  native, and the tray bridge, the lamps and the WebSocket client run in Rust. The Electron build
+  ended at v3.0.0-beta.12 and no longer receives updates; first start offers to import its
+  configuration, bindings, transport choice and zoom.
+- **Two transports, one mapping.** obs-midi-mg exactly as in 2.8.2, or direct over OBS's
+  WebSocket server (OBS 28–33, obs-websocket 5.x — discovery reads the settings and password OBS
+  wrote, including OBS 29's `global.ini`, and never writes into OBS's config). A new install is
+  asked which transport it wants; an existing one stays on MIDI. The bridge lives in the system
+  tray, so the deck keeps working with the window closed.
+- **Hold-to-activate** for every keypad key and extra button, 0–5 whole seconds, compiled into the
+  firmware — give the Streaming and Recording keys a 2–3 second hold and an accidental push can
+  neither start nor stop a broadcast. Works the same through obs-midi-mg and the WebSocket bridge.
+  The deck now reports its firmware version properly: this release reports **3.0.0**.
+- **Fader volume −90 dB to 0 dB** on both transports (re-export an existing obs-midi-mg profile to
+  pick it up).
+- **Auto-update** checks the release feed (signed with the update signing key), downloads only
+  when asked, and restarts into the new version on Windows, AppImage and .deb.
+- **Linux**: OBS 29 / obs-websocket 5.1 discovery, AppImage child processes get a clean
+  environment, the generator and PlatformIO run in the app's private toolchain environment
+  (`python3-venv` needed), `.deb` and AppImage installs update and restart.
+- **Windows**: the app parks the PlatformIO toolchain's `libdep.a` aside before a build, fixing
+  the `arm-none-eabi-ar.exe - Bad Image` dialog (0xc000012f).
+- **UI**: real URLs for each step (`#/obs`, …) and the last step remembered across launches; OBS
+  diagnostics and the both-outputs preview live inline on the OBS page; the Live Hardware Preview
+  board cards no longer overlap the GPIO Pin Usage Overview at 1280×800.
+
+Known at 3.0.0: the macOS build is beta (see above); the deck-as-navigator and the rest of the
+`App.tsx` split continue in 3.x; the updater has not been exercised against a deliberately broken
+build — every download is verified against the update signing key before it is installed.
 
 ## What's New in v3.0.0-beta.25
 
@@ -307,22 +346,6 @@ KDE Plasma), each one reproduced there before it was fixed:
   Linux `.deb` ~7 MB, AppImage ~82 MB, macOS `.dmg` ~6 MB.
 - **Headless live report** for support: `rebelldeck-configurator --selftest out.json`.
 - The previous Electron build (`v3.0.0-beta.12`) stays on its release page as the legacy download.
-
-## What's New in v3.0.0-beta.12
-
-- **A new app icon.** Two lit keypad pads and a fader — a control surface that matches what the app
-  configures, cyan to violet on a dark tile, readable down to the taskbar size. Both the Electron
-  and the Tauri build carry it.
-- **Bring your setup into the Tauri build.** On first start the Tauri app checks for the previous
-  app's profile on the same PC and offers to import it: the deck configuration, the OBS bindings,
-  the transport choice and the zoom — read directly from the old profile, never written to. The old
-  app is left untouched and can be uninstalled afterwards.
-- **v4 rewrite (Tauri + Rust) progress.** The OBS WebSocket client, the mapping, the WebSocket
-  bridge, the feedback engine and native MIDI now run in Rust inside the Tauri shell; its Windows
-  installer is 2.5 MB and is attached to this release as `RebellDeck-Configurator-Tauri-Setup-3.0.0-beta.12.exe`
-  for testing. The Electron build below stays the default until the v4 work is finished.
-- **Release notes / CI.** The repository is public, so every pushed commit is verified by GitHub
-  Actions again and this release carries the CI-built Linux AppImage and .deb.
 
 ## What's New in v3.0.0-beta.10
 

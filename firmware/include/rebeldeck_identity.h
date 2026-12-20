@@ -36,10 +36,11 @@ inline constexpr uint8_t kCommandReply = 0x02;
 // beta 26 from beta 33 - and "is the version correct?" becomes a guess. A test compares
 // this against the Tauri app's version in v4/src-tauri/tauri.conf.json (the version that
 // is shipped; configurator/package.json is the frozen Electron beta.12 line), so the two
-// cannot drift: bump this byte with the app version on every release.
+// cannot drift: bump this byte with the app version on every release. A beta reports its beta
+// number (3.0.29 for v3.0.0-beta.29); the 3.0.0 release reports 3.0.0 (patch 0).
 inline constexpr uint8_t kFirmwareMajor = 3;
 inline constexpr uint8_t kFirmwareMinor = 0;
-inline constexpr uint8_t kFirmwarePatch = 32;
+inline constexpr uint8_t kFirmwarePatch = 0;
 
 // Manufacturer, vendor, command, version (3), contract, revision (4), flags (2).
 inline constexpr size_t kReplyPayload = 14;

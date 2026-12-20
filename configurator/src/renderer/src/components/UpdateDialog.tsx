@@ -32,6 +32,23 @@ type UpdateState =
 export function UpdateDialog({ version, onClose }: { version: string | null; onClose: () => void }) {
   const [state, setState] = useState<UpdateState>({ status: 'idle' })
   const [busy, setBusy] = useState(false)
+  // 3.0 ships stable on Windows and Linux; the macOS build is marked beta in the About
+  // dialog because it is unsigned and has not yet been verified on Apple hardware.
+  const [macBeta, setMacBeta] = useState(false)
+  useEffect(() => {
+    let live = true
+    try {
+      platform.app
+        .getPaths()
+        .then((paths: any) => live && setMacBeta(paths?.platform === 'darwin'))
+        .catch(() => {})
+    } catch {
+      /* no bridge: no badge */
+    }
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -178,7 +195,17 @@ export function UpdateDialog({ version, onClose }: { version: string | null; onC
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-sm font-semibold">RebellDeck Configurator</h2>
-            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{version || 'version unknown'}</p>
+            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+              {version || 'version unknown'}
+              {macBeta && (
+                <span
+                  className="ml-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-1 py-px align-middle font-sans text-[10px] font-medium text-amber-500"
+                  title="The macOS build is beta: unsigned and not yet verified on Apple hardware."
+                >
+                  macOS beta
+                </span>
+              )}
+            </p>
           </div>
           <button
             type="button"

@@ -8,6 +8,28 @@ reflash a board, or nothing at all.
 
 ---
 
+## v3.0.0 — stable (2026-12-20)
+
+The first stable release of 3.0. **Windows and Linux are the tested platforms; the macOS build is
+marked beta** (unsigned, not yet verified on Apple hardware — the About dialog shows a "macOS
+beta" badge there). Assets: `RebellDeck-Configurator-Setup-3.0.0.exe` (+ `.sig`),
+`RebellDeck-Configurator-3.0.0-x86_64.deb` (+ `.sig`), `RebellDeck-Configurator-3.0.0-x86_64.AppImage`
+(+ `.sig`), `RebellDeck-Configurator-3.0.0-aarch64.dmg`, `…-aarch64.app.tar.gz` (+ `.sig`) and
+`tauri-latest.json` (the 7-key feed). Firmware reports **3.0.0** (kFirmwarePatch 0; betas reported
+their beta number — beta.32 reported 3.0.32). Every earlier beta's feed points at 3.0.0 so beta
+installs are offered the stable build.
+
+What 3.0.0 contains: the Tauri app replacing Electron; two transports (obs-midi-mg as in 2.8.2 and
+OBS WebSocket direct, one mapping for both; tray bridge; OBS 28–33 discovery incl. OBS 29's
+global.ini); hold-to-activate delays 0–5 s per keypad key and extra button (firmware-gated, bench
+verified); faders −90…0 dB; signed auto-update with restart (Windows, AppImage, .deb); Electron
+profile import; Linux fixes (AppImage env, private toolchain venv, .deb feed, obs discovery);
+Windows build fix (libdep.a moved out of bfd-plugins); UI track (hash deep links, inline OBS
+diagnostics and outputs, remembered step, preview overlap fix).
+
+Open in 3.x: deck-as-navigator, rest of the App.tsx split, a broken-build update rollback exercise,
+macOS verification.
+
 ## What's New in v3.0.0-beta.32
 
 - **The deck no longer reports a stale firmware version.** After flashing the hold-to-activate

@@ -56,4 +56,9 @@ assert.match(dialog, /verified with the update signing key/, 'and what actually 
 assert.match(dialog, /Restart and install/, 'the restart is a button, never automatic')
 assert.ok(!/electron-updater/.test(dialog), 'the renderer must not reach for the updater itself')
 
+// 6. The macOS build is marked beta (unsigned, not yet verified on Apple hardware) ------
+assert.match(dialog, /macOS beta/, 'the About dialog carries a beta badge on macOS')
+assert.match(dialog, /not yet verified on Apple hardware/, 'and says why it is beta')
+assert.match(dialog, /paths\?\.platform === 'darwin'/, 'the badge is decided from the host platform')
+
 console.log('update-flow: all assertions passed')
