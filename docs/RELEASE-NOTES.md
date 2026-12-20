@@ -8,6 +8,16 @@ reflash a board, or nothing at all.
 
 ---
 
+## What's New in v3.0.0-beta.30
+
+- **Windows build fix: `arm-none-eabi-ar.exe - Bad Image` naming `libdep.a` (0xc000012f).** The
+  PlatformIO RP2040 toolchain keeps a static linker plugin (`lib/bfd-plugins/libdep.a`) where the
+  mingw `ar` looks for loadable plugins, and Windows refuses to load it as an image. Before a
+  Windows build runs, the app now moves that file aside to `lib/bfd-plugins-disabled/` (nothing is
+  deleted; it is only needed for LTO archives, which this firmware does not use) and notes it in
+  the Build log. The unit test for the move is in the Rust tests; the build was verified with the
+  toolchain repaired (`pio run -e master` → SUCCESS, UF2 produced).
+
 ## What's New in v3.0.0-beta.29 and v3.0.0-beta.28
 
 - **Hold-to-activate delays (beta.29).** Every keypad key (1–16) and extra button (1–6) takes a

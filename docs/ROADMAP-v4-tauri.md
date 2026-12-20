@@ -389,6 +389,19 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Windows build fix (2026-12-20, beta.30):** owner's Build & Flash on Windows popped
+  "arm-none-eabi-ar.exe - Bad Image … toolchain-rp2040-earlephilhower/lib/bfd-plugins/libdep.a …
+  0xc000012f". Known PlatformIO/earlephilhower wart (binutils 2.43.1 mingw `ar` tries to load the
+  static libdep.a as a plugin). Verified locally: moving libdep.a out of bfd-plugins made
+  `pio run -e master` succeed (RAM 9.0%, Flash 6.7%, UF2 built) — also the first real-toolchain
+  compile of the hold code. App fix: Tauri command `repair_windows_toolchain` →
+  `repair_toolchain_at(core_dir)` (PLATFORMIO_CORE_DIR or ~/.platformio; moves to
+  lib/bfd-plugins-disabled, never deletes; Rust unit test), wired in platform.pio.repairToolchain
+  and called at the top of ensureToolchain's win32 branch with a build-log note;
+  tests/win-toolchain.test.cjs. Generators' headers left in firmware/include broke a suite
+  ("generated headers must not be committed") — removed them; note when testing pio locally.
+  Release beta.30 out after CI.
+
 **User features (2026-12-20, beta.28/beta.29):** (a) fader volume range −60…0 dB → **−90…0 dB**
   in obs-mapping.ts (range, note), obs-profile.ts (OBS_VOLUME_MIN_DB, comments), Rust mapping.rs
   mirror + tests, vectors re-exported, tests updated (obs-mapping 64 → −44.6, 0 → −90;

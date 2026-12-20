@@ -106,6 +106,12 @@ the app's data folder — no `sudo`, nothing installed system-wide — and Platf
 the RP2040 compiler for your machine. That first run needs an internet connection and a minute
 of patience; later flashes are offline and immediate.
 
+If a Windows build stops with a dialog headed **`arm-none-eabi-ar.exe - Bad Image`** naming
+`libdep.a` (error `0xc000012f`), that is a PlatformIO RP2040 toolchain quirk: the toolchain ships
+a static linker plugin in the folder `ar` loads plugins from. The app moves that one file aside
+(`lib/bfd-plugins/libdep.a` → `lib/bfd-plugins-disabled/libdep.a`, nothing is deleted) before it
+builds and says so in the build log; a PlatformIO used outside the app can be fixed the same way.
+
 If the deck is not detected when you press Build & Flash, add this rule so your user may talk to
 the board in bootloader mode without root:
 

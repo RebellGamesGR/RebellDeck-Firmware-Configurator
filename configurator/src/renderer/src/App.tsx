@@ -323,6 +323,17 @@ async function ensureToolchain(
   say: (text: string) => void,
 ): Promise<string> {
   if (paths.platform === 'win32') {
+    // Known PlatformIO/Windows wart: the earlephilhower toolchain ships a static libdep.a
+    // where ar.exe looks for a plugin, and the build pops "arm-none-eabi-ar.exe - Bad Image".
+    // The shell moves it aside once; the build log says so when that happens.
+    try {
+      const repair: any = await platform.pio?.repairToolchain()
+      if (repair?.moved) {
+        say('Fixed the PlatformIO toolchain: moved a Windows-incompatible plugin (libdep.a) aside so arm-none-eabi-ar runs.')
+      }
+    } catch {
+      /* older shell without the repair command: let the build surface its own error */
+    }
     const exe = bundledPython(paths)
     const bundled = ((await platform.fs.readFile(exe)) as any)?.success
     return bundled ? exe : 'python'

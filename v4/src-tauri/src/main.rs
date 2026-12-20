@@ -222,6 +222,64 @@ fn fs_read_file(path: String) -> Value {
     }
 }
 
+/// Move the Windows-incompatible `libdep.a` out of a PlatformIO core dir's toolchain
+/// `lib/bfd-plugins` directory (to `lib/bfd-plugins-disabled/`). Returns Ok(Some(target)) when
+/// something was moved, Ok(None) when there was nothing to do, Err when the move failed.
+/// Pure filesystem logic so the unit test below can exercise it on any platform.
+fn repair_toolchain_at(core_dir: &std::path::Path) -> Result<Option<std::path::PathBuf>, String> {
+    let lib = core_dir
+        .join("packages")
+        .join("toolchain-rp2040-earlephilhower")
+        .join("lib");
+    let bad = lib.join("bfd-plugins").join("libdep.a");
+    if !bad.exists() {
+        return Ok(None);
+    }
+    let target = lib.join("bfd-plugins-disabled").join("libdep.a");
+    if let Some(dir) = target.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    if fs::rename(&bad, &target).is_ok() {
+        return Ok(Some(target));
+    }
+    // A copy is already parked there: remove the one still in bfd-plugins so `ar` stops
+    // tripping over it.
+    if target.exists() && fs::remove_file(&bad).is_ok() {
+        return Ok(Some(target));
+    }
+    Err("could not move libdep.a".to_string())
+}
+
+/// Windows only: the PlatformIO toolchain package `toolchain-rp2040-earlephilhower` ships a
+/// static `libdep.a` inside `lib/bfd-plugins/`. The mingw `arm-none-eabi-ar.exe` (binutils
+/// 2.43.1) tries to load every file in that directory as a plugin, so the build dies with
+/// "arm-none-eabi-ar.exe - Bad Image ... libdep.a ... 0xc000012f". The plugin is only needed
+/// for LTO archives, which this firmware does not use, so the file is moved aside (not
+/// deleted) before PlatformIO runs its first compile.
+/// Returns `{ ok, moved }`; does nothing on other platforms or when the file is absent.
+#[tauri::command]
+fn repair_windows_toolchain() -> Value {
+    #[cfg(windows)]
+    {
+        let core_dir = std::env::var_os("PLATFORMIO_CORE_DIR")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::var_os("USERPROFILE").map(|h| std::path::PathBuf::from(h).join(".platformio")));
+        let Some(core_dir) = core_dir else {
+            return json!({ "ok": true, "moved": false });
+        };
+        match repair_toolchain_at(&core_dir) {
+            Ok(Some(target)) => json!({ "ok": true, "moved": true, "to": target.to_string_lossy() }),
+            Ok(None) => json!({ "ok": true, "moved": false }),
+            Err(error) => json!({ "ok": false, "moved": false, "error": error }),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = repair_toolchain_at;
+        json!({ "ok": true, "moved": false })
+    }
+}
+
 #[tauri::command]
 fn fs_write_file(path: String, content: String) -> Value {
     let result = fs::write(&path, content);
@@ -1164,6 +1222,7 @@ fn main() {
             app_tray_info,
             app_hide_to_tray,
             fs_read_file,
+            repair_windows_toolchain,
             fs_write_file,
             dialog_open_file,
             dialog_save_file,
@@ -1226,5 +1285,26 @@ mod appimage_env_tests {
         assert_eq!(get("PYTHONPATH"), Some(None), "PYTHONPATH is removed");
         assert_eq!(get("LD_LIBRARY_PATH"), Some(Some("/opt/mine/lib".into())), "only the mount entries are dropped");
         assert_eq!(get("PATH"), Some(Some("/usr/local/bin:/usr/bin:/bin".into())), "system PATH survives");
+    }
+}
+
+#[cfg(test)]
+mod toolchain_repair_tests {
+    use super::*;
+
+    #[test]
+    fn repair_toolchain_at_moves_the_bad_plugin() {
+        let base = std::env::temp_dir().join(format!("rd-repair-{}", std::process::id()));
+        let plugins = base
+            .join("packages/toolchain-rp2040-earlephilhower/lib/bfd-plugins");
+        std::fs::create_dir_all(&plugins).unwrap();
+        let bad = plugins.join("libdep.a");
+        std::fs::write(&bad, b"!<arch>\n").unwrap();
+        let moved = repair_toolchain_at(&base).unwrap().expect("moved");
+        assert!(!bad.exists(), "libdep.a is gone from bfd-plugins");
+        assert!(moved.exists(), "libdep.a is parked in bfd-plugins-disabled");
+        assert!(moved.to_string_lossy().contains("bfd-plugins-disabled"));
+        assert!(repair_toolchain_at(&base).unwrap().is_none(), "second call finds nothing to do");
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

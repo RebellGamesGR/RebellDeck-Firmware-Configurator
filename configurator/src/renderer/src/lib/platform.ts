@@ -108,6 +108,14 @@ export const platform = {
     writeFile: (filePath: string, content: string) =>
       isTauriShell() ? call('fs_write_file', { path: filePath, content }) : bridge().fs.writeFile(filePath, content),
   },
+  // Windows build hygiene: move the Windows-incompatible libdep.a out of the PlatformIO
+  // toolchain's bfd-plugins directory (see repair_windows_toolchain in v4 main.rs).
+  pio: {
+    repairToolchain: () =>
+      isTauriShell()
+        ? call('repair_windows_toolchain')
+        : Promise.resolve({ ok: true, moved: false }),
+  },
   transport: {
     get: () => (isTauriShell() ? call('transport_get') : bridge().transport.get()),
     set: (mode: any, remember: boolean) =>
