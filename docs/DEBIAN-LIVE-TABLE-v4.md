@@ -6,15 +6,15 @@ enabled, and let the app write a headless report.
 
 ## 1. Get the app
 
-From the `v3.0.0-beta.12` prerelease page (assets `RebellDeck-Configurator-*` of the `v3.0.0-beta.24` release (from beta.17 the Tauri build is the app; earlier Tauri previews carried a `-Tauri-` prefix)):
+From the `v3.0.0-beta.12` prerelease page (assets `RebellDeck-Configurator-*` of the `v3.0.0-beta.25` release (from beta.17 the Tauri build is the app; earlier Tauri previews carried a `-Tauri-` prefix)):
 
 ```
 # .deb (Debian 12 x86_64) — pulls webkit2gtk 4.1 etc. from the archive
-sudo apt install ./RebellDeck-Configurator-3.0.0-beta.24-x86_64.deb
+sudo apt install ./RebellDeck-Configurator-3.0.0-beta.25-x86_64.deb
 
 # or the AppImage (needs fuse: sudo apt install libfuse2)
-chmod +x RebellDeck-Configurator-3.0.0-beta.24-x86_64.AppImage
-./RebellDeck-Configurator-3.0.0-beta.24-x86_64.AppImage --selftest /tmp/rd-selftest.json
+chmod +x RebellDeck-Configurator-3.0.0-beta.25-x86_64.AppImage
+./RebellDeck-Configurator-3.0.0-beta.25-x86_64.AppImage --selftest /tmp/rd-selftest.json
 ```
 
 Runtime packages the .deb should pull: `libwebkit2gtk-4.1-0`, `libgtk-3-0`,
@@ -40,7 +40,7 @@ exits. Paste the whole file back.
 ```json
 {
   "selftest": 1,
-  "version": "3.0.0-beta.24",
+  "version": "3.0.0-beta.25",
   "platform": "linux",
   "obs": { "phase": "connected", "obsVersion": "33.0.3", "webSocketVersion": "5.7.6", "scenes": 5, "sources": 27, "availableRequests": 151 },
   "feedback": { "owner": true, "connected": true, "controlled": 14 },
@@ -49,7 +49,7 @@ exits. Paste the whole file back.
 }
 ```
 
-Since 3.0.0-beta.24 the app creates a private toolchain environment on first use
+Since 3.0.0-beta.25 the app creates a private toolchain environment on first use
 (`~/.local/share/com.rebelldeck.configurator/toolchain`, PlatformIO + jsonschema); validation and
 builds run with it, so `validation.python` points at `.../toolchain/bin/python3` once prepared,
 or `python3` before that. Debian needs `python3-venv` for it (`sudo apt install python3 python3-venv`).
@@ -79,19 +79,19 @@ No OBS and no deck on the VM, so the OBS/MIDI parts stay `unavailable`; the upda
 toolchain and validation were exercised for real:
 
 - **AppImage update beta.21 → beta.22**: About dialog → "Check for updates" ("Version
-  3.0.0-beta.24 is available") → "Download the update" → "Restart and install". Before: pid 2153,
+  3.0.0-beta.25 is available") → "Download the update" → "Restart and install". Before: pid 2153,
   AppImage sha256 `28e51062…` (beta.21). After: pid 3685, the same file path now holds the
   beta.22 bytes (sha256 `29fbf440…`, identical to the beta.22 release asset), window shows
-  `3.0.0-beta.24`, profile kept (Dual Pico, checklist 2/4).
+  `3.0.0-beta.25`, profile kept (Dual Pico, checklist 2/4).
 - **.deb update beta.21 → beta.22** (`rebell-deck-configurator` package): prompts
   "Enter your password to install the update:" (KDialog askpass), `dpkg -s` goes 3.0.0-beta.21 →
-  3.0.0-beta.24, `/usr/bin/rebelldeck-configurator --version` prints `3.0.0-beta.24`, the app
+  3.0.0-beta.25, `/usr/bin/rebelldeck-configurator --version` prints `3.0.0-beta.25`, the app
   restarts by itself into the new build, profile kept.
 - **Toolchain**: with `python3-venv` installed the app created
   `~/.local/share/com.rebelldeck.configurator/toolchain` (platformio 6.2.0, jsonschema 4.26.0,
   stamped `toolchain.ready`); the notice disappeared and the status bar read "Configuration valid".
 - **Selftest** (`--selftest /tmp/rd-selftest.json`, run inside the X session):
-  `{"selftest": 1, "version": "3.0.0-beta.24", "platform": "linux", "validation": {"ok": true,
+  `{"selftest": 1, "version": "3.0.0-beta.25", "platform": "linux", "validation": {"ok": true,
   "python": "/home/jarvis/.local/share/com.rebelldeck.configurator/toolchain/bin/python3"},
   "obs": {"phase": "unavailable"}, "bridge": {"bindings": 0, "executed": 0}, "feedback":
   {"connected": false}, "midi": {"identity": {"error": "the deck sent something that is…"}}}`.
@@ -106,7 +106,7 @@ The VM had no OBS, so one was installed from Debian's archive (`sudo apt-get ins
   `~/.config/obs-studio/plugin_config/obs-websocket/config.json` (the file our discovery read on
   OBS 33); its settings live in `~/.config/obs-studio/global.ini` under `[OBSWebSocket]`
   (`FirstLoad`, `ServerEnabled`, `ServerPort`, `AlertsEnabled`, `AuthRequired`, `ServerPassword`).
-  The app showed "Validation unavailable"-style discovery gaps until **3.0.0-beta.24**, which falls
+  The app showed "Validation unavailable"-style discovery gaps until **3.0.0-beta.25**, which falls
   back to that section when `config.json` is absent (read-only; unit-tested). With the `[OBSWebSocket]`
   section set to `ServerEnabled=true`, `ServerPort=4455`, `AuthRequired=true`, `ServerPassword=…`
   and no `plugin_config/obs-websocket/` directory at all, the report reads `"discovery": "found"`.
@@ -124,7 +124,7 @@ The VM had no OBS, so one was installed from Debian's archive (`sudo apt-get ins
 
 ```json
 {
-  "selftest": 1, "version": "3.0.0-beta.24", "platform": "linux",
+  "selftest": 1, "version": "3.0.0-beta.25", "platform": "linux",
   "obs": { "phase": "connected", "reason": null, "obsVersion": "29.0.2", "webSocketVersion": "5.1.0",
            "discovery": "found", "port": 4455, "availableRequests": 141, "scenes": 1,
            "programScene": "Scene", "sources": 1, "eventsTotal": 0 },
@@ -141,3 +141,34 @@ by writing `[OBSWebSocket]` into `global.ini` while OBS was stopped (the GUI dia
 keys under a random password, which is how the password mismatch was found: obs-websocket logs close
 code 4009 "Authentication failed"). Not exercised on the VM: live events (no second scene, no
 transport/bindings) and the bridge/feedback with real bindings — those need a mapped deck.
+
+## 8. Migration from the Electron build — 2026-12-20
+
+Made a real Electron profile on the VM by running the legacy
+`RebellDeck-Configurator-3.0.0-beta.12.AppImage` (Electron 3.0.0-beta.12): answered its first-run
+question with **WebSocket direct** (→ `app-settings.json` `{"transport":"websocket"}`), then chose
+**Single Pico (RP2040)** (→ localStorage `rebelldeck.config` with `single_pico` in
+`Local Storage/leveldb/000003.log`), and quit it.
+
+Wiped the Tauri data folder except `toolchain/`, started 3.0.0-beta.25:
+
+- First-run dialog **"Bring over your setup?"** listed: `✓ Configuration “RebellDeck_v2”
+  (single_pico)` and `✓ Transport: OBS WebSocket` — read from the real Electron profile, read-only.
+- Clicking **→ Import my setup** switched the app to **Single Pico (RP2040)** (sidebar "1 Board
+  Setup", preview "single pico — RP2040 (Pico 1) • Single Board"); status bar read
+  `OBS 29.0.2 · WebSocket direct` and `Midi Through:Midi Through Port-0 14:0 on MIDI`;
+  `Configuration valid`.
+- Files: `obs-mapping.json` copied, `app-settings.json` → `{"remembered": false, "transport":
+  "websocket"}`, `migration.json` → `{"imported":true,"sources":["obs-mapping.json",
+  "app-settings.json","configuration"],"electronProfile":"/home/jarvis/.config/rebelldeck-configurator"}`.
+  (`ui-settings.json` had not been written by the Electron app, so zoom was not part of this
+  profile; the code path is the same as transport.)
+
+## 9. Live Hardware Preview at 1280×800 (3.0.0-beta.25)
+
+Beta.24 screenshot: the GPIO Pin Usage Overview box was painted over the lower half of both board
+cards (its heading collided with Faders / Keypad / Extra Buttons). Cause: the board cards grew to
+their content height inside the board row instead of being bounded. Beta.25 wraps each card in a
+flex column (`min-h-0`) and the card fills it (`h-full min-h-0 overflow-hidden`), the component list
+scrolls (`min-h-0 overflow-y-auto`), the summary is `shrink-0`. VM screenshot after: cards end
+cleanly with internal scroll, GPIO box fully visible below, no overlap.

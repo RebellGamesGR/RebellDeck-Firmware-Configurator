@@ -8,6 +8,35 @@ reflash a board, or nothing at all.
 
 ---
 
+## What's New in v3.0.0-beta.25 — the 3.0 beta line
+
+The 3.0 betas replace the Electron shell with a Tauri (Rust) one and add OBS over WebSocket next to
+obs-midi-mg, native MIDI, the private firmware toolchain, the signed self-updater and the
+Electron-profile import. Per-beta notes are on the GitHub releases page; the fixes and the proof
+from the last round on a real Debian 12 machine:
+
+- **AppImage: child processes get a clean environment.** The launcher exported `PYTHONHOME` and
+  friends into the mount and the system `python3` died with "Python path configuration:".
+- **Private toolchain holds jsonschema too.** Debian's `python3` has no jsonschema; validation,
+  header generation and PlatformIO all run in the app's venv, created once on first use
+  (Debian needs `python3-venv`).
+- **Linux/macOS updater restarts.** Tauri's install replaces files and returns; the app now
+  restarts into the new version. The feed carries installer-specific entries so a `.deb` install
+  gets the `.deb` (pkexec password prompt) and an AppImage install gets the AppImage.
+- **OBS 29 compatibility.** obs-websocket 5.1.x keeps its settings in `global.ini` under
+  `[OBSWebSocket]`; discovery falls back to it (read-only). Verified against OBS 29.0.2 /
+  obs-websocket 5.1.0 on Debian 12 with auth on.
+- **`--selftest` / `--version`.** The report waits for the first OBS fetch; `--version` prints the
+  build and exits. On Linux the selftest needs a display (GTK).
+- **Electron-profile import exercised on a real profile** made by the Electron 3.0.0-beta.12
+  AppImage: the dialog found the configuration and the transport, and importing switched the
+  app to that configuration and transport.
+- **Live Hardware Preview at 1280×800:** board cards scroll inside themselves; the GPIO Pin Usage
+  Overview no longer overlaps them.
+
+Releases: the latest beta is the newest tag on the releases page; upgrades come through the app's
+About dialog. The Electron build ends at v3.0.0-beta.12.
+
 ## What's New in v2.7.1
 
 Two things removed rather than added.

@@ -389,6 +389,23 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Visual pass + migration test on the VM (2026-12-20, beta.25):** (a) Live Hardware Preview at
+  1280x800: board cards were content-height inside the row so the GPIO box painted over them;
+  fixed by bounding cards (flex column wrapper min-h-0, card h-full min-h-0 overflow-hidden,
+  component list min-h-0 overflow-y-auto, summary shrink-0) — VM screenshot confirms clean
+  layout. (b) Migration exercised with a REAL Electron profile: ran legacy
+  RebellDeck-Configurator-3.0.0-beta.12.AppImage on the VM, picked WebSocket direct + Single Pico,
+  quit; wiped Tauri data (kept toolchain); beta.25 first-run dialog listed Configuration
+  “RebellDeck_v2” (single_pico) + Transport OBS WebSocket; Import switched the app to Single Pico
+  and transport websocket; obs-mapping.json copied; migration.json sources [obs-mapping.json,
+  app-settings.json, configuration]. (c) README: legacy Electron paragraph corrected (no longer
+  updates), v2 "roadmap" section rewritten as "What changed since version 2", What's New beta.25
+  entry added, beta.11 dropped to keep three; docs/RELEASE-NOTES.md gained a 3.0 beta entry.
+  Remaining before v4.0.0: bench items (flash both boards from Tauri app; deliberately broken
+  update rollback), macOS Hackintosh pass/screenshots, U-track leftovers (App.tsx split, hash
+  routing, OBS diagnostics dialog absorption, outputs tabs, deck-as-navigator), promote release
+  out of prerelease.
+
 **Linux OBS on the VM (2026-12-20, beta.23/beta.24):** installed OBS 29.0.2.1 + obs-websocket 5.1.0
   from Debian's archive and ran the live table against it. Findings: (1) obs-websocket 5.1.x
   ignores plugin_config/obs-websocket/config.json — its settings live in global.ini [OBSWebSocket]

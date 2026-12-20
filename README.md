@@ -89,8 +89,8 @@ installs the new version when you restart. Nothing is downloaded until you ask.
 The Electron build stays available at the
 [v3.0.0-beta.12 release](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/tag/v3.0.0-beta.12)
 as `RebellDeck-Configurator-Setup-3.0.0-beta.12.exe` (+ `.msi`, portable `.exe`, Linux AppImage
-and `.deb`). It keeps updating through its own `latest.yml` feed; new installations should use
-the Tauri build above.
+and `.deb`). That release is where the Electron build ends: it is not rebuilt for newer versions
+and no longer receives updates. New installations should use the Tauri build above.
 
 The first flash does two things on its own: it creates a private PlatformIO environment under
 the app's data folder — no `sudo`, nothing installed system-wide — and PlatformIO then downloads
@@ -229,28 +229,22 @@ how the configurator finds it unasked; nothing needs to be bound to it.
 The deck's diagnostics screen and the app's status panel show what the deck believes: fader
 positions, button states, which board answered, and the version running.
 
-## Roadmap — what is deliberately not in version 2
+## What changed since version 2
 
-Version two is the stable, supported release. Three things are agreed and deferred to 3.0, in
-this order — and the full plan, with milestones, acceptance criteria and the decisions already taken,
-is in [docs/ROADMAP-v3.md](docs/ROADMAP-v3.md):
+Version two was the Electron build. Everything that was deferred from it is now in the 3.0 beta
+line (the `v4` rewrite's plan and acceptance criteria live in
+[docs/ROADMAP-v4-tauri.md](docs/ROADMAP-v4-tauri.md)):
 
-- **WebSocket control — as a second path, not a replacement.** Today the deck reaches OBS through
-  obs-midi-mg, and that keeps working exactly as it does now. A WebSocket path, the same one OBS
-  itself speaks, is added alongside it, driven by the same mapping, so a user may install no plugin
-  at all — or keep the one they have. A new install is asked which it wants, and the app will stay
-  in the system tray so the deck keeps working with the window closed.
-- **An unsigned macOS build.** Windows and Linux ship today; macOS needs its own target and a
-  signing story, and it is the piece that cannot be tested on the development machine.
-- **Auto-update.** The app checks the release feed at startup and offers the new version; it
-  does not download or install on its own (`autoDownload` and `autoInstallOnAppQuit` are both
-  off). Full auto-update — download, verify, install — arrives with 3.0.
-
-And one thing parked behind all three: **moving off Electron to Tauri.** The window framework
-carries most of the installer's hundred megabytes, and Tauri would cut that to roughly ten with a
-faster start. It waits because the deck is reached through Web MIDI with sysex, which Linux's
-WebKit does not provide — so MIDI would have to move into Rust first. That is the same work the
-WebSocket path above needs, which is why the order matters: WebSocket control first, Tauri second.
+- **WebSocket control — alongside obs-midi-mg, not instead of it.** The deck reaches OBS through
+  the plugin exactly as before, or directly over OBS's WebSocket server, driven by the same
+  mapping. A new installation is asked which transport it wants; the app stays in the system tray
+  so the deck keeps working with the window closed.
+- **macOS build (Apple silicon, unsigned)** — the first start needs right-click → Open.
+- **Auto-update.** The About dialog checks the release feed; the update downloads only when asked
+  and installs when you choose to restart. Nothing is downloaded in the background.
+- **Off Electron, onto Tauri.** The shell is Rust + the system web view: the Windows installer is
+  17 MB instead of ~80 MB, MIDI is native (no Web MIDI), and the bridge, the lamps and the
+  WebSocket client run in Rust.
 
 ## Schematics
 
@@ -263,6 +257,28 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 The last three are below. Every release back to the first is in
 [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
 [releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
+
+## What's New in v3.0.0-beta.25
+
+A run of Linux fixes found by installing the Tauri build on a real Debian 12 machine (OBS 29,
+KDE Plasma), each one reproduced there before it was fixed:
+
+- **AppImage: the generator works.** The AppImage launcher pointed `PYTHONHOME` and the path
+  variables into the mounted image and the system `python3` inherited them; child processes now
+  get a clean environment.
+- **Debian's `python3` has no `jsonschema`.** The generator, header generation and PlatformIO now
+  run in the app's private toolchain environment (created once on first use, with PlatformIO and
+  jsonschema in it).
+- **Updates install and the app restarts.** On Linux the updater replaced the files and left the
+  old process running; it now restarts into the new version. A `.deb` install is offered the
+  `.deb` (installer-specific feed entries; it asks for the administrator password via pkexec).
+- **OBS 29 (obs-websocket 5.1) is discovered too.** That version keeps its settings in
+  `global.ini` under `[OBSWebSocket]` rather than `plugin_config/obs-websocket/config.json`;
+  discovery falls back to it and connected on the VM (OBS 29.0.2, obs-websocket 5.1.0, auth on).
+- **`--selftest`** waits for the first OBS fetch before writing its report and `--version` prints
+  the build.
+- **Live Hardware Preview** no longer overlaps on a 1280×800 window: the board cards scroll inside
+  themselves and the GPIO Pin Usage Overview sits below them.
 
 ## What's New in v3.0.0-beta.17
 
@@ -292,17 +308,6 @@ The last three are below. Every release back to the first is in
   for testing. The Electron build below stays the default until the v4 work is finished.
 - **Release notes / CI.** The repository is public, so every pushed commit is verified by GitHub
   Actions again and this release carries the CI-built Linux AppImage and .deb.
-
-## What's New in v3.0.0-beta.11
-
-Under the hood, no visible change: T1 of the v4 work — the golden vectors that keep the Rust port
-honest. A script runs the TypeScript mapping logic over every OBS action in the catalogue, every
-one of the 20 LED states, every control of the four shipped configurations, the importer over
-your real 50-binding profile, and both renderers over a bound configuration, and writes the
-results to `tests/fixtures/vectors/mapping-vectors.json` (125 KB, 37 actions, 128 decode cases).
-The Rust modules will assert against that same file; a test regenerates it on every run and
-fails when the committed copy no longer matches the code, so a changed rule always arrives as a
-deliberate diff. `npm run vectors` regenerates it.
 
 ## What's New in v3.0.0-beta.10
 
