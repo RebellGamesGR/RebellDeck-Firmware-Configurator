@@ -773,11 +773,24 @@ export default function App() {
   useEffect(() => {
     if (hashApplied.current) return
     hashApplied.current = true
-    applyHash()
+    if (applyHash()) return
+    // A fresh window carries no hash: reopen on the step last in view.
+    try {
+      const saved = localStorage.getItem('rebelldeck.route')
+      const index = saved ? steps.findIndex((st) => st.id === saved) : -1
+      if (index >= 0) setStep(index)
+    } catch {
+      /* private mode: the first step simply shows again */
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
     const target = stepHash(currentStep.id)
+    try {
+      localStorage.setItem('rebelldeck.route', currentStep.id)
+    } catch {
+      /* private mode */
+    }
     if (window.location.hash === target) return
     try {
       window.history.replaceState(null, '', target)

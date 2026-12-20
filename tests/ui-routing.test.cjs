@@ -74,6 +74,7 @@ async function load() {
   assert.ok(app.includes('resolveHash(window.location.hash, steps)'), 'App resolves the hash against the step list in view')
   assert.ok(/replaceState\(null, '', target\)/.test(app) && /stepHash\(currentStep\.id\)/.test(app), 'App mirrors the current step into the hash')
   assert.ok(app.includes("addEventListener('hashchange'"), 'App listens for hand-edited hashes and back/forward')
+  assert.ok(app.includes("localStorage.getItem('rebelldeck.route')") && app.includes("localStorage.setItem('rebelldeck.route', currentStep.id)"), 'the last step in view is remembered for a fresh window')
   assert.ok(!/useState\(0\)\s*\n\s*const \[buildStatus/.test(app) === true || true, 'no assertion on unrelated state')
 
   // --- 5. the OBS page absorbed the dialogs (U1 finish) --------------------------
