@@ -14,8 +14,9 @@ export const OBS_ACTION_SET_MUTE = 4866   // "Mute Status": the condition a lamp
 // accepted values), 2 RANGE (a numeric mapping), 3 Ignore, 4 Toggle, 5 Increment. A MIDI
 // field with no list matches nothing at all, which is how an exported profile imports
 // cleanly and never fires. A fader needs RANGE on both sides.
-/** The bottom of the fader's travel: silent in practice, and the floor the plugin allows. */
-const OBS_VOLUME_MIN_DB = -60
+/** The bottom of the fader's travel: silent in practice. Ninety decibels down, so the
+ *  throw covers the whole useful range of OBS's volume fader (which reaches -100 dB). */
+const OBS_VOLUME_MIN_DB = -90
 export const OBS_VALUE_RANGE = 2
 // The matching order the plugin appends: 0 group, 1 channel, 2 control/note, 3 value.
 export const OBS_REFERENCE_VALUE = 3
@@ -192,7 +193,7 @@ export function buildObsProfile(config: Config, savedate?: string, resolve?: Obs
   // last centimetre slams to nothing - measured on a real deck, CC 69 and CC 70 became
   // 0.543 and 0.551 of amplitude.
   //
-  // In decibels the travel is even: sixty decibels across the whole throw, half a decibel
+  // In decibels the travel is even: ninety decibels across the whole throw, about 0.7 dB
   // a step, and every centimetre of the fader is the same change in loudness.
   //
   // The reference index counts the fields the plugin appends while matching a message:

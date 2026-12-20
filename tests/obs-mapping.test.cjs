@@ -132,8 +132,8 @@ async function main() {
   // 3. The core requests, value for value -----------------------------------------
   const volume = M.actionSpec('sources.volume')
   const vol = M.renderRequests(volume, { name: 'Music' }, 64)
-  assert.deepStrictEqual(vol, [{ requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -29.8 } }], 'fader 64 is -29.8 dB: sixty decibels across the travel, in decibels')
-  assert.strictEqual(M.renderRequests(volume, { name: 'Music' }, 0)[0].requestData.inputVolumeDb, -60, 'the bottom of the travel is -60 dB')
+  assert.deepStrictEqual(vol, [{ requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -44.6 } }], 'fader 64 is -44.6 dB: ninety decibels across the travel, in decibels')
+  assert.strictEqual(M.renderRequests(volume, { name: 'Music' }, 0)[0].requestData.inputVolumeDb, -90, 'the bottom of the travel is -90 dB')
   assert.strictEqual(M.renderRequests(volume, { name: 'Music' }, 127)[0].requestData.inputVolumeDb, 0, 'the top is 0 dB')
 
   assert.deepStrictEqual(M.renderRequests(M.actionSpec('sources.mute'), { name: 'Mic' }, 127), [{ requestType: 'ToggleInputMute', requestData: { inputName: 'Mic' } }])
@@ -219,7 +219,7 @@ async function main() {
   }
 
   let plan = M.planBinding(mapping, 'fader.0', 64)
-  assert.deepStrictEqual(plan.requests[0], { requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -29.8 } }, 'a fader range sends on every change')
+  assert.deepStrictEqual(plan.requests[0], { requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -44.6 } }, 'a fader range sends on every change')
   plan = M.planBinding(mapping, 'button.0', 127)
   assert.deepStrictEqual(plan.requests, [{ requestType: 'ToggleInputMute', requestData: { inputName: 'Mic' } }], 'a button press toggles the mute')
   plan = M.planBinding(mapping, 'button.0', 0)
@@ -340,9 +340,9 @@ async function main() {
   assert.strictEqual(bridge.bindings.length, 9, 'only bound controls appear')
   const bv = bridge.bindings.find((entry) => entry.control === 'fader.0')
   assert.deepStrictEqual(bv.target, { name: 'Music' })
-  assert.deepStrictEqual(bv.value, { from: [0, 127], to: [-60, 0], unit: 'dB' })
+  assert.deepStrictEqual(bv.value, { from: [0, 127], to: [-90, 0], unit: 'dB' })
   assert.strictEqual(bv.requestType, 'SetInputVolume')
-  assert.deepStrictEqual(bv.example, { value: 64, requests: [{ requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -29.8 } }] })
+  assert.deepStrictEqual(bv.example, { value: 64, requests: [{ requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -44.6 } }] })
   assert.strictEqual(bv.message.number, 21)
   const bk = bridge.bindings.find((entry) => entry.control === 'key.0')
   assert.strictEqual(bk.requestType, 'SetCurrentProgramScene')
@@ -395,7 +395,7 @@ async function main() {
   bridgeExecutor.setMapping(boundConfig.obs)
   let outcome = await bridgeExecutor.handle('fader.0', 64)
   assert.strictEqual(outcome.ok, true)
-  assert.deepStrictEqual(sent[0], { requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -29.8 } })
+  assert.deepStrictEqual(sent[0], { requestType: 'SetInputVolume', requestData: { inputName: 'Music', inputVolumeDb: -44.6 } })
   outcome = await bridgeExecutor.handle('button.0', 127)
   assert.deepStrictEqual(sent[1], { requestType: 'ToggleInputMute', requestData: { inputName: 'Mic' } })
   outcome = await bridgeExecutor.handle('button.0', 0)

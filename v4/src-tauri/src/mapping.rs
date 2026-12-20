@@ -48,7 +48,7 @@ pub const ACTIONS: &[ActionSpec] = &[
     ActionSpec { id: "sceneitems.boundsSize", label: "SceneItems · Bounding Box Size", shape: "range", support: "bridge", range: Some((0.0, 1920.0)), fields: &[FieldSpec { key: "name", kind: "text", required: true }, FieldSpec { key: "itemId", kind: "number", required: true }, FieldSpec { key: "field", kind: "choice", required: true }, FieldSpec { key: "min", kind: "number", required: false }, FieldSpec { key: "max", kind: "number", required: false }] },
     ActionSpec { id: "sceneitems.boundsAlignment", label: "SceneItems · Bounding Box Alignment", shape: "range", support: "bridge", range: Some((0.0, 10.0)), fields: &[FieldSpec { key: "name", kind: "text", required: true }, FieldSpec { key: "itemId", kind: "number", required: true }] },
     ActionSpec { id: "sceneitems.blendMode", label: "SceneItems · Blending Mode", shape: "trigger", support: "bridge", range: None, fields: &[FieldSpec { key: "name", kind: "text", required: true }, FieldSpec { key: "itemId", kind: "number", required: true }, FieldSpec { key: "field", kind: "choice", required: true }] },
-    ActionSpec { id: "sources.volume", label: "Sources · Volume", shape: "range", support: "bridge", range: Some((-60.0, 0.0)), fields: &[FieldSpec { key: "name", kind: "text", required: true }] },
+    ActionSpec { id: "sources.volume", label: "Sources · Volume", shape: "range", support: "bridge", range: Some((-90.0, 0.0)), fields: &[FieldSpec { key: "name", kind: "text", required: true }] },
     ActionSpec { id: "sources.mute", label: "Sources · Mute Status", shape: "toggle", support: "bridge", range: None, fields: &[FieldSpec { key: "name", kind: "text", required: true }] },
     ActionSpec { id: "sources.syncOffset", label: "Sources · Sync Offset", shape: "range", support: "bridge", range: Some((-950.0, 950.0)), fields: &[FieldSpec { key: "name", kind: "text", required: true }, FieldSpec { key: "min", kind: "number", required: false }, FieldSpec { key: "max", kind: "number", required: false }] },
     ActionSpec { id: "sources.monitor", label: "Sources · Monitor", shape: "switch", support: "bridge", range: None, fields: &[FieldSpec { key: "name", kind: "text", required: true }] },
@@ -819,10 +819,10 @@ mod plan_tests {
         assert_eq!(low.requests[0]["requestType"], "SetInputVolume");
         assert_eq!(low.requests[0]["requestData"]["inputVolumeDb"], 0);
         let mid = plan_binding(&m, "fader.0", 64.0, Some(63.0));
-        assert_eq!(mid.requests[0]["requestData"]["inputVolumeDb"], -29.8);
+        assert_eq!(mid.requests[0]["requestData"]["inputVolumeDb"], -44.6);
         // release on a range fader is still sent (the fader value is the state)
         let zero = plan_binding(&m, "fader.0", 0.0, Some(64.0));
-        assert_eq!(zero.requests[0]["requestData"]["inputVolumeDb"], -60);
+        assert_eq!(zero.requests[0]["requestData"]["inputVolumeDb"], -90);
         // toggle on a fader: only on crossing up past 64; falling back sends nothing
         assert_eq!(plan_binding(&m, "fader.1", 64.0, Some(63.0)).requests[0]["requestType"], "ToggleRecord");
         assert_eq!(plan_binding(&m, "fader.1", 10.0, Some(64.0)).skipped.as_deref(), Some("no edge"));
@@ -936,9 +936,9 @@ mod tests {
 
     #[test]
     fn known_values_shape_as_the_reference_does() {
-        assert_eq!(scale_range(64.0, -60.0, 0.0), -29.8);
-        assert_eq!(scale_range(0.0, -60.0, 0.0), -60.0);
-        assert_eq!(scale_range(127.0, -60.0, 0.0), 0.0);
+        assert_eq!(scale_range(64.0, -90.0, 0.0), -44.6);
+        assert_eq!(scale_range(0.0, -90.0, 0.0), -90.0);
+        assert_eq!(scale_range(127.0, -90.0, 0.0), 0.0);
         assert!(shape_boolean(64.0));
         assert!(!shape_boolean(63.0));
         let mute = action_spec("sources.mute").unwrap();

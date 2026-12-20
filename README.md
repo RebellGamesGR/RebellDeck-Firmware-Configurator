@@ -204,7 +204,7 @@ The deck sends MIDI; OBS needs a translator, and the usual one is
    or a source to toggle. The export cannot know your scene collection.
 
 Faders exported since 2.0.2 drive volume and follow the fader, and since 2.7.0 they ask the plugin
-for **decibels over a sixty-decibel throw** rather than a percentage. Percentage there means the
+for **decibels over a ninety-decibel throw** rather than a percentage. Percentage there means the
 slider position mapped straight onto amplitude: half the travel is only six decibels down, so the
 top half of a fader barely changes anything and the bottom centimetre falls into silence. If you
 imported a profile exported before 2.7.0, re-export it — the change lives in the export.
@@ -496,7 +496,7 @@ A2: the bridge now drives the deck, and one mapping renders both OBS transports.
   config lists, per control, the request type, the value range and a concrete example request.
 - **The deck drives OBS in WebSocket mode.** The renderer hears the deck's MIDI (Web MIDI) and
   forwards each control message; the bridge in the main process plans the op-6 request from the
-  mapping and sends it on the live connection. Faders send volume in decibels (sixty across the
+  mapping and sends it on the live connection. Faders send volume in decibels (ninety across the
   travel, as the MIDI profile does), buttons and keys fire on the press only (a release never
   double-toggles), fader-bound toggles fire once on the rising edge, and switches follow the
   middle of the travel. Every message is counted in OBS Link → Bridge: answered, failed, or

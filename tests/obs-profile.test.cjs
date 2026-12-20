@@ -82,7 +82,7 @@ async function main() {
     // Decibels, not percent: percent is the fader's position mapped onto amplitude, which
     // puts half the travel within six decibels of full and the last centimetre at silence.
     assert.strictEqual(action.format.value, 'dB', `${binding.name} must ask for decibels`)
-    assert.ok(action.volume.min <= -60, `${binding.name} needs a silent floor`)
+    assert.strictEqual(action.volume.min, -90, `${binding.name} reaches the ninety-decibel floor`)
     assert.strictEqual(action.volume.max, 0, `${binding.name} must reach full scale`)
     // The reference counts the fields the plugin appends while matching: group, channel,
     // control, value. Zero is the group, and referencing it fails at runtime with "A volume

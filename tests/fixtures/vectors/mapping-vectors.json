@@ -3292,7 +3292,7 @@
    "thing": "source",
    "wsRequest": "SetInputVolume",
    "range": {
-    "min": -60,
+    "min": -90,
     "max": 0,
     "unit": "dB"
    },
@@ -3313,7 +3313,7 @@
       "requestType": "SetInputVolume",
       "requestData": {
        "inputName": "Sample",
-       "inputVolumeDb": -60
+       "inputVolumeDb": -90
       }
      }
     ],
@@ -3322,7 +3322,7 @@
       "requestType": "SetInputVolume",
       "requestData": {
        "inputName": "Sample",
-       "inputVolumeDb": -29.8
+       "inputVolumeDb": -44.6
       }
      }
     ],
@@ -5144,7 +5144,7 @@
       127
      ],
      "to": [
-      -60,
+      -90,
       0
      ],
      "unit": "dB"
@@ -5158,13 +5158,13 @@
        "requestType": "SetInputVolume",
        "requestData": {
         "inputName": "Screen_Audio",
-        "inputVolumeDb": -29.8
+        "inputVolumeDb": -44.6
        }
       }
      ]
     },
     "incomplete": [],
-    "note": "Decibels on both transports: sixty decibels across the fader, as the plugin profile does."
+    "note": "Decibels on both transports: ninety decibels across the fader, as the plugin profile does."
    },
    {
     "control": "fader.4",
@@ -5187,7 +5187,7 @@
       127
      ],
      "to": [
-      -60,
+      -90,
       0
      ],
      "unit": "dB"
@@ -5201,13 +5201,13 @@
        "requestType": "SetInputVolume",
        "requestData": {
         "inputName": "Music",
-        "inputVolumeDb": -29.8
+        "inputVolumeDb": -44.6
        }
       }
      ]
     },
     "incomplete": [],
-    "note": "Decibels on both transports: sixty decibels across the fader, as the plugin profile does."
+    "note": "Decibels on both transports: ninety decibels across the fader, as the plugin profile does."
    },
    {
     "control": "button.0",
@@ -5561,7 +5561,7 @@
         },
         "volume": {
          "state": 2,
-         "min": -60,
+         "min": -90,
          "max": 0,
          "index": 3
         }
@@ -5612,7 +5612,7 @@
         },
         "volume": {
          "state": 2,
-         "min": -60,
+         "min": -90,
          "max": 0,
          "index": 3
         }
@@ -5663,7 +5663,7 @@
         },
         "volume": {
          "state": 2,
-         "min": -60,
+         "min": -90,
          "max": 0,
          "index": 3
         }
@@ -5714,7 +5714,7 @@
         },
         "volume": {
          "state": 2,
-         "min": -60,
+         "min": -90,
          "max": 0,
          "index": 3
         }
@@ -5765,7 +5765,7 @@
         },
         "volume": {
          "state": 2,
-         "min": -60,
+         "min": -90,
          "max": 0,
          "index": 3
         }
@@ -5816,7 +5816,7 @@
         },
         "volume": {
          "state": 2,
-         "min": -60,
+         "min": -90,
          "max": 0,
          "index": 3
         }

@@ -33,7 +33,7 @@ pub struct Bridge {
     obs: Arc<ObsService>,
 }
 
-/// "SetInputVolume(inputName=\"Music\" inputVolumeDb=-29.8)" — how the diagnostics
+/// "SetInputVolume(inputName=\"Music\" inputVolumeDb=-44.6)" — how the diagnostics
 /// panel shows the last request.
 fn request_summary(request: &Value) -> String {
     let request_type = request.get("requestType").and_then(|t| t.as_str()).unwrap_or("");
