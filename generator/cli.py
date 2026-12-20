@@ -278,6 +278,14 @@ def config_revision(config: dict) -> int:
     # EEPROM.
     parts.append("keypad_notes:" + ",".join(str(note) for note in keypad_note_map(config)))
     parts.append("keypad_leds:" + ",".join(str(pixel) for pixel in keypad_led_map(config)))
+    # Hold-to-activate delays change what the deck sends, so a change has to bump the
+    # revision. Appended only when one is set (like fader_invert below): an all-zero part
+    # would change the revision of every existing configuration.
+    keypad_hold = keypad_hold_seconds(config)
+    button_hold = button_hold_seconds(config)
+    if any(keypad_hold) or any(button_hold):
+        parts.append("keypad_hold:" + ",".join(str(seconds) for seconds in keypad_hold))
+        parts.append("button_hold:" + ",".join(str(seconds) for seconds in button_hold))
     # The pin table is seeded into EEPROM the same way the MIDI maps are, so it has to
     # be part of the revision: without it, reflashing a board with rewired pins left the
     # old table in place and the firmware kept driving pins that no longer existed.
@@ -328,6 +336,34 @@ def keypad_note_map(config: dict, count: int = 16) -> list:
         note = int(value) if isinstance(value, int) and 0 <= value <= 127 else base + index
         notes.append(max(0, min(127, note)))
     return notes
+
+
+MAX_HOLD_SECONDS = 5
+
+
+def _hold_seconds(values, count: int) -> list:
+    """Per-control hold-to-activate delay in whole seconds (0..5); missing entries are 0."""
+    out = []
+    for index in range(count):
+        raw = values[index] if isinstance(values, list) and index < len(values) else 0
+        try:
+            seconds = int(raw)
+        except (TypeError, ValueError):
+            seconds = 0
+        out.append(min(MAX_HOLD_SECONDS, max(0, seconds)))
+    return out
+
+
+def keypad_hold_seconds(config: dict, count: int = 16) -> list:
+    """Per-key hold-to-activate delay: slave.keypad.hold_seconds, whole seconds 0..5."""
+    keypad = (config.get("slave") or {}).get("keypad") or {}
+    return _hold_seconds(keypad.get("hold_seconds") or [], count)
+
+
+def button_hold_seconds(config: dict, count: int = 6) -> list:
+    """Per-button hold-to-activate delay: slave.buttons.hold_seconds, whole seconds 0..5."""
+    buttons = (config.get("slave") or {}).get("buttons") or {}
+    return _hold_seconds(buttons.get("hold_seconds") or [], count)
 
 
 def keypad_led_map(config: dict, count: int = 16) -> list:
@@ -600,6 +636,9 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     led_map = keypad_led_map(config)
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadNoteMap[16] = {{{_fmt_list(note_map)}}};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadLedMap[16] = {{{_fmt_list(led_map)}}};")
+    # Hold-to-activate delay per key (whole seconds): the firmware multiplies by 1000.
+    keypad_hold = _hold_seconds(keypad.get("hold_seconds") or [], 16) if kp_on else _hold_seconds([], 16)
+    lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadHoldSeconds[16] = {{{_fmt_list(keypad_hold)}}};")
     # Short names for the keypad map page. The deck cannot know what a key does - that
     # meaning lives in the OBS plugin - so the configuration says it.
     labels = keypad_labels(config)
@@ -620,6 +659,8 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     lines.append("// Buttons")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonCount = {btn_count};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonPins[{btn_size}] = {{{_fmt_list(btn_pins)}}};")
+    button_hold = _hold_seconds(buttons.get("hold_seconds") or [], 6) if btn_on else _hold_seconds([], 6)
+    lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonHoldSeconds[6] = {{{_fmt_list(button_hold)}}};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonType = 0;  // 0 = momentary")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonDebounce = 10;")
     lines.append(f"constexpr bool kBoard{board_idx}ButtonPullup = {'true' if (btn_on and config.get('pullup_global', {}).get('enabled', True)) else 'false'};")

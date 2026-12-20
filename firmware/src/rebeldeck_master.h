@@ -116,6 +116,9 @@ private:
 	void suppressHeldNotes();
 	void syncNote(bool pressed, uint8_t note, uint8_t channel, bool &active,
 		      uint8_t &sentNote, uint8_t &sentChannel, bool &suppressed, bool &releasePending);
+	/** True once a held control has been down for its configured hold time (0 = at once).
+	 *  Letting go resets it, so the next press waits the hold time again. */
+	static bool heldLongEnough(bool down, uint32_t holdMs, uint32_t &since, bool &met);
 	void syncWhiteLeds();
 	void syncSlaveCommand();
 	void render();
@@ -194,6 +197,10 @@ private:
 	bool suppressedKeypad_[16] = {false};
 	bool pendingButtonOff_[6] = {false};
 	bool pendingKeypadOff_[16] = {false};
+	uint32_t buttonHoldSince_[6] = {0};
+	bool buttonHoldMet_[6] = {false};
+	uint32_t keypadHoldSince_[16] = {0};
+	bool keypadHoldMet_[16] = {false};
 	bool menuOpen_ = false;
 	bool menuEditing_ = false;
 	uint8_t menuIndex_ = 0;

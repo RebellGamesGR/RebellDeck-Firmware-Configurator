@@ -245,6 +245,10 @@ void MasterApp::setupState()
 	state_.micMuted = false;
 	memset(buttonPressed_, 0, sizeof(buttonPressed_));
 	memset(keypadPressed_, 0, sizeof(keypadPressed_));
+	memset(buttonHoldSince_, 0, sizeof(buttonHoldSince_));
+	memset(buttonHoldMet_, 0, sizeof(buttonHoldMet_));
+	memset(keypadHoldSince_, 0, sizeof(keypadHoldSince_));
+	memset(keypadHoldMet_, 0, sizeof(keypadHoldMet_));
 	memset(faderValid_, 0, sizeof(faderValid_));
 	memset(physicalFaders_, 0, sizeof(physicalFaders_));
 	memset(pickupArmed_, 0, sizeof(pickupArmed_));
@@ -707,6 +711,10 @@ void MasterApp::setSlaveOnline(bool online)
 		suppressHeldNotes();
 		memset(buttonPressed_, 0, sizeof(buttonPressed_));
 		memset(keypadPressed_, 0, sizeof(keypadPressed_));
+		memset(buttonHoldSince_, 0, sizeof(buttonHoldSince_));
+		memset(buttonHoldMet_, 0, sizeof(buttonHoldMet_));
+		memset(keypadHoldSince_, 0, sizeof(keypadHoldSince_));
+		memset(keypadHoldMet_, 0, sizeof(keypadHoldMet_));
 		memset(state_.buttons, 0, sizeof(state_.buttons));
 		for (uint8_t i = 3; i < 6; ++i) faderValid_[i] = false;
 	}
@@ -1314,15 +1322,47 @@ void MasterApp::syncMidi()
 		}
 	}
 
+	// Hold-to-activate: the MIDI layer sees a control as pressed only once it has been
+	// held for its configured time (slave.buttons.hold_seconds / slave.keypad.hold_seconds,
+	// zero = immediate). A control let go before that never sends its note at all.
 	for (uint8_t i = 0; i < 6; ++i) {
-		syncNote(buttonPressed_[i], map.buttonNotes[i], map.channel, lastSentButtons_[i],
+		const bool counted = heldLongEnough(buttonPressed_[i], Config::kButtonHoldMs[i],
+						    buttonHoldSince_[i], buttonHoldMet_[i]);
+		syncNote(counted, map.buttonNotes[i], map.channel, lastSentButtons_[i],
 			 sentButtonNotes_[i], sentButtonChannels_[i], suppressedButtons_[i], pendingButtonOff_[i]);
 	}
 
 	for (uint8_t i = 0; i < 16; ++i) {
-		syncNote(keypadPressed_[i], map.keypadNotes[i], map.channel, lastSentKeypad_[i],
+		const bool counted = heldLongEnough(keypadPressed_[i], Config::kKeypadHoldMs[i],
+						    keypadHoldSince_[i], keypadHoldMet_[i]);
+		syncNote(counted, map.keypadNotes[i], map.channel, lastSentKeypad_[i],
 			 sentKeypadNotes_[i], sentKeypadChannels_[i], suppressedKeypad_[i], pendingKeypadOff_[i]);
 	}
+}
+
+bool MasterApp::heldLongEnough(bool down, uint32_t holdMs, uint32_t &since, bool &met)
+{
+	if (!down) {
+		since = 0;
+		met = false;
+		return false;
+	}
+	if (met) return true;
+	if (holdMs == 0) {
+		met = true;
+		return true;
+	}
+	const uint32_t now = millis();
+	if (since == 0) {
+		// 0 is the "not timing" sentinel; a press that begins at millis() == 0 starts at 1.
+		since = now == 0 ? 1U : now;
+		return false;
+	}
+	if (now - since >= holdMs) {
+		met = true;
+		return true;
+	}
+	return false;
 }
 
 bool MasterApp::sendMidiMessage(uint8_t type, uint8_t data1, uint8_t data2, uint8_t channel)

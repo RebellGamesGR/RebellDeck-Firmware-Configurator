@@ -78,6 +78,28 @@ export function keypadLedMap(config: any, count = 16): number[] {
   return pixels
 }
 
+/** Whole seconds a control must be held before it counts: 0..5, padding with 0. */
+function holdSeconds(values: any, count: number): number[] {
+  const list: any[] = Array.isArray(values) ? values : []
+  const out: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    const raw = index < list.length ? Number(list[index]) : 0
+    const seconds = Number.isInteger(raw) ? raw : 0
+    out.push(Math.max(0, Math.min(5, seconds)))
+  }
+  return out
+}
+
+/** Per-key hold-to-activate delay in whole seconds (slave.keypad.hold_seconds). */
+export function keypadHoldSeconds(config: any, count = 16): number[] {
+  return holdSeconds(config?.slave?.keypad?.hold_seconds, count)
+}
+
+/** Per-button hold-to-activate delay in whole seconds (slave.buttons.hold_seconds). */
+export function buttonHoldSeconds(config: any, count = 6): number[] {
+  return holdSeconds(config?.slave?.buttons?.hold_seconds, count)
+}
+
 /** Pad a pin list the way the generator does: 255 means "not fitted". */
 function padPins(pins: any, size: number): number[] {
   const out: number[] = Array.isArray(pins) ? pins.slice(0, size).map((pin) => Number(pin) || 0) : []
@@ -173,6 +195,18 @@ export function configRevision(config: any): number {
 
   parts.push('keypad_notes:' + keypadNoteMap(config).join(','))
   parts.push('keypad_leds:' + keypadLedMap(config).join(','))
+
+  // Hold-to-activate delays change what the deck sends, so they are part of the revision
+  // too - appended only when one is set, like fader_invert: an all-zero part would change
+  // the revision of every existing configuration. (Same position as generator/cli.py: right
+  // after the keypad maps, before the pin table.)
+  const keypadHold = keypadHoldSeconds(config)
+  const buttonHold = buttonHoldSeconds(config)
+  if (keypadHold.some((seconds) => seconds > 0) || buttonHold.some((seconds) => seconds > 0)) {
+    parts.push('keypad_hold:' + keypadHold.join(','))
+    parts.push('button_hold:' + buttonHold.join(','))
+  }
+
   parts.push('pins:' + pinTable(config).join(','))
 
   // Inverting a fader changes what every preset reads from it.

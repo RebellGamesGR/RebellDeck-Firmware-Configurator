@@ -22,8 +22,8 @@ export interface BoardComponents {
     /** Per-key colours in the OBS effect: 16 entries each, '#rrggbb'. */
     obs_colors?: { base: string[]; active: string[] }
   }
-  keypad: { enabled: boolean; rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean; key_notes?: number[]; led_map?: number[]; labels?: string[] }
-  buttons: { enabled: boolean; count: number; pins: number[] }
+  keypad: { enabled: boolean; rows: number; cols: number; row_pins: number[]; col_pins: number[]; diodes: boolean; key_notes?: number[]; led_map?: number[]; labels?: string[]; hold_seconds?: number[] }
+  buttons: { enabled: boolean; count: number; pins: number[]; hold_seconds?: number[] }
 }
 
 export interface MasterConfig extends BoardComponents {}
@@ -94,8 +94,8 @@ export function createDefaultMasterConfig(arch: ArchitectureId): MasterConfig {
       led_zero_sacrificial: true,
       pixel_order: 'GRB',
     },
-    keypad: { enabled: false, rows: 4, cols: 4, row_pins: [], col_pins: [], diodes: true, labels: Array(16).fill('') },
-    buttons: { enabled: false, count: 0, pins: [] },
+    keypad: { enabled: false, rows: 4, cols: 4, row_pins: [], col_pins: [], diodes: true, labels: Array(16).fill(''), hold_seconds: Array(16).fill(0) },
+    buttons: { enabled: false, count: 0, pins: [], hold_seconds: Array(6).fill(0) },
   }
 }
 
@@ -122,8 +122,10 @@ export function createDefaultSlaveConfig(arch: ArchitectureId): SlaveConfig {
       key_notes: [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
       led_map: [1, 2, 3, 4, 8, 7, 6, 5, 9, 10, 11, 12, 16, 15, 14, 13],
       labels: Array(16).fill(''),
+      // Hold-to-activate delay per key, whole seconds 0-5 (0 = immediate).
+      hold_seconds: Array(16).fill(0),
     },
-    buttons: { enabled: true, count: 6, pins: [10, 11, 12, 13, 14, 15] },
+    buttons: { enabled: true, count: 6, pins: [10, 11, 12, 13, 14, 15], hold_seconds: Array(6).fill(0) },
   }
 }
 

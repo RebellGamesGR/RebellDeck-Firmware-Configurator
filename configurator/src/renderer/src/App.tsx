@@ -1600,6 +1600,46 @@ export default function App() {
                 })}
               </div>
             </Section>
+
+            <Section
+              title="Hold to Activate"
+              icon={Keyboard}
+              description="Whole seconds a key must be held before it counts. A key let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. This lives in the deck firmware: generate headers and flash to apply it."
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {Array.from({ length: 16 }).map((_, index) => {
+                  const holds: number[] = s.keypad.hold_seconds ?? Array(16).fill(0)
+                  return (
+                    <div key={index} className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Key {index + 1} · hold</Label>
+                      <Select
+                        value={String(holds[index] ?? 0)}
+                        onValueChange={(value) => {
+                          const next = Array.from({ length: 16 }, (_, i) => holds[i] ?? 0)
+                          next[index] = Number(value)
+                          updateConfig('slave.keypad.hold_seconds', next)
+                        }}
+                      >
+                        <SelectTrigger
+                          className="h-8 text-xs"
+                          aria-label={`Key ${index + 1} hold-to-activate delay`}
+                          data-testid={`keypad-hold-${index}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[0, 1, 2, 3, 4, 5].map((seconds) => (
+                            <SelectItem key={seconds} value={String(seconds)}>
+                              {seconds === 0 ? 'Instant' : `${seconds} s`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )
+                })}
+              </div>
+            </Section>
           </StepContent>
         )
       }
@@ -1621,6 +1661,48 @@ export default function App() {
                 maxPin={29}
               />
             </FormGrid>
+
+            <Section
+              title="Hold to Activate"
+              icon={Keyboard}
+              description="Whole seconds a button must be held before it counts. A button let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. This lives in the deck firmware: generate headers and flash to apply it."
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, index) => {
+                  const holds: number[] = s.buttons.hold_seconds ?? Array(6).fill(0)
+                  return (
+                    <div key={index} className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">
+                        Button {index + 1} · hold{index >= s.buttons.count ? ' (not fitted)' : ''}
+                      </Label>
+                      <Select
+                        value={String(holds[index] ?? 0)}
+                        onValueChange={(value) => {
+                          const next = Array.from({ length: 6 }, (_, i) => holds[i] ?? 0)
+                          next[index] = Number(value)
+                          updateConfig('slave.buttons.hold_seconds', next)
+                        }}
+                      >
+                        <SelectTrigger
+                          className="h-8 text-xs"
+                          aria-label={`Button ${index + 1} hold-to-activate delay`}
+                          data-testid={`button-hold-${index}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[0, 1, 2, 3, 4, 5].map((seconds) => (
+                            <SelectItem key={seconds} value={String(seconds)}>
+                              {seconds === 0 ? 'Instant' : `${seconds} s`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )
+                })}
+              </div>
+            </Section>
           </StepContent>
         )
       }

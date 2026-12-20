@@ -151,6 +151,28 @@ inline constexpr const char *kKeypadLabels[16] = {
     kBoard1KeypadLabels[12], kBoard1KeypadLabels[13], kBoard1KeypadLabels[14], kBoard1KeypadLabels[15]
 };
 
+// Hold-to-activate delays in milliseconds, from slave.keypad.hold_seconds and
+// slave.buttons.hold_seconds (whole seconds, 0..5, generated into the board header). A key or
+// button only counts - its note is sent - once it has been held this long; zero is immediate,
+// and a press released before its hold time sends nothing at all. The delay lives in the deck
+// so it behaves the same through obs-midi-mg and over the WebSocket bridge.
+inline constexpr uint32_t kButtonHoldMs[6] = {
+    uint32_t(kBoard1ButtonHoldSeconds[0]) * 1000U, uint32_t(kBoard1ButtonHoldSeconds[1]) * 1000U,
+    uint32_t(kBoard1ButtonHoldSeconds[2]) * 1000U, uint32_t(kBoard1ButtonHoldSeconds[3]) * 1000U,
+    uint32_t(kBoard1ButtonHoldSeconds[4]) * 1000U, uint32_t(kBoard1ButtonHoldSeconds[5]) * 1000U
+};
+inline constexpr uint32_t kKeypadHoldMs[16] = {
+    uint32_t(kBoard1KeypadHoldSeconds[0]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[1]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[2]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[3]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[4]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[5]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[6]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[7]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[8]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[9]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[10]) * 1000U, uint32_t(kBoard1KeypadHoldSeconds[11]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[12]) * 1000U, uint32_t(kBoard1KeypadHoldSeconds[13]) * 1000U,
+    uint32_t(kBoard1KeypadHoldSeconds[14]) * 1000U, uint32_t(kBoard1KeypadHoldSeconds[15]) * 1000U
+};
+
+
 // ===== OBS Integration =====
 inline constexpr uint8_t kSceneFeedbackNotes[4] = {
     kObsFb0Color & 0xFF,  // placeholder - would need proper mapping

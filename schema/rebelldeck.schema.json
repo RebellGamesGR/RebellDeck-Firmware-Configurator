@@ -1111,6 +1111,16 @@
             "maxLength": 11
           },
           "description": "Up to sixteen short names shown on the deck's keypad map, in reading order. The deck cannot know what a key does - that lives in the OBS plugin - so this is where the configuration says it. Blank entries fall back to the scene name, then to the MIDI note."
+        },
+        "hold_seconds": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "description": "Per-key hold-to-activate delay in whole seconds (0-5), row-major like key_notes. A key only counts - its MIDI note is sent - once it has been held this long; 0 or omitted is immediate, and a key released before its hold time sends nothing at all."
         }
       }
     },
@@ -1139,6 +1149,16 @@
             "maximum": 29
           },
           "maxItems": 16
+        },
+        "hold_seconds": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "description": "Per-button hold-to-activate delay in whole seconds (0-5). A button only counts - its MIDI note is sent - once it has been held this long; 0 or omitted is immediate, and a button released before its hold time sends nothing at all."
         }
       }
     }
