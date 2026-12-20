@@ -389,6 +389,15 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**Firmware version label (2026-12-20, beta.32):** owner flashed the hold build and Check Deck
+  read "firmware 3.0.12" although the firmware was new. Root cause: `firmware/include/rebeldeck_identity.h`
+  kFirmwarePatch was pinned by `tests/firmware-version.test.cjs` to `configurator/package.json`,
+  which is the frozen Electron beta.12 version — so it stayed 12 through all Tauri betas. Fix:
+  test now reads the shipped version in `v4/src-tauri/tauri.conf.json`, checks Cargo.toml agrees,
+  kFirmwarePatch = 32 (beta number). Hold-to-activate verified working on the owner's bench
+  (real decks, both boards flashed). Release discipline: bump kFirmwarePatch with the beta number
+  on every release — the firmware-version test fails CI otherwise.
+
 **Windows build fix (2026-12-20, beta.30):** owner's Build & Flash on Windows popped
   "arm-none-eabi-ar.exe - Bad Image … toolchain-rp2040-earlephilhower/lib/bfd-plugins/libdep.a …
   0xc000012f". Known PlatformIO/earlephilhower wart (binutils 2.43.1 mingw `ar` tries to load the

@@ -8,6 +8,17 @@ reflash a board, or nothing at all.
 
 ---
 
+## What's New in v3.0.0-beta.32
+
+- **The deck no longer reports a stale firmware version.** After flashing the hold-to-activate
+  build, Check Deck read "firmware 3.0.12" — the version byte in `rebeldeck_identity.h` was still
+  pinned by a test against `configurator/package.json`, which is the frozen Electron beta.12
+  line, so it never moved past 12 however many betas shipped. The test now compares against the
+  shipped app version in `v4/src-tauri/tauri.conf.json` (and checks `Cargo.toml` agrees), and the
+  patch byte follows the beta number: this build's firmware reports **3.0.32**. The hold feature
+  itself was unaffected — the build you flashed worked; only its label was old. Rebuild and flash
+  once from beta.32 to have the deck say 3.0.32.
+
 ## What's New in v3.0.0-beta.30
 
 - **Windows build fix: `arm-none-eabi-ar.exe - Bad Image` naming `libdep.a` (0xc000012f).** The
