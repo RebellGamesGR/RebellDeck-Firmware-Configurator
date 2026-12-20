@@ -389,6 +389,29 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**UI track resumed (2026-12-20, beta.26/beta.27):** (a) deep links — `app/routing.ts`
+  (hashToken/stepHash/resolveHash) + App wiring: hash applied once on start, mirrored with
+  history.replaceState on every step change, hashchange listener, and the last step remembered in
+  localStorage `rebelldeck.route` so a fresh window reopens there (beta.27); `tests/ui-routing.test.cjs`
+  in the suite (compile via esbuild like ui-workspaces). (b) OBS page finished — diagnostics is now
+  `ObsDiagnosticsPanel` rendered inline in an "OBS link diagnostics" card toggled by the existing
+  "OBS Link & diagnostics" button (no modal; the dialog frame remains for the Deck Settings path);
+  both outputs are `ObsOutputsPanel` tabs inline under the mapping editor ("Preview both outputs"
+  heading kept); App no longer mounts ObsOutputsDialog. (c) App.tsx partial split — pure model
+  helpers moved to `app/model.ts` (matchesConfigPath, firmwareIgnores, PinUse/collectPinUses/
+  findPinConflicts, mergeOntoDefaults, buildWiringSheet, ValidationState/cleanValidatorMessage,
+  display/i2c/voltage/pixel/rotation consts); App.tsx 2856 → ~2676 lines, the step JSX bodies and
+  build/flash handlers stay (tests recovery-build/deck-settings/titlebar slice App.tsx around
+  those). (d) VM verified on Debian 12: beta.27 opens on Architecture first (no route stored),
+  clicking the OBS tab lands on OBS 7/10; the outputs show as inline tabs "obs-midi-mg profile /
+  WebSocket bridge config" with "Connected to OBS — targets resolved to UUIDs"; clicking
+  "OBS Link & diagnostics" renders the diagnostics card inline (a parity row "Filters · Custom
+  Filter Settings Changed Output — poll via GetSourceFilter — available on this OBS" visible at
+  the bottom of the panel above the obs-midi-mg profile card); quit + relaunch reopens on OBS
+  (7/10) with OBS 29.0.2 still connected and Configuration valid. Both released (beta.27 latest,
+  feeds on beta.12-26 rolled forward). Still open in the U track: the rest of the App.tsx split
+  (workspace components), and U2's deck drawing as a click-to-navigate surface.
+
 **Visual pass + migration test on the VM (2026-12-20, beta.25):** (a) Live Hardware Preview at
   1280x800: board cards were content-height inside the row so the GPIO box painted over them;
   fixed by bounding cards (flex column wrapper min-h-0, card h-full min-h-0 overflow-hidden,
