@@ -6,6 +6,10 @@ Every release of RebellDeck, newest first. The three most recent are also at the
 Each entry lists what changed and, where it matters, what a user has to do — re-export a profile,
 reflash a board, or nothing at all.
 
+The releases page keeps three downloads — v3.0.0 (latest), the legacy Electron build at
+v3.0.0-beta.12 and v2.8.2. The intermediate 3.0 beta release pages were removed to keep the list
+short; their notes are all below and their tags remain in git.
+
 ---
 
 ## v3.0.0 — stable (2026-12-20)
@@ -66,7 +70,7 @@ macOS verification.
 
 The 3.0 betas replace the Electron shell with a Tauri (Rust) one and add OBS over WebSocket next to
 obs-midi-mg, native MIDI, the private firmware toolchain, the signed self-updater and the
-Electron-profile import. Per-beta notes are on the GitHub releases page; the fixes and the proof
+Electron-profile import. Per-beta notes follow below; the fixes and the proof
 from the last round on a real Debian 12 machine:
 
 - **AppImage: child processes get a clean environment.** The launcher exported `PYTHONHOME` and
@@ -88,8 +92,8 @@ from the last round on a real Debian 12 machine:
 - **Live Hardware Preview at 1280×800:** board cards scroll inside themselves; the GPIO Pin Usage
   Overview no longer overlaps them.
 
-Releases: the latest beta is the newest tag on the releases page; upgrades come through the app's
-About dialog. The Electron build ends at v3.0.0-beta.12.
+The beta line ended with **v3.0.0** (2026-12-20); upgrades come through the app's About dialog.
+The Electron build ended at v3.0.0-beta.12, whose release page is kept for that download.
 
 ## What's New in v2.7.1
 

@@ -1,5 +1,8 @@
 # v4 live check — A2 (bridge) and A3 (feedback) in the Tauri shell
 
+> Status: evidence recorded during the rewrite (renderer 3.0.0-beta.11). The shipped 3.0.0 build
+> carries the same bridge and feedback code; this file is kept as the measurement record.
+
 Measured on Windows 11 against the owner's real OBS 33.0.3 / obs-websocket 5.7.6
 (port 4455, auth on) and the RebellDeck v2 on the bench (firmware 2.8.1).
 Build: `src-tauri` debug (renderer 3.0.0-beta.11), driven over the WebView2 debugging

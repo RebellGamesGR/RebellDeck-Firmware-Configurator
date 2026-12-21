@@ -1,6 +1,7 @@
 # v4 packaging — Tauri Windows bundle (T4, first slice)
 
-Built and measured on Windows 11 on 2026-12-19.
+Built and measured on Windows 11 on 2026-12-19. This document is the first-slice measurement
+(3.0.0-beta.11); the shipped 3.0.0 bundles are recorded at the end under "Final 3.0.0 bundles".
 
 ## The artifact
 
@@ -63,3 +64,15 @@ NSIS installer (`RebellDeck-Configurator-Tauri-Setup-3.0.0-beta.12.exe`, 2.5 MB)
 seven Electron assets. The Tauri build is still a beta to try, not the default. This version also
 brings the Electron→Tauri migration (see ROADMAP-v4) — first-run import of configuration, OBS
 bindings, transport and zoom from the old profile.
+
+## Final 3.0.0 bundles (as published on the v3.0.0 release, 2026-12-20)
+
+Measured from the release assets:
+
+- `RebellDeck-Configurator-Setup-3.0.0.exe` (NSIS, Windows x86_64) — 17,450,726 bytes (16.6 MiB)
+- `RebellDeck-Configurator-3.0.0-x86_64.deb` — 7,438,544 bytes (7.1 MiB)
+- `RebellDeck-Configurator-3.0.0-x86_64.AppImage` — 85,445,112 bytes (81.5 MiB)
+- `RebellDeck-Configurator-3.0.0-aarch64.dmg` — 5,996,904 bytes (5.7 MiB)
+- `RebellDeck-Configurator-3.0.0-aarch64.app.tar.gz` — 5,895,414 bytes (5.6 MiB)
+- `tauri-latest.json` — 4,751 bytes, seven keys (windows-x86_64-nsis, windows-x86_64,
+  linux-x86_64-appimage, linux-x86_64, linux-x86_64-deb, darwin-aarch64-app, darwin-aarch64)

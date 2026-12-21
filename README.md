@@ -100,8 +100,9 @@ installs the new version when you restart. Nothing is downloaded until you ask.
 The Electron build stays available at the
 [v3.0.0-beta.12 release](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/tag/v3.0.0-beta.12)
 as `RebellDeck-Configurator-Setup-3.0.0-beta.12.exe` (+ `.msi`, portable `.exe`, Linux AppImage
-and `.deb`). That release is where the Electron build ends: it is not rebuilt for newer versions
-and no longer receives updates. New installations should use the Tauri build above.
+and `.deb`). That release page is kept for that one download. It is where the Electron build
+ends: it is not rebuilt for newer versions and no longer receives updates. New installations
+should use the Tauri build above.
 
 The first flash does two things on its own: it creates a private PlatformIO environment under
 the app's data folder — no `sudo`, nothing installed system-wide — and PlatformIO then downloads
@@ -271,9 +272,11 @@ app is the authoritative wiring reference — it lists every pin the firmware us
 
 ## Release notes
 
-The last three are below. Every release back to the first is in
-[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), and each one is a tag and a release on the
-[releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases).
+The last three are below; every release back to the first is in
+[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md). The
+[releases page](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases) keeps
+three downloads — **v3.0.0** (latest), the legacy Electron build at **v3.0.0-beta.12**, and
+**v2.8.2**; every other release remains in the repository as a git tag.
 
 ## What's New in v3.0.0
 

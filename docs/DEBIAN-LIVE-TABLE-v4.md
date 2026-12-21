@@ -6,15 +6,18 @@ enabled, and let the app write a headless report.
 
 ## 1. Get the app
 
-From the `v3.0.0-beta.12` prerelease page (assets `RebellDeck-Configurator-*` of the `v3.0.0-beta.25` release (from beta.17 the Tauri build is the app; earlier Tauri previews carried a `-Tauri-` prefix)):
+Download from the [v3.0.0 release](https://github.com/RebellGamesGR/RebellDeck-Firmware-Configurator/releases/tag/v3.0.0)
+(assets `RebellDeck-Configurator-3.0.0-x86_64.deb` / `…-x86_64.AppImage`). The table below was
+recorded on the `3.0.0-beta.25` build; the same steps apply to 3.0.0, and the commands here use the
+3.0.0 file names.
 
 ```
 # .deb (Debian 12 x86_64) — pulls webkit2gtk 4.1 etc. from the archive
-sudo apt install ./RebellDeck-Configurator-3.0.0-beta.25-x86_64.deb
+sudo apt install ./RebellDeck-Configurator-3.0.0-x86_64.deb
 
 # or the AppImage (needs fuse: sudo apt install libfuse2)
-chmod +x RebellDeck-Configurator-3.0.0-beta.25-x86_64.AppImage
-./RebellDeck-Configurator-3.0.0-beta.25-x86_64.AppImage --selftest /tmp/rd-selftest.json
+chmod +x RebellDeck-Configurator-3.0.0-x86_64.AppImage
+./RebellDeck-Configurator-3.0.0-x86_64.AppImage --selftest /tmp/rd-selftest.json
 ```
 
 Runtime packages the .deb should pull: `libwebkit2gtk-4.1-0`, `libgtk-3-0`,

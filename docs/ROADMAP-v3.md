@@ -1,5 +1,9 @@
 # RebellDeck 3.0 — the roadmap
 
+> Status: shipped as **v3.0.0** on 2026-12-20 — Windows and Linux stable, the macOS build marked
+> beta. This document is kept as the plan of record; what actually shipped is in the README and
+> [RELEASE-NOTES.md](RELEASE-NOTES.md).
+
 Version three is about **choosing how the deck reaches OBS, instead of being told**. Today a working
 desk is the configurator, obs-midi-mg and OBS, and the middle one is where nearly every support
 question has come from: the port is held by a plugin, bindings fail silently in its field model, and

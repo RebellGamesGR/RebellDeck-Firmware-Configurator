@@ -389,6 +389,16 @@ dialog gone on the next launch.
   upload (needs BOOTSEL on the deck — would flash the owner's board). Update checks
   (update_state/check/download/install) are still the honest idle stubs.
 
+**GitHub housekeeping + docs pass (2026-12-20, after v3.0.0):** release list trimmed per the
+  owner's "short list" rule — 20 intermediate release pages deleted (`gh release delete -y`, tags
+  kept): v3.0.0-beta.1, .2, .11, .17–.32 and v2.0.0 (superseded as the last milestone by v2.8.2).
+  Kept: **v3.0.0** (Latest, 10 assets), **v3.0.0-beta.12** (Prerelease — the legacy Electron
+  download linked from the README), **v2.8.2** (last 2.x stable). 131 git tags remain. Docs:
+  README release-notes intro + legacy section, RELEASE-NOTES intro/beta-line wording,
+  DEBIAN-LIVE-TABLE §1 rewritten for the 3.0.0 asset names (garbled beta.12/beta.25 sentence
+  fixed), PACKAGING-v4 "Final 3.0.0 bundles" sizes (exe 16.6 MiB, deb 7.1 MiB, AppImage 81.5 MiB,
+  dmg 5.7 MiB, app.tar.gz 5.6 MiB, feed 4,751 B), LIVE-TABLE-v4 + ROADMAP-v3 status notes.
+
 **STABLE RELEASE v3.0.0 (2026-12-20):** owner asked whether 3.0 was ready and decided the macOS
   build stays marked **beta** (not yet tested on Apple hardware). Readiness: app suites 31 PASS,
   Rust tests 16, firmware host + vendor green, CI green, bench flash + hold-to-activate verified
