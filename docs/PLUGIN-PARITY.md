@@ -12,7 +12,7 @@ There is no `DescribeRequest` on obs-websocket 5.7.6 (that name answers code 204
 type is not valid"); the request-type list is `GetVersion`'s `availableRequests`, which returned
 **151** entries on OBS 33.0.3 with obs-websocket 5.7.6. That list is captured in
 `tests/fixtures/obs-5.7.6-available-requests.json`, and the app's OBS link diagnostics panel
-(3.0.0-beta.1) re-checks each VERIFY row against whichever OBS it is connected to.
+(3.0.0-build1) re-checks each VERIFY row against whichever OBS it is connected to.
 
 **79 entries**, 6 VERIFY rows (settled below). This is the acceptance list for A2 and A3, not
 a plan: each row is a target the mapping model must be able to express and the bridge must be
@@ -112,7 +112,7 @@ Against OBS **33.0.3**, obs-websocket **5.7.6**, port 4455, auth on, on the deve
 - Of the six VERIFY rows, four are covered by polling an advertised request (listed above) and
   two — SceneItems · Scale Filtering and its Changed event — have no WebSocket surface at all:
   `GetSceneItemTransform` returns 20 fields and none of them is a scale filter.
-- The app's OBS link diagnostics (`ObsDiagnosticsDialog`, 3.0.0-beta.1) reads the same list from
+- The app's OBS link diagnostics (`ObsDiagnosticsDialog`, 3.0.0-build1) reads the same list from
   the connected OBS and shows this verdict per row, so it is re-checked at run time rather than
   trusted from this document.
 

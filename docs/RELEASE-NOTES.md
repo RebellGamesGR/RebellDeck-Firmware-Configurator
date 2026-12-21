@@ -1,14 +1,13 @@
 # Release notes
 
-Every release of RebellDeck, newest first. The three most recent are also at the bottom of the
+Every release of RebellDeck, newest first. The latest releases are also at the bottom of the
 [README](../README.md); the rest live here so the front page stays readable.
 
 Each entry lists what changed and, where it matters, what a user has to do — re-export a profile,
 reflash a board, or nothing at all.
 
-The releases page keeps three downloads — v3.0.0 (latest), the legacy Electron build at
-v3.0.0-beta.12 and v2.8.2. The intermediate 3.0 beta release pages were removed to keep the list
-short; their notes are all below and their tags remain in git.
+The releases page carries **v3.0.0** (latest) and **v2.8.2**; every other version remains in the
+repository as a git tag.
 
 ---
 
@@ -17,83 +16,115 @@ short; their notes are all below and their tags remain in git.
 The first stable release of 3.0. **Windows and Linux are the tested platforms; the macOS build is
 marked beta** (unsigned, not yet verified on Apple hardware — the About dialog shows a "macOS
 beta" badge there). Assets: `RebellDeck-Configurator-Setup-3.0.0.exe` (+ `.sig`),
-`RebellDeck-Configurator-3.0.0-x86_64.deb` (+ `.sig`), `RebellDeck-Configurator-3.0.0-x86_64.AppImage`
-(+ `.sig`), `RebellDeck-Configurator-3.0.0-aarch64.dmg`, `…-aarch64.app.tar.gz` (+ `.sig`) and
-`tauri-latest.json` (the 7-key feed). Firmware reports **3.0.0** (kFirmwarePatch 0; betas reported
-their beta number — beta.32 reported 3.0.32). Every earlier beta's feed points at 3.0.0 so beta
-installs are offered the stable build.
+`RebellDeck-Configurator-3.0.0-x86_64.deb` (+ `.sig`),
+`RebellDeck-Configurator-3.0.0-x86_64.AppImage` (+ `.sig`),
+`RebellDeck-Configurator-3.0.0-aarch64.dmg`, `…-aarch64.app.tar.gz` (+ `.sig`) and
+`tauri-latest.json` (the update feed). Firmware reports **3.0.0**, and every earlier release's
+update feed points at 3.0.0, so existing installs are offered the stable build.
 
-What 3.0.0 contains: the Tauri app replacing Electron; two transports (obs-midi-mg as in 2.8.2 and
-OBS WebSocket direct, one mapping for both; tray bridge; OBS 28–33 discovery incl. OBS 29's
-global.ini); hold-to-activate delays 0–5 s per keypad key and extra button (firmware-gated, bench
-verified); faders −90…0 dB; signed auto-update with restart (Windows, AppImage, .deb); Electron
-profile import; Linux fixes (AppImage env, private toolchain venv, .deb feed, obs discovery);
-Windows build fix (libdep.a moved out of bfd-plugins); UI track (hash deep links, inline OBS
-diagnostics and outputs, remembered step, preview overlap fix).
+- **The Tauri app replaces Electron.** The Windows installer is 17 MB instead of ~80 MB, MIDI is
+  native, and the tray bridge, the lamps and the WebSocket client run in Rust. The earlier
+  Electron build is retired; first start offers to import its configuration, bindings, transport
+  choice and zoom.
+- **Two transports, one mapping.** obs-midi-mg exactly as in 2.8.2, or direct over OBS's
+  WebSocket server (OBS 28–33, obs-websocket 5.x — discovery reads the settings and password OBS
+  wrote, including OBS 29's `global.ini`, and never writes into OBS's config). A new install is
+  asked which transport it wants; an existing one stays on MIDI. The bridge lives in the system
+  tray.
+- **Hold-to-activate** for every keypad key and extra button, 0–5 whole seconds, compiled into the
+  firmware — give the Streaming and Recording keys a 2–3 second hold and an accidental push can
+  neither start nor stop a broadcast. Works the same through obs-midi-mg and the WebSocket bridge.
+- **Fader volume −90 dB to 0 dB** on both transports (re-export an existing obs-midi-mg profile to
+  pick it up).
+- **Signed auto-update** that checks the feed, downloads only when asked and restarts into the new
+  version on Windows, AppImage and .deb. The feed carries installer-specific entries so a `.deb`
+  install gets the `.deb` (pkexec password prompt) and an AppImage install gets the AppImage.
+- **Linux**: AppImage child processes get a clean environment (the launcher's `PYTHONHOME` used to
+  leak into `python3`); the generator and PlatformIO run in the app's private toolchain venv,
+  created on first use with PlatformIO and jsonschema (Debian needs `python3-venv`); OBS 29.0.2 /
+  obs-websocket 5.1.0 discovery via `global.ini` verified on Debian 12 with auth on.
+- **`--selftest` / `--version`**: the report waits for the first OBS fetch; `--version` prints the
+  build and exits (the selftest needs a display on Linux).
+- **Electron-profile import** exercised against a real profile: the dialog found the configuration
+  and the transport, and importing switched the app to that configuration and transport.
+- **Windows build fix**: `arm-none-eabi-ar.exe - Bad Image` naming `libdep.a` (0xc000012f) — the
+  app moves the PlatformIO toolchain's `libdep.a` aside to `lib/bfd-plugins-disabled/` before a
+  build (nothing is deleted).
+- **UI**: real URLs for each step (`#/obs`, …) and the last step remembered across launches; OBS
+  diagnostics and the both-outputs preview live inline on the OBS page; the Live Hardware Preview
+  board cards no longer overlap the GPIO Pin Usage Overview at 1280×800.
 
-Open in 3.x: deck-as-navigator, rest of the App.tsx split, a broken-build update rollback exercise,
-macOS verification.
+Open in 3.x: deck-as-navigator, rest of the `App.tsx` split, a broken-build update rollback
+exercise, macOS verification.
 
-## What's New in v3.0.0-beta.32
+## What's New in v2.8.2
 
-- **The deck no longer reports a stale firmware version.** After flashing the hold-to-activate
-  build, Check Deck read "firmware 3.0.12" — the version byte in `rebeldeck_identity.h` was still
-  pinned by a test against `configurator/package.json`, which is the frozen Electron beta.12
-  line, so it never moved past 12 however many betas shipped. The test now compares against the
-  shipped app version in `v4/src-tauri/tauri.conf.json` (and checks `Cargo.toml` agrees), and the
-  patch byte follows the beta number: this build's firmware reports **3.0.32**. The hold feature
-  itself was unaffected — the build you flashed worked; only its label was old. Rebuild and flash
-  once from beta.32 to have the deck say 3.0.32.
+Two steps tidied, nothing else touched.
 
-## What's New in v3.0.0-beta.30
+- **The fader calibration sits with the ADC settings.** Min Raw ADC and Max Raw ADC were at the bottom
+  of both fader steps, below the pin grid and the invert section, which put two numbers that describe
+  the ADC as far from the ADC fields as the page allowed. They now follow ADC Resolution directly, in
+  a two-by-two block, with one line saying what the span does — the build maps it onto the full 0 to
+  127 range.
+- **The two boards now use the same words.** The slave step called its ADC field *ADC Bits* and its
+  calibration *Cal Min* and *Cal Max* while the master said *ADC Resolution (bits)*, *Min Raw ADC* and
+  *Max Raw ADC*. Same fields, same names, either board.
 
-- **Windows build fix: `arm-none-eabi-ar.exe - Bad Image` naming `libdep.a` (0xc000012f).** The
-  PlatformIO RP2040 toolchain keeps a static linker plugin (`lib/bfd-plugins/libdep.a`) where the
-  mingw `ar` looks for loadable plugins, and Windows refuses to load it as an image. Before a
-  Windows build runs, the app now moves that file aside to `lib/bfd-plugins-disabled/` (nothing is
-  deleted; it is only needed for LTO archives, which this firmware does not use) and notes it in
-  the Build log. The unit test for the move is in the Rust tests; the build was verified with the
-  toolchain repaired (`pio run -e master` → SUCCESS, UF2 produced).
+**Nothing to flash** — this is the window only.
 
-## What's New in v3.0.0-beta.29 and v3.0.0-beta.28
+## What's New in v2.8.1
 
-- **Hold-to-activate delays (beta.29).** Every keypad key (1–16) and extra button (1–6) takes a
-  hold time in whole seconds, 0–5, in the app (Slave Keypad Matrix / Slave Extra Buttons → Hold to
-  Activate). Held that long, the note is sent and the action fires; released sooner, nothing is
-  sent. Compiled into the firmware (`hold_seconds` → kBoard1KeypadHoldSeconds /
-  kBoard1ButtonHoldSeconds → kButtonHoldMs / kKeypadHoldMs), so both transports behave alike.
-  Generate headers and flash after changing it; 0 (the default) behaves exactly as before.
-- **Faders down to −90 dB (beta.28).** The volume throw on both transports is −90 dB … 0 dB now
-  (was −60 dB); re-export an existing obs-midi-mg profile to pick it up.
+A pass over the window with the app open and the panel inspected, rather than over the code. Four
+things were wrong and none of them showed up in a test.
 
-## What's New in v3.0.0-beta.25 — the 3.0 beta line
+- **Exports saved as junk.** Export, Wiring and OBS wrote their file through the browser's own
+  downloader, which in Electron leaves a UUID with a `.tmp` extension in Downloads — the file is
+  there, complete, and useless. All three now ask where to put the file and write it themselves.
+- **The bottom bar cut off its own buttons.** At an ordinary window width the row — Export,
+  Import, Wiring, OBS, Undo, Redo, Pin Editor, Deck Settings, then Back and Next — ran past the
+  edge of the pane, and Back and Build & Flash were the parts clipped. The row wraps now.
+- **Settings showed numbers instead of names.** The trigger of every dropdown printed its raw
+  value: `0` instead of *Mixer*, `3` instead of *Ripple*. The select now knows what each value is
+  called and shows the name, following the choice.
+- **A stray escape in the architecture cards.** The separator between chip count and board count
+  was written as the text `•` rather than a bullet, and printed exactly that.
 
-The 3.0 betas replace the Electron shell with a Tauri (Rust) one and add OBS over WebSocket next to
-obs-midi-mg, native MIDI, the private firmware toolchain, the signed self-updater and the
-Electron-profile import. Per-beta notes follow below; the fixes and the proof
-from the last round on a real Debian 12 machine:
+**Flash both boards** if you are updating from 2.8.0 — the firmware is unchanged apart from its
+version string, so the app alone is enough for the first three.
 
-- **AppImage: child processes get a clean environment.** The launcher exported `PYTHONHOME` and
-  friends into the mount and the system `python3` died with "Python path configuration:".
-- **Private toolchain holds jsonschema too.** Debian's `python3` has no jsonschema; validation,
-  header generation and PlatformIO all run in the app's venv, created once on first use
-  (Debian needs `python3-venv`).
-- **Linux/macOS updater restarts.** Tauri's install replaces files and returns; the app now
-  restarts into the new version. The feed carries installer-specific entries so a `.deb` install
-  gets the `.deb` (pkexec password prompt) and an AppImage install gets the AppImage.
-- **OBS 29 compatibility.** obs-websocket 5.1.x keeps its settings in `global.ini` under
-  `[OBSWebSocket]`; discovery falls back to it (read-only). Verified against OBS 29.0.2 /
-  obs-websocket 5.1.0 on Debian 12 with auth on.
-- **`--selftest` / `--version`.** The report waits for the first OBS fetch; `--version` prints the
-  build and exits. On Linux the selftest needs a display (GTK).
-- **Electron-profile import exercised on a real profile** made by the Electron 3.0.0-beta.12
-  AppImage: the dialog found the configuration and the transport, and importing switched the
-  app to that configuration and transport.
-- **Live Hardware Preview at 1280×800:** board cards scroll inside themselves; the GPIO Pin Usage
-  Overview no longer overlaps them.
+## What's New in v2.8.0
 
-The beta line ended with **v3.0.0** (2026-12-20); upgrades come through the app's About dialog.
-The Electron build ended at v3.0.0-beta.12, whose release page is kept for that download.
+The four deck profiles are in the app now, and they can be edited from it.
+
+- **Deck settings has a Profiles list**: the four slots, by the names in your configuration, with
+  the one in use marked. Two buttons each: Load, and Save here.
+- **Load** asks the deck for that profile and the dialog refreshes to show what it holds — so
+  editing is: load a profile, change anything above, save it back. The same two steps as the
+  deck's own menu, without walking a menu with a knob.
+- **Save here** writes the values on screen into that slot and makes it the one in use, which is
+  exactly what the deck's Save Preset does.
+
+The settings frame carries the slot and now a command — nothing, save, or load — so the app can
+do both verbs over the same control changes. Thirteen values and a checksum.
+
+**Flash both boards.**
+
+## What's New in v2.7.2
+
+The keypad map page, corrected — four faults the panel showed that the suite could not.
+
+- **Keys can be named.** `slave.keypad.labels` in the configuration: up to sixteen short names,
+  edited in the Keypad step. The page shows the name, else the scene that note selects, else
+  the note itself — because what a key *does* is decided in OBS and the deck can only be told.
+- **A key that is down says so.** The cell fills with the key's active colour and reads DOWN,
+  and a press now asks for a repaint at all — before, nothing asked, so nothing changed.
+- **The selector no longer leaves ghosts.** The cursor ring is drawn outside the cell border and
+  the cell is cleared two pixels wider before it is drawn, so walking the pad no longer paints
+  a museum of rings.
+- **Leaving the page no longer blends into the mixer.** Opening or closing a service page is a
+  change of screen, exactly as changing view is, so the panel is wiped before the mixer draws.
+
+**Flash both boards**, then name your keys in the app and rebuild.
 
 ## What's New in v2.7.1
 

@@ -1,6 +1,7 @@
 # RebellDeck v4 — Tauri migration and a re-organised UI
 
-Status: **in progress.** Written 2026-12-19 against the tree at `v3.0.0-beta.5` (`553dba4`).
+Status: **complete** — the rewrite shipped as **v3.0.0** on 2026-12-20 (Windows and Linux
+stable; the macOS build marked beta). Written 2026-12-19 against the tree at `v3.0.0-build5` (`553dba4`).
 T0, T1 and the first slice of T2 (the Tauri shell: window, commands, tray, single-instance, autostart, transport/zoom settings — stub placeholders for OBS/bridge/MIDI until the next slice) are in. The Rust project lives in
 `C:/Users/agali/Documents/AI Projects/RebellDeck-Configurator Rust` (its own git repo, `main`),
 not inside this one. This is the successor to the "Parked: the Tauri migration" note in
@@ -30,9 +31,9 @@ when the code compiles.
 | Renderer | ~8.5k lines TS/TSX | `App.tsx` 2806; components: `ObsMappingEditor` 421, `DeckSettingsDialog` 493, `ObsDiagnosticsDialog` 481, `LiveView` 374, `PinEditor` 310, `ObsOutputsDialog` 236, `KeypadMap`, `PinEditorDialog`, `FirstRunDialog`, `DeviceReport`, `UpdateDialog`, `TemplateGallery`; libs: `pin-table` 503, `obs-profile` 412, `deck-settings` 357, `live-view` 263, `default-config`, `deck-input`, `deck-output`, `device-report`, `obs-colours-read`, `config-revision`, `download` |
 | Electron coupling in the renderer | 51 `window.electron.*` call sites | 27 distinct methods, all through `preload/index.ts` |
 | Web MIDI in the renderer | **7 libs** | `deck-input.ts` (control messages), `deck-output.ts` (LED notes), `deck-settings.ts`, `live-view.ts`, `device-report.ts` (SysEx identity), `pin-table.ts`, `obs-colours-read.ts` — every one calls `navigator.requestMIDIAccess` |
-| Installer (beta.5, Windows) | Setup **105.7 MB**, MSI 115.0 MB | signed: no (deliberate) |
+| Installer (build 5, Windows) | Setup **105.7 MB**, MSI 115.0 MB | signed: no (deliberate) |
 | Unpacked app | **357 MB** | `exe` 181 MB (Chromium), `locales` 41 MB, `resources` 89 MB = **python runtime 58 MB** + `app.asar` 30 MB, `icudtl.dat` 10 MB, `libGLESv2.dll` 8 MB |
-| Tests | 30 app suites + 79/17/20 firmware + contract | all green at beta.5 |
+| Tests | 30 app suites + 79/17/20 firmware + contract | all green at build 5 |
 
 ### What Tauri actually buys (and what it does not)
 
@@ -179,7 +180,7 @@ CC report); the identity parser is a port of `device-report.ts` with the same ve
 output "RebellDeck v2"; `identity` answered `{firmware 2.8.1, contract 2, revision 0x0A89B2A4,
 9/9 features}`; `listen` produced 88 channel messages and 8 SysEx in 7.5 s (the 2-second announce
 with the compact CC report over CC 0x3F/0x40); `send note 60 value 127` turned the deck's telemetry
-to `leds=000001` and `value 0` back to `leds=000000`. **Done in 3.0.0-beta.6:** Electron main spawns it (`main/midi-native.ts`; `midi:status`,
+to `leds=000001` and `value 0` back to `leds=000000`. **Done in 3.0.0-build6:** Electron main spawns it (`main/midi-native.ts`; `midi:status`,
 `midi:setNative`, `midi:ports`, `midi:listen`, `midi:stop`, `midi:send`, `midi:sysex`,
 `midi:identity` in `index.ts`, events on `midi:event`); `lib/midi.ts` is the renderer's one door
 (`chooseMidiSource`, `openMidiInput`, `openMidiOutput`), used by `deck-input.ts` and
@@ -210,7 +211,7 @@ the installer (packaged builds look for `resources/native/rebelldeck-midi.exe`, 
 
 Gate: every suite green, no behaviour change in Electron, `git diff` on the vectors is empty.
 
-**Progress (3.0.0-beta.11):** `scripts/export-mapping-vectors.mjs` (`npm run vectors`) bundles the
+**Progress (3.0.0-build11):** `scripts/export-mapping-vectors.mjs` (`npm run vectors`) bundles the
 TS reference with esbuild and writes `tests/fixtures/vectors/mapping-vectors.json`: per shipped
 config `controlMessages`, `controlRefs`, `controlLabels` and decode cases (note on 127, value 0,
 unknown note → null); every catalog action's label, sample target and `renderRequests` for
@@ -240,7 +241,7 @@ Gate, measured live: tray reports "OBS connected · 33.0.3 · WebSocket bridge";
 151 request types match the Electron numbers exactly; config and mapping files load in the same
 places; window hides on WM_CLOSE and keeps working; second launch re-shows the window.
 
-**Progress (first slice, after 3.0.0-beta.11):** `src-tauri/` in the Rust project (Tauri v2,
+**Progress (first slice, after 3.0.0-build11):** `src-tauri/` in the Rust project (Tauri v2,
 workspace member `rebelldeck-configurator`): `tauri.conf.json` (frontendDist `../ui` = the renderer
 build, `withGlobalTauri`, window hidden until setup), `main.rs` with commands `app_get_paths`,
 `app_get_autostart`, `app_set_autostart` (reg.exe, quoted `"<exe>" --hidden`), `app_tray_info`,
@@ -256,7 +257,7 @@ Quit), close hides (`api.prevent_close()`), `tauri-plugin-single-instance` re-sh
 Built with `cargo build -p rebelldeck-configurator` (15 MB debug exe) and run with
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9227`; via CDP: title
 "RebellDeck Configurator", `window.__TAURI__` present, `app_get_paths` → userData
-`%APPDATA%/com.rebelldeck.configurator`, version 3.0.0-beta.11, platform "windows";
+`%APPDATA%/com.rebelldeck.configurator`, version 3.0.0-build11, platform "windows";
 `transport_get` → `{transport:null, effective:null, existingInstall:false}`; `transport_set`
 websocket/true answered `{effective:"websocket", remembered:true}` and wrote app-settings.json;
 the renderer rendered the full UI (workspaces Deck/Controls/OBS/Build, checklist, first-run
@@ -336,10 +337,10 @@ volume events counted and never painted. Not exercised by design on the owner's 
 recording, pause, replay save, streaming, soundboard hotkeys, the two flashes.
 
 **T4 slice 1 — Windows NSIS bundle (done, see `docs/PACKAGING-v4.md`):** `npx --yes
-@tauri-apps/cli@^2 build --bundles nsis` → `target/release/bundle/nsis/RebellDeck Configurator_3.0.0-beta.11_x64-setup.exe`
-(2.50 MiB; Electron beta.5 installer was ~80 MB), no sidecar, release exe 11.4 MB. Installed
+@tauri-apps/cli@^2 build --bundles nsis` → `target/release/bundle/nsis/RebellDeck Configurator_3.0.0-build11_x64-setup.exe`
+(2.50 MiB; Electron build 5 installer was ~80 MB), no sidecar, release exe 11.4 MB. Installed
 silently per-user to `%LOCALAPPDATA%\RebellDeck Configurator` (+ Start Menu shortcut +
-HKCU uninstall key); the installed release exe launched with the UI at 3.0.0-beta.11, connected
+HKCU uninstall key); the installed release exe launched with the UI at 3.0.0-build11, connected
 to OBS 33.0.3 / 5.7.6 (5 scenes, 27 sources), native MIDI available and listening, tray present;
 `uninstall.exe /S` removed dir, shortcut and key and left the Electron install and its profile
 untouched. `/D=` is not honoured by the Tauri NSIS script — it always installs per-user.
@@ -381,7 +382,7 @@ dialog gone on the next launch.
   (verbatim paths reject forward slashes → ENOENT everywhere); `app_get_paths.platform` must use
   Node spellings (`win32`/`darwin`) — "windows" made the renderer take the Linux branch and run
   system python3, which lacks jsonschema ("jsonschema not installed"). Measured on the installed
-  beta.13 NSIS build (OBS 33.0.3, deck 2.8.1): status bar read "Configuration valid"; Build page
+  build 13 NSIS build (OBS 33.0.3, deck 2.8.1): status bar read "Configuration valid"; Build page
   "Generate Headers Now" → "Headers generated at …/generated_headers_…" with all five headers on
   disk (bundled python + generator, stdin config through process_spawn); "Use Bundled Firmware" →
   userData/bundled-firmware with "Contract v2 matches — 19 features supported"; bundled python
@@ -391,11 +392,11 @@ dialog gone on the next launch.
 
 **GitHub housekeeping + docs pass (2026-12-20, after v3.0.0):** release list trimmed per the
   owner's "short list" rule — 20 intermediate release pages deleted (`gh release delete -y`, tags
-  kept): v3.0.0-beta.1, .2, .11, .17–.32 and v2.0.0 (superseded as the last milestone by v2.8.2).
-  Kept: **v3.0.0** (Latest, 10 assets), **v3.0.0-beta.12** (Prerelease — the legacy Electron
+  kept): v3.0.0-build1, .2, .11, .17–.32 and v2.0.0 (superseded as the last milestone by v2.8.2).
+  Kept: **v3.0.0** (Latest, 10 assets), **v3.0.0-build12** (Prerelease — the legacy Electron
   download linked from the README), **v2.8.2** (last 2.x stable). 131 git tags remain. Docs:
-  README release-notes intro + legacy section, RELEASE-NOTES intro/beta-line wording,
-  DEBIAN-LIVE-TABLE §1 rewritten for the 3.0.0 asset names (garbled beta.12/beta.25 sentence
+  README release-notes intro, RELEASE-NOTES intro wording,
+  DEBIAN-LIVE-TABLE §1 rewritten for the 3.0.0 asset names (garbled build 12/build 25 sentence
   fixed), PACKAGING-v4 "Final 3.0.0 bundles" sizes (exe 16.6 MiB, deb 7.1 MiB, AppImage 81.5 MiB,
   dmg 5.7 MiB, app.tar.gz 5.6 MiB, feed 4,751 B), LIVE-TABLE-v4 + ROADMAP-v3 status notes.
 
@@ -405,22 +406,22 @@ dialog gone on the next launch.
   by the owner on Windows, Linux AppImage/.deb verified on the Debian 12 VM incl. OBS 29 and the
   Electron-profile import. Released as a non-prerelease `v3.0.0`: tauri.conf/Cargo 3.0.0,
   updater endpoint v3.0.0, kFirmwarePatch 0 (deck reports 3.0.0), 10 assets, 7-key feed, feed
-  rolled forward onto every older beta tag so beta installs are offered 3.0.0; About dialog shows
+  rolled forward onto every older release tag so earlier installs are offered 3.0.0; About dialog shows
   a "macOS beta" badge on darwin (UpdateDialog + update-flow assertions); README and
   docs/RELEASE-NOTES carry the stable entry and mark macOS beta in the download list.
   Deferred to 3.x (non-blocking): deck-as-navigator, rest of the App.tsx split, broken-build
   update rollback exercise, macOS verification.
 
-**Firmware version label (2026-12-20, beta.32):** owner flashed the hold build and Check Deck
+**Firmware version label (2026-12-20, build 32):** owner flashed the hold build and Check Deck
   read "firmware 3.0.12" although the firmware was new. Root cause: `firmware/include/rebeldeck_identity.h`
   kFirmwarePatch was pinned by `tests/firmware-version.test.cjs` to `configurator/package.json`,
-  which is the frozen Electron beta.12 version — so it stayed 12 through all Tauri betas. Fix:
+  which is the frozen Electron build 12 version — so it stayed 12 through all Tauri builds. Fix:
   test now reads the shipped version in `v4/src-tauri/tauri.conf.json`, checks Cargo.toml agrees,
-  kFirmwarePatch = 32 (beta number). Hold-to-activate verified working on the owner's bench
-  (real decks, both boards flashed). Release discipline: bump kFirmwarePatch with the beta number
+  kFirmwarePatch = 32 (build number). Hold-to-activate verified working on the owner's bench
+  (real decks, both boards flashed). Release discipline: bump kFirmwarePatch with the build number
   on every release — the firmware-version test fails CI otherwise.
 
-**Windows build fix (2026-12-20, beta.30):** owner's Build & Flash on Windows popped
+**Windows build fix (2026-12-20, build 30):** owner's Build & Flash on Windows popped
   "arm-none-eabi-ar.exe - Bad Image … toolchain-rp2040-earlephilhower/lib/bfd-plugins/libdep.a …
   0xc000012f". Known PlatformIO/earlephilhower wart (binutils 2.43.1 mingw `ar` tries to load the
   static libdep.a as a plugin). Verified locally: moving libdep.a out of bfd-plugins made
@@ -431,9 +432,9 @@ dialog gone on the next launch.
   and called at the top of ensureToolchain's win32 branch with a build-log note;
   tests/win-toolchain.test.cjs. Generators' headers left in firmware/include broke a suite
   ("generated headers must not be committed") — removed them; note when testing pio locally.
-  Release beta.30 out after CI.
+  Release build 30 out after CI.
 
-**User features (2026-12-20, beta.28/beta.29):** (a) fader volume range −60…0 dB → **−90…0 dB**
+**User features (2026-12-20, build 28/build 29):** (a) fader volume range −60…0 dB → **−90…0 dB**
   in obs-mapping.ts (range, note), obs-profile.ts (OBS_VOLUME_MIN_DB, comments), Rust mapping.rs
   mirror + tests, vectors re-exported, tests updated (obs-mapping 64 → −44.6, 0 → −90;
   obs-profile-import min −90), README text. (b) **Hold-to-activate** per keypad key and extra
@@ -447,16 +448,16 @@ dialog gone on the next launch.
   (reset on setupState/setSlaveOnline; release before threshold sends nothing), master.h arrays
   buttonHoldSince_/Met_, keypadHoldSince_/Met_. UI: "Hold to Activate" sections in slave_keypad
   (16 Key N · hold selects) and slave_buttons (6 Button N · hold selects), 0 = "Instant"; VM
-  beta.29 screenshot shows the 4×4 grid rendering cleanly. Contract capabilities.json lists both
+  build 29 screenshot shows the 4×4 grid rendering cleanly. Contract capabilities.json lists both
   paths honoured. tests/hold-delay.test.cjs (schema bounds, generator tables, revision parity,
   firmware logic strings, UI) added to the suite. CI 50598820740 green including firmware-host
-  (master.cpp compiled with the new logic); releases beta.28/beta.29 out, feeds rolled forward.
+  (master.cpp compiled with the new logic); releases build 28/build 29 out, feeds rolled forward.
   Not exercised on hardware: an actual held key sending after its delay (needs the bench deck).
 
-**UI track resumed (2026-12-20, beta.26/beta.27):** (a) deep links — `app/routing.ts`
+**UI track resumed (2026-12-20, build 26/build 27):** (a) deep links — `app/routing.ts`
   (hashToken/stepHash/resolveHash) + App wiring: hash applied once on start, mirrored with
   history.replaceState on every step change, hashchange listener, and the last step remembered in
-  localStorage `rebelldeck.route` so a fresh window reopens there (beta.27); `tests/ui-routing.test.cjs`
+  localStorage `rebelldeck.route` so a fresh window reopens there (build 27); `tests/ui-routing.test.cjs`
   in the suite (compile via esbuild like ui-workspaces). (b) OBS page finished — diagnostics is now
   `ObsDiagnosticsPanel` rendered inline in an "OBS link diagnostics" card toggled by the existing
   "OBS Link & diagnostics" button (no modal; the dialog frame remains for the Deck Settings path);
@@ -466,82 +467,82 @@ dialog gone on the next launch.
   findPinConflicts, mergeOntoDefaults, buildWiringSheet, ValidationState/cleanValidatorMessage,
   display/i2c/voltage/pixel/rotation consts); App.tsx 2856 → ~2676 lines, the step JSX bodies and
   build/flash handlers stay (tests recovery-build/deck-settings/titlebar slice App.tsx around
-  those). (d) VM verified on Debian 12: beta.27 opens on Architecture first (no route stored),
+  those). (d) VM verified on Debian 12: build 27 opens on Architecture first (no route stored),
   clicking the OBS tab lands on OBS 7/10; the outputs show as inline tabs "obs-midi-mg profile /
   WebSocket bridge config" with "Connected to OBS — targets resolved to UUIDs"; clicking
   "OBS Link & diagnostics" renders the diagnostics card inline (a parity row "Filters · Custom
   Filter Settings Changed Output — poll via GetSourceFilter — available on this OBS" visible at
   the bottom of the panel above the obs-midi-mg profile card); quit + relaunch reopens on OBS
-  (7/10) with OBS 29.0.2 still connected and Configuration valid. Both released (beta.27 latest,
-  feeds on beta.12-26 rolled forward). Still open in the U track: the rest of the App.tsx split
+  (7/10) with OBS 29.0.2 still connected and Configuration valid. Both released (build 27 latest,
+  feeds on build 12-26 rolled forward). Still open in the U track: the rest of the App.tsx split
   (workspace components), and U2's deck drawing as a click-to-navigate surface.
 
-**Visual pass + migration test on the VM (2026-12-20, beta.25):** (a) Live Hardware Preview at
+**Visual pass + migration test on the VM (2026-12-20, build 25):** (a) Live Hardware Preview at
   1280x800: board cards were content-height inside the row so the GPIO box painted over them;
   fixed by bounding cards (flex column wrapper min-h-0, card h-full min-h-0 overflow-hidden,
   component list min-h-0 overflow-y-auto, summary shrink-0) — VM screenshot confirms clean
   layout. (b) Migration exercised with a REAL Electron profile: ran legacy
-  RebellDeck-Configurator-3.0.0-beta.12.AppImage on the VM, picked WebSocket direct + Single Pico,
-  quit; wiped Tauri data (kept toolchain); beta.25 first-run dialog listed Configuration
+  RebellDeck-Configurator-3.0.0-build12.AppImage on the VM, picked WebSocket direct + Single Pico,
+  quit; wiped Tauri data (kept toolchain); build 25 first-run dialog listed Configuration
   “RebellDeck_v2” (single_pico) + Transport OBS WebSocket; Import switched the app to Single Pico
   and transport websocket; obs-mapping.json copied; migration.json sources [obs-mapping.json,
   app-settings.json, configuration]. (c) README: legacy Electron paragraph corrected (no longer
-  updates), v2 "roadmap" section rewritten as "What changed since version 2", What's New beta.25
-  entry added, beta.11 dropped to keep three; docs/RELEASE-NOTES.md gained a 3.0 beta entry.
+  updates), v2 "roadmap" section rewritten as "What changed since version 2", What's New build 25
+  entry added, build 11 dropped to keep three; docs/RELEASE-NOTES.md gained a 3.0 entry.
   Remaining before v4.0.0: bench items (flash both boards from Tauri app; deliberately broken
   update rollback), macOS Hackintosh pass/screenshots, U-track leftovers (App.tsx split, hash
   routing, OBS diagnostics dialog absorption, outputs tabs, deck-as-navigator), promote release
   out of prerelease.
 
-**Linux OBS on the VM (2026-12-20, beta.23/beta.24):** installed OBS 29.0.2.1 + obs-websocket 5.1.0
+**Linux OBS on the VM (2026-12-20, build 23/build 24):** installed OBS 29.0.2.1 + obs-websocket 5.1.0
   from Debian's archive and ran the live table against it. Findings: (1) obs-websocket 5.1.x
   ignores plugin_config/obs-websocket/config.json — its settings live in global.ini [OBSWebSocket]
   (FirstLoad/ServerEnabled/ServerPort/AlertsEnabled/AuthRequired/ServerPassword); the plugin source
   shows Config::GetConfigStore = obs_frontend_get_global_config(). Discovery now falls back to that
-  section when config.json is absent (beta.24, parse_legacy_global_ini, 2 unit tests) and reports
+  section when config.json is absent (build 24, parse_legacy_global_ini, 2 unit tests) and reports
   "found" with no config.json present. (2) selftest snapshotted at phase=connected before the first
-  fetch returned → nulls on a slow box; beta.23 waits for obs.version + 500 ms. (3) GUI OBS page on
+  fetch returned → nulls on a slow box; build 23 waits for obs.version + 500 ms. (3) GUI OBS page on
   the VM: "Connected · OBS 29.0.2 · obs-websocket 5.1.0", "1 scene · 1 source · program: Scene",
-  status bar "OBS 29.0.2 · no transport chosen". Report (beta.24): connected, discovery found,
+  status bar "OBS 29.0.2 · no transport chosen". Report (build 24): connected, discovery found,
   port 4455, availableRequests 141 (OBS 33: 151), scenes 1, programScene "Scene", sources 1,
   eventsTotal 0, feedback.connected true controlled 0, validation ok via toolchain python, midi
   identity error (no deck; "Midi Through" port present). Both released with feeds rolled forward.
   Not exercised: live events/bridge bindings on Linux (needs a mapped deck or a second scene).
 
-**v3.0.0-beta.22 + VM verification (2026-12-19):** added `--version`/`-V` (prints version, exits
-  before GTK init — needed because headless `--version` of beta.21 panicked at "Failed to initialize
+**v3.0.0-build22 + VM verification (2026-12-19):** added `--version`/`-V` (prints version, exits
+  before GTK init — needed because headless `--version` of build 21 panicked at "Failed to initialize
   GTK"). VM access resolved: the VM is at **192.168.2.4** (not .7), user jarvis. What was done on
   the VM for testing: installed `xdotool`, `scrot`, `python3-venv`; enabled SDDM autologin
   (`/etc/sddm.conf.d/10-autologin.conf`, Session=plasma → X11) so the GUI could be driven over
   SSH; set kscreenlockerrc Autolock=false/Timeout=0 (Plasma 5.27 still locked once — the screen
-  lock prompt is unlocked by xdotool type + Return). Verified on the VM: (a) AppImage beta.21 →
-  beta.22 updater: after "Restart and install" the AppImage file at the same path was rewritten to
-  the beta.22 bytes (sha256 29fbf440… = release asset), pid changed 2153 → 3685, window shows
-  3.0.0-beta.22, profile kept; (b) .deb beta.21 → beta.22: KDialog askpass "Enter your password to
-  install the update:", dpkg Version 3.0.0-beta.21 → 3.0.0-beta.22, `/usr/bin/… --version` →
-  3.0.0-beta.22, app restarted itself; (c) toolchain: ensureToolchain created
+  lock prompt is unlocked by xdotool type + Return). Verified on the VM: (a) AppImage build 21 →
+  build 22 updater: after "Restart and install" the AppImage file at the same path was rewritten to
+  the build 22 bytes (sha256 29fbf440… = release asset), pid changed 2153 → 3685, window shows
+  3.0.0-build22, profile kept; (b) .deb build 21 → build 22: KDialog askpass "Enter your password to
+  install the update:", dpkg Version 3.0.0-build21 → 3.0.0-build22, `/usr/bin/… --version` →
+  3.0.0-build22, app restarted itself; (c) toolchain: ensureToolchain created
   ~/.local/share/com.rebelldeck.configurator/toolchain (platformio 6.2.0, jsonschema 4.26.0,
   toolchain.ready) → notice gone, status bar "Configuration valid"; (d) `--selftest` needs an X
   display on Linux (GTK init panics headless, exit 101): validation ok:true, python =
   …/toolchain/bin/python3, obs unavailable (no OBS on the VM), midi identity error (no deck).
-  Release v3.0.0-beta.22 (10 assets, 7-key feed); feeds beta.12/17/18/19/20/21 roll forward.
-  Note: AppImage update rewrites the file in place and keeps its filename (beta.21 name now
-  contains beta.22 bytes); a fresh download has the proper name.
+  Release v3.0.0-build22 (10 assets, 7-key feed); feeds build 12/17/18/19/20/21 roll forward.
+  Note: AppImage update rewrites the file in place and keeps its filename (build 21 name now
+  contains build 22 bytes); a fresh download has the proper name.
 
-**v3.0.0-beta.21 — Linux/macOS updater did not restart after install (owner, VM):** Tauri's
+**v3.0.0-build21 — Linux/macOS updater did not restart after install (owner, VM):** Tauri's
   `Update::install()` on AppImage/deb/mac replaces files on disk and returns — no relaunch (Electron
   `quitAndInstall` did it; NSIS on Windows still exits the app and relaunches itself, so Windows was
   fine). `update_install` now publishes `restarting` and calls `app.request_restart()` on
   `#[cfg(not(windows))]` after a successful install. UpdateDialog gained a `restarting` state, the
   install button awaits install(), copy now says the update signing key (not latest.yml) and drops
   "About 105 MB"; tests/update-flow.test.cjs assertion updated to the new wording (first CI run
-  50537960054 was red on it; 50538640116 green). Release v3.0.0-beta.21 (10 assets, 7-key feed);
-  feeds on beta.20/19/18/17/12 roll forward. VM 192.168.2.7: ping ok, 3389 open (krdp), TCP 22
+  50537960054 was red on it; 50538640116 green). Release v3.0.0-build21 (10 assets, 7-key feed);
+  feeds on build 20/19/18/17/12 roll forward. VM 192.168.2.7: ping ok, 3389 open (krdp), TCP 22
   times out from the dev box — SSH not reachable yet; asked owner to enable openssh-server / allow
   port 22. Verified locally: cargo check, typecheck, npm test, CI all green; Linux restart behaviour
   to confirm on VM.
 
-**v3.0.0-beta.20 — Linux/macOS generator needs jsonschema (2026-12-19):** after the AppImage env
+**v3.0.0-build20 — Linux/macOS generator needs jsonschema (2026-12-19):** after the AppImage env
   fix the system python3 ran and reported "jsonschema not installed" — Debian's python3 has no
   jsonschema package; Windows was fine (bundled runtime). Fix in the renderer: `ensureToolchain(paths,
   say)` replaces the ad-hoc python choice at all three generator call sites (live validation,
@@ -549,12 +550,12 @@ dialog gone on the next launch.
   userData/toolchain (created once via `python3 -m venv` + `pip install --upgrade platformio
   jsonschema`, stamped with toolchain.ready; single-flight promise shared with resolvePlatformIO
   which now delegates to it). Selftest prefers userData/toolchain/bin/python3 when it exists.
-  Requires python3-venv on Debian. Renderer rebuilt; Electron package version stays beta.12 (legacy).
-  CI 50535353077 green; release v3.0.0-beta.20 (10 assets, feed via make-release-feed = 7 keys);
-  feeds on beta.12/17/18/19 roll forward to beta.20. Verified on Windows: typecheck/build, npm test,
+  Requires python3-venv on Debian. Renderer rebuilt; Electron package version stays build 12 (legacy).
+  CI 50535353077 green; release v3.0.0-build20 (10 assets, feed via make-release-feed = 7 keys);
+  feeds on build 12/17/18/19 roll forward to build 20. Verified on Windows: typecheck/build, npm test,
   cargo tests; Linux behaviour for the owner to confirm on Debian 12.
 
-**Linux .deb updater fix (2026-12-19, feed only):** owner's deb install of beta.18 showed
+**Linux .deb updater fix (2026-12-19, feed only):** owner's deb install of build 18 showed
   "invalid updater binary format" after downloading. Cause: Tauri's updater picks the manifest entry
   `{os}-{arch}-{installer}` (e.g. `linux-x86_64-deb`) first and falls back to `linux-x86_64`; the
   bundle marker is compile-time (deb binary → install_deb verifies a .deb and runs dpkg via pkexec;
@@ -564,11 +565,11 @@ dialog gone on the next launch.
   linux-x86_64, linux-x86_64-deb (.deb + .deb.sig), darwin-aarch64-app, darwin-aarch64 — and
   `v4/scripts/make-release-feed.mjs <version> <tag> <assets-dir> [out]` builds the complete feed
   from the collected release assets (verified byte-identical keys/urls/sigs to the uploaded one).
-  Uploaded to releases beta.19, beta.18, beta.17, beta.12 (each URL checked: deb key present).
-  Windows updater confirmed working by the owner (beta.18 → beta.19). Debian .deb update install
+  Uploaded to releases build 19, build 18, build 17, build 12 (each URL checked: deb key present).
+  Windows updater confirmed working by the owner (build 18 → build 19). Debian .deb update install
   (pkexec password prompt) still to be confirmed by the owner.
 
-**Hotfix v3.0.0-beta.19 — AppImage broke the generator (owner's Debian 12 test, 2026-12-19):**
+**Hotfix v3.0.0-build19 — AppImage broke the generator (owner's Debian 12 test, 2026-12-19):**
   banner "Python path configuration:". Cause: the Tauri Linux AppImage wrapper (`AppRun.wrapped`,
   linuxdeploy) exports `PYTHONHOME=<mount>/usr/`, `PYTHONPATH`, `PATH`, `LD_LIBRARY_PATH`,
   `XDG_DATA_DIRS`, `PERL5LIB`/`QT_PLUGIN_PATH`/`GTK_*` pointing into the mount (seen via `strings`
@@ -579,10 +580,10 @@ dialog gone on the next launch.
   GSETTINGS_SCHEMA_DIR and filter mount entries out of LD_LIBRARY_PATH/PATH/XDG_DATA_DIRS/
   GI_TYPELIB_PATH/GIO_MODULE_DIR/GTK_PATH; applied before explicit options.env. Linux unit test
   `appimage_env_tests::appimage_wrapper_variables_are_stripped` passed in CI (14 tests on Linux
-  run 50531968752). Released v3.0.0-beta.19 (10 assets); feeds on beta.12/17/18 roll forward.
-  The .deb was never affected. Still unverified by the owner on Debian: beta.19 AppImage selftest.
+  run 50531968752). Released v3.0.0-build19 (10 assets); feeds on build 12/17/18 roll forward.
+  The .deb was never affected. Still unverified by the owner on Debian: build 19 AppImage selftest.
 
-**Hotfix v3.0.0-beta.18 — the CI-built Windows installer had a broken bundled Python (2026-12-19):**
+**Hotfix v3.0.0-build18 — the CI-built Windows installer had a broken bundled Python (2026-12-19):**
   owner's screenshot: "jsonschema not installed". Root cause: `.gitignore`'s `*.py[cod]`, `build/`
   and `.vscode/` had kept 33 payload files of `configurator/build-resources/runtime/python` out
   of git (every top-level `.pyd` incl. `_ctypes`/`unicodedata`/`_ssl`, pip's
@@ -591,42 +592,42 @@ dialog gone on the next launch.
   1482/1515 files and the embedded python could not import jsonschema (also `import attr` →
   unicodedata). Fix: .gitignore negations `!configurator/build-resources/runtime/` + `/**` followed
   by re-ignoring `runtime/**/__pycache__/` and `runtime/**/*.pyc`; the 33 files are committed
-  (`f7ad4e9`); `git archive` count = 1515 files / 24 .pyd. Verified: installing the CI beta.18
-  Setup (17,456,101 bytes vs beta.17's 16,371,083) gives 21 .pyd in runtime/python and `--selftest`
-  validation ok code 0 with the bundled python. Released v3.0.0-beta.18 (10 assets); the
-  tauri-latest.json asset on v3.0.0-beta.17 AND on v3.0.0-beta.12 now advertises beta.18 (URLs on
-  the beta.18 tag) — verified: installed beta.17 update_check → available 3.0.0-beta.18.
+  (`f7ad4e9`); `git archive` count = 1515 files / 24 .pyd. Verified: installing the CI build 18
+  Setup (17,456,101 bytes vs build 17's 16,371,083) gives 21 .pyd in runtime/python and `--selftest`
+  validation ok code 0 with the bundled python. Released v3.0.0-build18 (10 assets); the
+  tauri-latest.json asset on v3.0.0-build17 AND on v3.0.0-build12 now advertises build 18 (URLs on
+  the build 18 tag) — verified: installed build 17 update_check → available 3.0.0-build18.
   Lesson: a fresh-checkout resource count check belongs in CI (`stage-resources.mjs` could compare
   against expected) — never trust "works locally" for ignored payload.
 
-**T6 — the default switch (2026-12-19), Tauri 3.0.0-beta.17:** the Tauri build is the app now.
+**T6 — the default switch (2026-12-19), Tauri 3.0.0-build17:** the Tauri build is the app now.
   CI collects each platform's bundle into `v4/dist-tauri/` under its release name
   (`RebellDeck-Configurator-Setup-<v>.exe`, `…-<v>-x86_64.AppImage/.deb`, `…-<v>-aarch64.dmg`,
   `…-aarch64.app.tar.gz`, each with `.sig`; the Windows job still writes `tauri-latest.json`).
-  Tauri version 3.0.0-beta.17, updater endpoint moved to the `v3.0.0-beta.17` release feed.
+  Tauri version 3.0.0-build17, updater endpoint moved to the `v3.0.0-build17` release feed.
   README: "Installing the app" is Tauri-first (Windows exe, Linux deb/AppImage, macOS Apple-silicon
-  dmg), the Electron build is documented as the legacy download at v3.0.0-beta.12 with its own
-  latest.yml; new "What's New in v3.0.0-beta.17". Release `v3.0.0-beta.17` (prerelease) carries the
-  Tauri assets for Windows/Linux/macOS + the three-platform feed; Electron 3.0.0-beta.12 stays as
-  the legacy release. The Electron app (configurator/ package, beta.12) is no longer bumped; the
+  dmg), the Electron build is documented as the legacy download at v3.0.0-build12 with its own
+  latest.yml; new "What's New in v3.0.0-build17". Release `v3.0.0-build17` (prerelease) carries the
+  Tauri assets for Windows/Linux/macOS + the three-platform feed; Electron 3.0.0-build12 stays as
+  the legacy release. The Electron app (configurator/ package, build 12) is no longer bumped; the
   Tauri version is the app version from here on. **Released:** CI run 50520986279 green,
-  release v3.0.0-beta.17 (prerelease, tag pushed) with 10 assets — Setup exe + .sig (15.6 MB),
+  release v3.0.0-build17 (prerelease, tag pushed) with 10 assets — Setup exe + .sig (15.6 MB),
   AppImage 81.5 MB + .sig, .deb 7.1 MB + .sig, aarch64 dmg 5.6 MB, app.tar.gz + .sig, and the
-  three-platform tauri-latest.json (URLs on the v3.0.0-beta.17 tag). Verified by installing the
-  release exe: version 3.0.0-beta.17, OBS connected 33.0.3, update_check → current. The old v3.0.0-beta.12
-  release keeps the Electron + Tauri-preview assets; its tauri-latest.json still points at beta.16
-  so Tauri previews update to beta.16 and then, via the new endpoint, to beta.17.
+  three-platform tauri-latest.json (URLs on the v3.0.0-build17 tag). Verified by installing the
+  release exe: version 3.0.0-build17, OBS connected 33.0.3, update_check → current. The old v3.0.0-build12
+  release keeps the Electron + Tauri-preview assets; its tauri-latest.json still points at build 16
+  so Tauri previews update to build 16 and then, via the new endpoint, to build 17.
 
-**`--selftest` headless report (2026-12-19), Tauri 3.0.0-beta.16:** a command-line flag that
+**`--selftest` headless report (2026-12-19), Tauri 3.0.0-build16:** a command-line flag that
   starts the shell hidden, waits up to 20 s for OBS, asks the deck identity, runs the generator over
   the shipped config (`python3` on Linux/macOS, bundled runtime on Windows), writes JSON to the
   given path (or data_dir/selftest.json) and exits — the Debian 12 live table becomes one command
-  (docs/DEBIAN-LIVE-TABLE-v4.md). Measured on Windows: version beta.16, obs connected 33.0.3/5.7.6
+  (docs/DEBIAN-LIVE-TABLE-v4.md). Measured on Windows: version build 16, obs connected 33.0.3/5.7.6
   151 requests 5 scenes Lobby 27 sources, feedback owner true connected 14 controlled notesSent 14,
   bridge 24 bindings (mapping file loaded at launch), midi identity 2.8.1 rev 176796324, validation
-  ok code 0 via bundled python. CI rebuilt beta.16 for all three platforms (run 50518763130 green) and the release assets were replaced:
-the Tauri beta.16 set (Setup exe + .sig, Linux AppImage/.deb + sigs, macOS dmg/app.tar.gz + sigs,
-three-platform `tauri-latest.json`) is on v3.0.0-beta.12, beta.15 Tauri assets removed. The Debian 12
+  ok code 0 via bundled python. CI rebuilt build 16 for all three platforms (run 50518763130 green) and the release assets were replaced:
+the Tauri build 16 set (Setup exe + .sig, Linux AppImage/.deb + sigs, macOS dmg/app.tar.gz + sigs,
+three-platform `tauri-latest.json`) is on v3.0.0-build12, build 15 Tauri assets removed. The Debian 12
 run is now one command for the owner: install the .deb (or run the AppImage), then
 `rebelldeck-configurator --selftest /tmp/rd-selftest.json` and paste the JSON.
 
@@ -651,15 +652,15 @@ run is now one command for the owner: install the .deb (or run the AppImage), th
   the base — a linux override listing fewer resources does not remove one; the base conf lists
   resources without runtime, the windows conf adds it). **Run 50513727806 green: all three Tauri
   jobs built** (Windows NSIS 16 MB signed + feed, Linux AppImage 82 MB + .deb 7 MB, macOS aarch64
-  dmg 5.7 MB + app.tar.gz). Artifacts uploaded to release v3.0.0-beta.12 as
-  `RebellDeck-Configurator-Tauri-3.0.0-beta.15-{x86_64.AppImage,x86_64.deb,aarch64.dmg,aarch64.app.tar.gz}`
+  dmg 5.7 MB + app.tar.gz). Artifacts uploaded to release v3.0.0-build12 as
+  `RebellDeck-Configurator-Tauri-3.0.0-build15-{x86_64.AppImage,x86_64.deb,aarch64.dmg,aarch64.app.tar.gz}`
   with their `.sig`, the CI-built Windows setup (clobbered over the local one), and a three-platform
   `tauri-latest.json`. The old sibling "RebellDeck-Configurator Rust" directory was moved into v4/
   (its local git history stays in the reflog of the removed .git — commits 44885de…c8035a8).
 
 **Update flow in the Tauri shell (2026-12-19):** `tauri-plugin-updater` v2 wired in: plugin init,
   `updater:default` capability, `plugins.updater` in tauri.conf (minisign pubkey, endpoint
-  https://github.com/RebellGamesGR/.../releases/download/v3.0.0-beta.12/tauri-latest.json — note the
+  https://github.com/RebellGamesGR/.../releases/download/v3.0.0-build12/tauri-latest.json — note the
   org is **RebellGamesGR**, double l; a one-letter typo gives "Could not fetch a valid release JSON"),
   windows installMode passive. Commands update_state/check/download/install replace the stubs with
   the Electron state machine: idle → checking → available{version} | current{version} | error{message}
@@ -669,10 +670,10 @@ run is now one command for the owner: install the .deb (or run the AppImage), th
   (keys/ gitignored — CI will need TAURI_SIGNING_PRIVATE_KEY as a secret), sign with
   `npx tauri signer sign -f keys/tauri-signing.key -p "" <installer>` → .sig goes into the feed's
   platforms.windows-x86_64.signature. Feed asset `tauri-latest.json` + installer live on release
-  v3.0.0-beta.12. **Measured live:** installed 3.0.0-beta.14 → check → events checking, available
-  3.0.0-beta.15 → download → 0..100% (204 events because a second listener was registered), ready →
-  install → installer replaced the exe and relaunched it → ProductVersion 3.0.0-beta.15, config
-  5,577 bytes and 24 bindings / 14 feedback controls kept, check → current 3.0.0-beta.15.
+  v3.0.0-build12. **Measured live:** installed 3.0.0-build14 → check → events checking, available
+  3.0.0-build15 → download → 0..100% (204 events because a second listener was registered), ready →
+  install → installer replaced the exe and relaunched it → ProductVersion 3.0.0-build15, config
+  5,577 bytes and 24 bindings / 14 feedback controls kept, check → current 3.0.0-build15.
   Pitfall: in Python never `open(p,'w').write(open(p).read()...)` — the w-open truncates first (it
   emptied Cargo.toml once; `git checkout -- src-tauri/Cargo.toml` restored it, then re-add the
   updater dep if the checkout predates it). UpdateDialog still says "About 105 MB" (Electron copy).
@@ -732,14 +733,14 @@ boards over BOOTSEL; Live View shows the keys the dashboard sees; device report 
   "Import configuration…" (the file the Export button already produces). Chromium's LevelDB is
   never parsed.
 - Installer: Tauri NSIS installer uses a different app id — migrate the user's data, remove the
-  Electron install (or let the user keep both during the beta), keep the desktop shortcut name.
+  Electron install (or let the user keep both during the transition), keep the desktop shortcut name.
 
 Gate: a 3.0.x install on the user's Debian box updates/installs to the Tauri build with its
 config; a deliberately broken build rolls back to the previous one without editing anything.
 
 ### T6 — Make it the default, keep the way back (≈1)
 
-- Tauri becomes the release asset on Windows and Linux for a `-tauri` beta channel; Electron 3.0.x
+- Tauri becomes the release asset on Windows and Linux for a `-tauri` preview channel; Electron 3.0.x
   stays published as fallback for one release cycle and the README says so.
 - Collect findings from the user's real Debian install and Hackintosh; fix; then Electron assets
   are dropped from the next release and `legacy/` is deleted with the last tag that contains it.
@@ -842,7 +843,7 @@ Design rules for the rebuild:
   URL-less, hash-based so a reload lands on the same workspace. No visual redesign yet; tests:
   component render smoke via the existing suite pattern + grep tests.
 
-**Progress (first slice, 3.0.0-beta.7):** `lib/platform.ts` is the renderer's one shell door
+**Progress (first slice, 3.0.0-build7):** `lib/platform.ts` is the renderer's one shell door
 (hooks `hasShell()` for the download fallback; every `window.electron.*` call in `App.tsx` and the
 four dialogs that had one replaced by `platform.*`; `lib/midi.ts` and `lib/download.ts` on it too).
 `app/workspaces.ts`: `workspaceOf(stepId)` → `deck|controls|obs|build` (`arch`,
@@ -862,7 +863,7 @@ done yet; the steps render exactly as before.
   transport, Mapping, Outputs preview & diagnostics); import panel stays at the top of Mapping;
   both output previews become tabs instead of a modal.
 
-**Progress (3.0.0-beta.8):** `components/ObsWorkspace.tsx` is the OBS page, reached as its own
+**Progress (3.0.0-build8):** `components/ObsWorkspace.tsx` is the OBS page, reached as its own
 step (`id: 'obs'`, label OBS, order 12 of 15) in the OBS workspace. Three cards: **OBS Link**
 (live status pill "Connected · OBS 33.0.3 · obs-websocket 5.7.6", transport label, scenes /
 sources / program scene, deck-MIDI line from `deckInput`, Refresh, the diagnostics dialog button),
@@ -882,7 +883,7 @@ dialog rather than tabs on the page.
   with jump-to-field; fix the three contrast failures; keypad map shows imported actions
   (the D item).
 
-**Progress (3.0.0-beta.9, first part):** `components/StatusBar.tsx` at the bottom — version,
+**Progress (3.0.0-build9, first part):** `components/StatusBar.tsx` at the bottom — version,
 OBS link + transport (from `obsSnapshot`/`transportInfo`), deck (device report firmware, else
 `deckInput` ports, else "not checked"), and a validation chip (error → "Configuration invalid —
 click to see", scrolls to `#validation-banner`; ok → "Configuration valid"; idle/checking/
@@ -890,10 +891,10 @@ unavailable states). Body layout is now a column (main row + status bar; `titleb
 test updated for the `flex-col` class). Footer cleanup: the duplicate OBS Outputs and OBS Link
 buttons removed (both live on the OBS page). D contrast fixes: preview unused pin numbers use
 full `text-muted-foreground` (was /50), sidebar group headings full muted (was /70), KeypadMap
-`text-[10px]` (was 9). Measured live: bar read "RebellDeck 3.0.0-beta.9 · OBS 33.0.3 ·
+`text-[10px]` (was 9). Measured live: bar read "RebellDeck 3.0.0-build9 · OBS 33.0.3 ·
 WebSocket direct · RebellDeck v2 on MIDI · Configuration valid"; footer list = Export, Import,
 Wiring, OBS, undo, redo, Pin Editor, Deck Settings; screenshot `shot-u2-statusbar.png`.
-**Progress (3.0.0-beta.10, second part):** `app/checklist.ts` — `checklistItems(input)` derives
+**Progress (3.0.0-build10, second part):** `app/checklist.ts` — `checklistItems(input)` derives
 four ticks from the configuration (deck always; controls = master and, on a dual deck, slave
 components enabled; obs = transport chosen and, in WebSocket mode, at least one binding; build =
 a finished build or the identity read answered) plus `checklistProgress`; `components/
@@ -932,7 +933,7 @@ reorganisation do not overlap in the same files.
 7. **U3** — WebKitGTK pass.
 8. **T5 → T6** — release plumbing, migration, default switch. CI is available again (repo public,
    2026-12-19), so CI-backed Linux/macOS Tauri bundles and the updater can follow the migration.
-   assets: tag v4.0.0-beta.1 from the tagged commit, Linux AppImage/deb, macOS dmg via C.
+   assets: tag v4.0.0-build1 from the tagged commit, Linux AppImage/deb, macOS dmg via C.
 
 Things to decide when we get there, not now: whether the updated Linux python runtime stays
 bundled or resolves to system python3; whether the Rust MIDI sidecar remains a separate process

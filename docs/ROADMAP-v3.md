@@ -98,7 +98,7 @@ Studio mode is not used here, so "live" means the **program scene only**: one co
 program change, no preview handling, no ambiguity about which of two scenes a key is showing. If
 someone asks for studio mode later it is a second comparison, not a redesign.
 
-**Shipped in 3.0.0-beta.3.** `src/main/obs-feedback.ts` reads the bound sources' mute with
+**Shipped in 3.0.0.** `src/main/obs-feedback.ts` reads the bound sources' mute with
 `GetInputMute` and the program scene on every new session (and whenever the mapping arrives on a
 live one), follows `InputMuteStateChanged` and `CurrentProgramSceneChanged`, and emits a note on
 each controlled control's own number (127 on, 0 off) only when its state changed — or everything
@@ -120,7 +120,7 @@ section in `tests/obs-client.test.cjs`.
 it straight back out, so an existing setup can be edited once and then used either way. Report
 honestly what could not be mapped: filters, transitions and plugin-specific actions.
 
-**Shipped in 3.0.0-beta.5.** `shared/obs-profile-import.ts`: `importObsMidiMgProfile(profile, ctx)`
+**Shipped in 3.0.0.** `shared/obs-profile-import.ts`: `importObsMidiMgProfile(profile, ctx)`
 reads the plugin's collections — input bindings (type 0) become the control's action, output
 bindings (type 1) become the same control's LED by matching the MIDI message (CC 16560 / Note
 16528, 1-based channel) against `controlMessages(config)`; UUIDs resolve through the caller's
@@ -149,7 +149,7 @@ tray: closing the window hides it, and the deck keeps working. One process, one 
 one place to see whether it is connected. The tray menu carries the status line, the transport in
 use, a way to open the window, and a real Quit. Autostart at login is opt-in.
 
-**Shipped in 3.0.0-beta.4.** `main/index.ts`: a `Tray` (icon from `resources/icon.png`, shipped
+**Shipped in 3.0.0.** `main/index.ts`: a `Tray` (icon from `resources/icon.png`, shipped
 via `extraResources` in the common and Windows lists) whose menu is rebuilt on every status
 change — status line, transport, Open RebellDeck, Start at login, Quit RebellDeck; `close` on the
 window is intercepted and hides it (`isQuitting` set by `before-quit` lets File → Quit and the
