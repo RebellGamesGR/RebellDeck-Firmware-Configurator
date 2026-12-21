@@ -400,6 +400,26 @@ dialog gone on the next launch.
   fixed), PACKAGING-v4 "Final 3.0.0 bundles" sizes (exe 16.6 MiB, deb 7.1 MiB, AppImage 81.5 MiB,
   dmg 5.7 MiB, app.tar.gz 5.6 MiB, feed 4,751 B), LIVE-TABLE-v4 + ROADMAP-v3 status notes.
 
+**Keypad action blink + hold keypad-only (2026-12-20, v3.1.0):** owner asked for a last v3 feature:
+per-keypad-key blink of the action colour while the action is active — 0 solid active, 0.5 = two
+blinks a second (250 ms half period), 1 = one a second (500 ms) — and to remove the hold delay
+from the extra buttons (hold and blink keypad-only). Implemented: schema `keypad.blink_seconds`
+(enum 0/0.5/1, maxItems 16) and buttons `hold_seconds` removed; generator `keypad_blink_seconds`
+(quantised 0/0.5/1), emits `kBoard{0,1}KeypadBlinkHalfMs[16]` (0/250/500 ms), no button hold
+table; revision parts `keypad_hold` (keypad only) + `keypad_blink` (only when non-zero; app and
+generator agree, shipped revision 0x5D6D3595 unchanged); config header `kKeypadBlinkHalfMs[16]`,
+`kButtonHoldMs[6]` and button hold state gone from master.{cpp,h} (buttons syncNote directly);
+slave.cpp ObsStatus draws blink (active/base alternating on millis(), `halfMs == 0` solid, inactive
+key base colour); default-config/exported defaults carry `blink_seconds` zeros and no buttons
+hold; `dropRetiredButtonHold` in app/model.ts strips a saved `slave.buttons.hold_seconds` on load
+(autosave + mergeOntoDefaults) since the schema rejects it; App.tsx "Blink on Active" section (16
+selects, select values "0"/"0.5"/"1", testids keypad-blink-N), buttons hold section removed;
+capabilities.json `slave.keypad.blink_seconds` replaces `slave.buttons.hold_seconds`; tests:
+hold-delay rewritten keypad-only, new keypad-blink test (32 suites). Verified: npm test exit 0 32
+PASS, typecheck clean, renderer build, `pio run -e slave` and `-e master` SUCCESS with the new
+code. Firmware version 3.1.0 (kFirmwareMajor 3, kFirmwareMinor 1, patch 0). Not hardware-tested
+(needs a flash). Release v3.1.0 stable after CI; feed rolled to v3.0.0.
+
 **STABLE RELEASE v3.0.0 (2026-12-20):** owner asked whether 3.0 was ready and decided the macOS
   build stays marked **beta** (not yet tested on Apple hardware). Readiness: app suites 31 PASS,
   Rust tests 16, firmware host + vendor green, CI green, bench flash + hold-to-activate verified

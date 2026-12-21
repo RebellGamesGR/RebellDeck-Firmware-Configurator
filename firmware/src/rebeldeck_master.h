@@ -197,8 +197,6 @@ private:
 	bool suppressedKeypad_[16] = {false};
 	bool pendingButtonOff_[6] = {false};
 	bool pendingKeypadOff_[16] = {false};
-	uint32_t buttonHoldSince_[6] = {0};
-	bool buttonHoldMet_[6] = {false};
 	uint32_t keypadHoldSince_[16] = {0};
 	bool keypadHoldMet_[16] = {false};
 	bool menuOpen_ = false;

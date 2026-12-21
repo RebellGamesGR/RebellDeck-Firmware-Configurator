@@ -1121,6 +1121,15 @@
             "maximum": 5
           },
           "description": "Per-key hold-to-activate delay in whole seconds (0-5), row-major like key_notes. A key only counts - its MIDI note is sent - once it has been held this long; 0 or omitted is immediate, and a key released before its hold time sends nothing at all."
+        },
+        "blink_seconds": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "number",
+            "enum": [0, 0.5, 1]
+          },
+          "description": "Per-key action-colour blink in the OBS keypad lighting (the mode that shows base and active colours), row-major like key_notes. 0 = no blink, a solid active colour; 0.5 = blink twice a second (alternate between active and base every 250 ms); 1 = blink once a second (every 500 ms). While the action is active the key alternates active, base, active...; when the action is no longer active the blink stops and the key shows the base colour. Lives in the firmware: generate headers and flash to apply."
         }
       }
     },
@@ -1149,16 +1158,6 @@
             "maximum": 29
           },
           "maxItems": 16
-        },
-        "hold_seconds": {
-          "type": "array",
-          "maxItems": 6,
-          "items": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 5
-          },
-          "description": "Per-button hold-to-activate delay in whole seconds (0-5). A button only counts - its MIDI note is sent - once it has been held this long; 0 or omitted is immediate, and a button released before its hold time sends nothing at all."
         }
       }
     }

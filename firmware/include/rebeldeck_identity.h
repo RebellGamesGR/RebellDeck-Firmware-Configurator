@@ -39,7 +39,7 @@ inline constexpr uint8_t kCommandReply = 0x02;
 // cannot drift: bump this byte with the app version on every release. A beta reports its beta
 // number (3.0.29 for v3.0.0-beta.29); the 3.0.0 release reports 3.0.0 (patch 0).
 inline constexpr uint8_t kFirmwareMajor = 3;
-inline constexpr uint8_t kFirmwareMinor = 0;
+inline constexpr uint8_t kFirmwareMinor = 1;
 inline constexpr uint8_t kFirmwarePatch = 0;
 
 // Manufacturer, vendor, command, version (3), contract, revision (4), flags (2).

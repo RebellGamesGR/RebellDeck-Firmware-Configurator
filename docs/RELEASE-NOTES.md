@@ -11,6 +11,26 @@ repository as a git tag.
 
 ---
 
+## v3.1.0 — stable (2026-12-20)
+
+Two changes to the keypad, both compiled into the firmware — **generate headers and flash the
+boards again** after updating. The deck reports firmware **3.1.0**. Assets and platforms as in
+3.0.0: Windows and Linux installers (AppImage, .deb), the macOS `.dmg` still marked beta, signed
+update feed rolled forward on the 3.0.0 release so existing installs are offered 3.1.0.
+
+- **Action-colour blink on the keypad (new).** Each keypad key takes a blink time under
+  **Slave Keypad Matrix Config → Blink on Active** (`slave.keypad.blink_seconds`, 16 values):
+  0 = no blink (solid active colour, as before), 0.5 = twice a second, 1 = once a second. While a
+  key's action is active its pixel alternates between the active colour and the base colour
+  (every 250 ms for 0.5 s, every 500 ms for 1 s); when the action goes inactive the blink stops
+  and the key shows the base colour. It runs on the slave board that draws the pixels, so it is
+  identical through obs-midi-mg and the WebSocket bridge. Existing configurations (all zeros)
+  keep their revision; a blink time adds a `keypad_blink` part.
+- **Hold-to-activate is keypad-only now.** The delay on the six extra buttons is removed —
+  buttons act at once again. `slave.buttons.hold_seconds` is gone from the schema and the app;
+  a configuration saved with a button hold still loads (the field is dropped on load). The keypad
+  hold is unchanged.
+
 ## v3.0.0 — stable (2026-12-20)
 
 The first stable release of 3.0. **Windows and Linux are the tested platforms; the macOS build is

@@ -278,14 +278,17 @@ def config_revision(config: dict) -> int:
     # EEPROM.
     parts.append("keypad_notes:" + ",".join(str(note) for note in keypad_note_map(config)))
     parts.append("keypad_leds:" + ",".join(str(pixel) for pixel in keypad_led_map(config)))
-    # Hold-to-activate delays change what the deck sends, so a change has to bump the
-    # revision. Appended only when one is set (like fader_invert below): an all-zero part
-    # would change the revision of every existing configuration.
+    # Hold-to-activate delays on the keypad change what the deck sends, so a change has to
+    # bump the revision. Appended only when one is set (like fader_invert below): an
+    # all-zero part would change the revision of every existing configuration.
     keypad_hold = keypad_hold_seconds(config)
-    button_hold = button_hold_seconds(config)
-    if any(keypad_hold) or any(button_hold):
+    if any(keypad_hold):
         parts.append("keypad_hold:" + ",".join(str(seconds) for seconds in keypad_hold))
-        parts.append("button_hold:" + ",".join(str(seconds) for seconds in button_hold))
+    # Action-colour blink times (slave.keypad.blink_seconds) change what the keypad shows,
+    # so they are part of the revision too - appended only when one is set.
+    keypad_blink = keypad_blink_seconds(config)
+    if any(keypad_blink):
+        parts.append("keypad_blink:" + ",".join(_fmt_blink(seconds) for seconds in keypad_blink))
     # The pin table is seeded into EEPROM the same way the MIDI maps are, so it has to
     # be part of the revision: without it, reflashing a board with rewired pins left the
     # old table in place and the firmware kept driving pins that no longer existed.
@@ -342,7 +345,7 @@ MAX_HOLD_SECONDS = 5
 
 
 def _hold_seconds(values, count: int) -> list:
-    """Per-control hold-to-activate delay in whole seconds (0..5); missing entries are 0."""
+    """Per-key hold-to-activate delay in whole seconds (0..5); missing entries are 0."""
     out = []
     for index in range(count):
         raw = values[index] if isinstance(values, list) and index < len(values) else 0
@@ -360,10 +363,34 @@ def keypad_hold_seconds(config: dict, count: int = 16) -> list:
     return _hold_seconds(keypad.get("hold_seconds") or [], count)
 
 
-def button_hold_seconds(config: dict, count: int = 6) -> list:
-    """Per-button hold-to-activate delay: slave.buttons.hold_seconds, whole seconds 0..5."""
-    buttons = (config.get("slave") or {}).get("buttons") or {}
-    return _hold_seconds(buttons.get("hold_seconds") or [], count)
+def _blink_seconds(values, count: int = 16) -> list:
+    """Per-key action-colour blink time in seconds: 0, 0.5 or 1; missing entries are 0.
+    Values between the steps snap to the nearest one (boundaries at 0.25 and 0.75)."""
+    out = []
+    for index in range(count):
+        raw = values[index] if isinstance(values, list) and index < len(values) else 0
+        try:
+            seconds = float(raw)
+        except (TypeError, ValueError):
+            seconds = 0.0
+        if seconds >= 0.75:
+            out.append(1.0)
+        elif seconds >= 0.25:
+            out.append(0.5)
+        else:
+            out.append(0.0)
+    return out
+
+
+def keypad_blink_seconds(config: dict, count: int = 16) -> list:
+    """Per-key action-colour blink time: slave.keypad.blink_seconds (0, 0.5, 1)."""
+    keypad = (config.get("slave") or {}).get("keypad") or {}
+    return _blink_seconds(keypad.get("blink_seconds") or [], count)
+
+
+def _fmt_blink(seconds: float) -> str:
+    """The text both sides use for a blink value: '0', '0.5' or '1'."""
+    return "%g" % seconds
 
 
 def keypad_led_map(config: dict, count: int = 16) -> list:
@@ -639,6 +666,11 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     # Hold-to-activate delay per key (whole seconds): the firmware multiplies by 1000.
     keypad_hold = _hold_seconds(keypad.get("hold_seconds") or [], 16) if kp_on else _hold_seconds([], 16)
     lines.append(f"constexpr uint8_t kBoard{board_idx}KeypadHoldSeconds[16] = {{{_fmt_list(keypad_hold)}}};")
+    # Action-colour blink half-periods in milliseconds per key: 0 = no blink (solid active
+    # colour), 250 ms = 0.5 s cycle (two blinks a second), 500 ms = 1 s cycle (one a second).
+    blink = _blink_seconds(keypad.get("blink_seconds") or [], 16) if kp_on else _blink_seconds([], 16)
+    blink_half_ms = [int(round(seconds * 500)) for seconds in blink]
+    lines.append(f"constexpr uint16_t kBoard{board_idx}KeypadBlinkHalfMs[16] = {{{_fmt_list(blink_half_ms)}}};")
     # Short names for the keypad map page. The deck cannot know what a key does - that
     # meaning lives in the OBS plugin - so the configuration says it.
     labels = keypad_labels(config)
@@ -659,8 +691,6 @@ def generate_board_header(config: dict, board_idx: int, board_config: dict) -> s
     lines.append("// Buttons")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonCount = {btn_count};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonPins[{btn_size}] = {{{_fmt_list(btn_pins)}}};")
-    button_hold = _hold_seconds(buttons.get("hold_seconds") or [], 6) if btn_on else _hold_seconds([], 6)
-    lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonHoldSeconds[6] = {{{_fmt_list(button_hold)}}};")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonType = 0;  // 0 = momentary")
     lines.append(f"constexpr uint8_t kBoard{board_idx}ButtonDebounce = 10;")
     lines.append(f"constexpr bool kBoard{board_idx}ButtonPullup = {'true' if (btn_on and config.get('pullup_global', {}).get('enabled', True)) else 'false'};")

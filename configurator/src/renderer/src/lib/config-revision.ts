@@ -90,14 +90,22 @@ function holdSeconds(values: any, count: number): number[] {
   return out
 }
 
-/** Per-key hold-to-activate delay in whole seconds (slave.keypad.hold_seconds). */
+/** Per-key hold-to-activate delay in whole seconds (slave.keypad.hold_seconds). Keypad only. */
 export function keypadHoldSeconds(config: any, count = 16): number[] {
   return holdSeconds(config?.slave?.keypad?.hold_seconds, count)
 }
 
-/** Per-button hold-to-activate delay in whole seconds (slave.buttons.hold_seconds). */
-export function buttonHoldSeconds(config: any, count = 6): number[] {
-  return holdSeconds(config?.slave?.buttons?.hold_seconds, count)
+/** Per-key action-colour blink in seconds (slave.keypad.blink_seconds): 0, 0.5 or 1,
+ *  snapping to the nearest step exactly as generator/cli.py does. */
+export function keypadBlinkSeconds(config: any, count = 16): number[] {
+  const list: any[] = Array.isArray(config?.slave?.keypad?.blink_seconds) ? config.slave.keypad.blink_seconds : []
+  const out: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    const raw = index < list.length ? Number(list[index]) : 0
+    const seconds = Number.isFinite(raw) ? raw : 0
+    out.push(seconds >= 0.75 ? 1 : seconds >= 0.25 ? 0.5 : 0)
+  }
+  return out
 }
 
 /** Pad a pin list the way the generator does: 255 means "not fitted". */
@@ -196,15 +204,19 @@ export function configRevision(config: any): number {
   parts.push('keypad_notes:' + keypadNoteMap(config).join(','))
   parts.push('keypad_leds:' + keypadLedMap(config).join(','))
 
-  // Hold-to-activate delays change what the deck sends, so they are part of the revision
-  // too - appended only when one is set, like fader_invert: an all-zero part would change
-  // the revision of every existing configuration. (Same position as generator/cli.py: right
-  // after the keypad maps, before the pin table.)
+  // Hold-to-activate delays on the keypad change what the deck sends, so they are part of
+  // the revision too - appended only when one is set, like fader_invert: an all-zero part
+  // would change the revision of every existing configuration. (Same position as
+  // generator/cli.py: right after the keypad maps, before the pin table.)
   const keypadHold = keypadHoldSeconds(config)
-  const buttonHold = buttonHoldSeconds(config)
-  if (keypadHold.some((seconds) => seconds > 0) || buttonHold.some((seconds) => seconds > 0)) {
+  if (keypadHold.some((seconds) => seconds > 0)) {
     parts.push('keypad_hold:' + keypadHold.join(','))
-    parts.push('button_hold:' + buttonHold.join(','))
+  }
+  // Action-colour blink times change what the keypad shows, so they are part of the
+  // revision too, appended only when one is set. Same position as generator/cli.py.
+  const keypadBlink = keypadBlinkSeconds(config)
+  if (keypadBlink.some((seconds) => seconds > 0)) {
+    parts.push('keypad_blink:' + keypadBlink.map((seconds) => String(seconds)).join(','))
   }
 
   parts.push('pins:' + pinTable(config).join(','))

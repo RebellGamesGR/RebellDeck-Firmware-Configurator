@@ -7,6 +7,7 @@ import {
   collectPinUses,
   findPinConflicts,
   mergeOntoDefaults,
+  dropRetiredButtonHold,
   buildWiringSheet,
   cleanValidatorMessage,
   DISPLAY_CONTROLLERS,
@@ -390,7 +391,7 @@ export default function App() {
         const parsed = JSON.parse(stored)
         if (ARCH_IDS.includes(parsed?.architecture)) {
           const defaults = createDefaultConfig(parsed.architecture as ArchitectureId)
-          return {
+          return dropRetiredButtonHold({
             ...defaults,
             ...parsed,
             master: { ...defaults.master, ...(parsed.master || {}) },
@@ -398,7 +399,7 @@ export default function App() {
             // Fields added after this autosave was written would otherwise be
             // missing, and the first edit to them would throw.
             presets: { names: parsed.presets?.names?.length === 4 ? parsed.presets.names : defaults.presets.names },
-          }
+          })
         }
       }
     } catch {
@@ -1651,6 +1652,44 @@ export default function App() {
                 })}
               </div>
             </Section>
+
+            <Section
+              title="Blink on Active"
+              icon={Keyboard}
+              description="How each key's light behaves while its action is active: the key blinks between its base and active colours at the chosen rate and stops the moment the action goes inactive. 0 keeps the solid active colour. 0.5 blinks twice a second, 1 once a second. Use it on the keys that toggle Streaming or Recording so a live broadcast is visible at a glance. This lives in the deck firmware: generate headers and flash to apply it."
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {Array.from({ length: 16 }).map((_, index) => {
+                  const blinks: number[] = s.keypad.blink_seconds ?? Array(16).fill(0)
+                  return (
+                    <div key={index} className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Key {index + 1} · blink</Label>
+                      <Select
+                        value={String(blinks[index] ?? 0)}
+                        onValueChange={(value) => {
+                          const next = Array.from({ length: 16 }, (_, i) => blinks[i] ?? 0)
+                          next[index] = Number(value)
+                          updateConfig('slave.keypad.blink_seconds', next)
+                        }}
+                      >
+                        <SelectTrigger
+                          className="h-8 text-xs"
+                          aria-label={`Key ${index + 1} action-colour blink`}
+                          data-testid={`keypad-blink-${index}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0">Solid active</SelectItem>
+                          <SelectItem value="0.5">0.5 s · twice a second</SelectItem>
+                          <SelectItem value="1">1 s · once a second</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )
+                })}
+              </div>
+            </Section>
           </StepContent>
         )
       }
@@ -1673,47 +1712,6 @@ export default function App() {
               />
             </FormGrid>
 
-            <Section
-              title="Hold to Activate"
-              icon={Keyboard}
-              description="Whole seconds a button must be held before it counts. A button let go sooner sends nothing; once the hold time is reached the note goes out as usual. 0 acts at once. Use it on buttons that toggle Streaming or Recording, so an accidental push can neither start nor stop a broadcast. This lives in the deck firmware: generate headers and flash to apply it."
-            >
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, index) => {
-                  const holds: number[] = s.buttons.hold_seconds ?? Array(6).fill(0)
-                  return (
-                    <div key={index} className="space-y-1">
-                      <Label className="text-[11px] text-muted-foreground">
-                        Button {index + 1} · hold{index >= s.buttons.count ? ' (not fitted)' : ''}
-                      </Label>
-                      <Select
-                        value={String(holds[index] ?? 0)}
-                        onValueChange={(value) => {
-                          const next = Array.from({ length: 6 }, (_, i) => holds[i] ?? 0)
-                          next[index] = Number(value)
-                          updateConfig('slave.buttons.hold_seconds', next)
-                        }}
-                      >
-                        <SelectTrigger
-                          className="h-8 text-xs"
-                          aria-label={`Button ${index + 1} hold-to-activate delay`}
-                          data-testid={`button-hold-${index}`}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[0, 1, 2, 3, 4, 5].map((seconds) => (
-                            <SelectItem key={seconds} value={String(seconds)}>
-                              {seconds === 0 ? 'Instant' : `${seconds} s`}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )
-                })}
-              </div>
-            </Section>
           </StepContent>
         )
       }

@@ -151,16 +151,11 @@ inline constexpr const char *kKeypadLabels[16] = {
     kBoard1KeypadLabels[12], kBoard1KeypadLabels[13], kBoard1KeypadLabels[14], kBoard1KeypadLabels[15]
 };
 
-// Hold-to-activate delays in milliseconds, from slave.keypad.hold_seconds and
-// slave.buttons.hold_seconds (whole seconds, 0..5, generated into the board header). A key or
-// button only counts - its note is sent - once it has been held this long; zero is immediate,
-// and a press released before its hold time sends nothing at all. The delay lives in the deck
-// so it behaves the same through obs-midi-mg and over the WebSocket bridge.
-inline constexpr uint32_t kButtonHoldMs[6] = {
-    uint32_t(kBoard1ButtonHoldSeconds[0]) * 1000U, uint32_t(kBoard1ButtonHoldSeconds[1]) * 1000U,
-    uint32_t(kBoard1ButtonHoldSeconds[2]) * 1000U, uint32_t(kBoard1ButtonHoldSeconds[3]) * 1000U,
-    uint32_t(kBoard1ButtonHoldSeconds[4]) * 1000U, uint32_t(kBoard1ButtonHoldSeconds[5]) * 1000U
-};
+// Hold-to-activate delays in milliseconds, from slave.keypad.hold_seconds (whole seconds,
+// 0..5, generated into the board header). A keypad key only counts - its note is sent - once
+// it has been held this long; zero is immediate, and a press released before its hold time
+// sends nothing at all. The delay lives in the deck so it behaves the same through obs-midi-mg
+// and over the WebSocket bridge. (Buttons act at once: hold is keypad-only.)
 inline constexpr uint32_t kKeypadHoldMs[16] = {
     uint32_t(kBoard1KeypadHoldSeconds[0]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[1]) * 1000U,
     uint32_t(kBoard1KeypadHoldSeconds[2]) * 1000U,  uint32_t(kBoard1KeypadHoldSeconds[3]) * 1000U,
@@ -170,6 +165,19 @@ inline constexpr uint32_t kKeypadHoldMs[16] = {
     uint32_t(kBoard1KeypadHoldSeconds[10]) * 1000U, uint32_t(kBoard1KeypadHoldSeconds[11]) * 1000U,
     uint32_t(kBoard1KeypadHoldSeconds[12]) * 1000U, uint32_t(kBoard1KeypadHoldSeconds[13]) * 1000U,
     uint32_t(kBoard1KeypadHoldSeconds[14]) * 1000U, uint32_t(kBoard1KeypadHoldSeconds[15]) * 1000U
+};
+
+// Action-colour blink half-periods in milliseconds per keypad key, from
+// slave.keypad.blink_seconds (0 = no blink / solid active colour, 0.5 s = two blinks a
+// second, 1 s = one a second; the generator emits 0, 250 or 500). While a key's action is
+// active it alternates between its active and base colours every half period; when the
+// action is not active the key shows the base colour. Lives on the slave board, which draws
+// the pixels, so it behaves the same through obs-midi-mg and over the WebSocket bridge.
+inline constexpr uint16_t kKeypadBlinkHalfMs[16] = {
+    kBoard1KeypadBlinkHalfMs[0],  kBoard1KeypadBlinkHalfMs[1],  kBoard1KeypadBlinkHalfMs[2],  kBoard1KeypadBlinkHalfMs[3],
+    kBoard1KeypadBlinkHalfMs[4],  kBoard1KeypadBlinkHalfMs[5],  kBoard1KeypadBlinkHalfMs[6],  kBoard1KeypadBlinkHalfMs[7],
+    kBoard1KeypadBlinkHalfMs[8],  kBoard1KeypadBlinkHalfMs[9],  kBoard1KeypadBlinkHalfMs[10], kBoard1KeypadBlinkHalfMs[11],
+    kBoard1KeypadBlinkHalfMs[12], kBoard1KeypadBlinkHalfMs[13], kBoard1KeypadBlinkHalfMs[14], kBoard1KeypadBlinkHalfMs[15]
 };
 
 

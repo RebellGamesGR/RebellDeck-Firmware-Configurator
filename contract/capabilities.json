@@ -138,7 +138,7 @@
     "features.midi_output",
     "features.obs_integration",
     "slave.keypad.hold_seconds",
-    "slave.buttons.hold_seconds"
+    "slave.keypad.blink_seconds"
   ],
   "config_ignored": {
     "pullup_global.*": "Inputs are configured with internal pull-ups in code; the value is not read.",

@@ -307,13 +307,25 @@ void SlaveApp::renderRgb()
 			case RgbMode::Ripple:
 				color = (rippleMask_ & uint16_t(1U << keyIndex)) ? 0x003040ffUL : 0x00000000UL;
 				break;
-			case RgbMode::ObsStatus:
+			case RgbMode::ObsStatus: {
 				// Per-key colours from the generator: the app edits them, a flash applies
 				// them. Red base and green active are only the defaults.
-				color = (command.activeMask & uint16_t(1U << keyIndex))
-						? (g_paletteKnown ? g_palette.active[keyIndex % 16] : kObsKeyActiveColors[keyIndex % 16])
-						: (g_paletteKnown ? g_palette.base[keyIndex % 16] : kObsKeyBaseColors[keyIndex % 16]);
+				const bool active = (command.activeMask & uint16_t(1U << keyIndex)) != 0;
+				const uint32_t base = g_paletteKnown ? g_palette.base[keyIndex % 16] : kObsKeyBaseColors[keyIndex % 16];
+				const uint32_t hit = g_paletteKnown ? g_palette.active[keyIndex % 16] : kObsKeyActiveColors[keyIndex % 16];
+				if (!active) {
+					color = base;
+				} else {
+					// Action-colour blink (slave.keypad.blink_seconds): while the action is
+					// active the key alternates between its active and base colours every
+					// half period (250 ms for 0.5 s, 500 ms for 1 s). No blink time = solid
+					// active. Inactive keys show the base colour and never blink.
+					const uint16_t halfMs = Config::kKeypadBlinkHalfMs[keyIndex % 16];
+					const bool activePhase = halfMs == 0 || ((millis() / halfMs) & 1U) == 0;
+					color = activePhase ? hit : base;
+				}
 				break;
+			}
 		}
 
 		color = scaleColor(color, command.powerLimitPercent);
