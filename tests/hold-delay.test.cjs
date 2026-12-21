@@ -136,7 +136,26 @@ function validate(file) {
   assert.ok(!/buttons: \{[^}]*hold_seconds/.test(defaults), 'the buttons defaults no longer carry hold_seconds')
   const model = fs.readFileSync(path.join(REN, 'app/model.ts'), 'utf8')
   assert.ok(model.includes('export function dropRetiredButtonHold'), 'a loader migration drops the retired button hold field')
-  assert.ok(model.includes("'hold_seconds' in buttons"), 'and it specifically targets slave.buttons.hold_seconds')
+
+  // --- 7. the migration strips the retired field from BOTH boards --------------------
+  // A 3.0.x configuration carries hold_seconds on master.buttons and slave.buttons (the old
+  // defaults seeded both); missing one left the 3.1.0 validator rejecting the file with
+  // "Additional properties are not allowed ('hold_seconds' was unexpected)".
+  const esbuild = requireFromConfigurator('esbuild')
+  const modelOut = path.join(tmp, 'model.cjs')
+  await esbuild.build({ entryPoints: [path.join(REN, 'app/model.ts')], bundle: true, format: 'cjs', platform: 'node', outfile: modelOut, logLevel: 'silent' })
+  const modelMod = require(modelOut)
+  const legacy = JSON.parse(JSON.stringify(dual))
+  legacy.master.buttons.hold_seconds = Array(6).fill(0)
+  legacy.slave.buttons.hold_seconds = [2, 0, 0, 0, 0, 0]
+  legacy.master.keypad.hold_seconds = Array(16).fill(0)
+  const loaded = modelMod.mergeOntoDefaults(legacy)
+  assert.ok(!('hold_seconds' in loaded.master.buttons), 'master.buttons.hold_seconds is dropped on load')
+  assert.ok(!('hold_seconds' in loaded.slave.buttons), 'slave.buttons.hold_seconds is dropped on load')
+  assert.ok(Array.isArray(loaded.master.keypad.hold_seconds) && loaded.master.keypad.hold_seconds.length === 16, 'keypad hold_seconds is kept')
+  const loadedFile = path.join(tmp, 'loaded.json')
+  fs.writeFileSync(loadedFile, JSON.stringify(loaded))
+  assert.strictEqual(validate(loadedFile), 'valid', 'a 3.0.x configuration with both button holds loads and validates')
 
   console.log('HOLD-DELAY TEST: PASS')
 })().catch((error) => {

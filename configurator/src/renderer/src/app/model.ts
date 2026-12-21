@@ -100,16 +100,19 @@ export function findPinConflicts(uses: PinUse[]): Array<{ board: PinUse['board']
  * Files (and templates) may be partial or hand-edited; merging keeps every
  * component object present so the wizard cannot crash on an undefined slot. */
 /**
- * 3.1.0: the hold-to-activate delay is keypad-only, so `slave.buttons.hold_seconds` is no
- * longer part of the schema. Configurations and templates saved by 3.0.x may still carry it,
- * and the validator rejects unknown properties - drop it while loading rather than refusing
- * the file. Returns the same object for convenience.
+ * 3.1.0: the hold-to-activate delay is keypad-only, so a buttons `hold_seconds` is no longer
+ * part of the schema. Configurations and templates saved by 3.0.x carry it on BOTH boards
+ * (the defaults seeded master.buttons and slave.buttons with a zero array), and the validator
+ * rejects unknown properties - drop it on either board while loading rather than refusing the
+ * file. Returns the same object for convenience.
  */
 export function dropRetiredButtonHold<T>(config: T): T {
-  const buttons = (config as any)?.slave?.buttons
-  if (buttons && typeof buttons === 'object' && 'hold_seconds' in buttons) {
-    const { hold_seconds: _retired, ...rest } = buttons
-    ;(config as any).slave.buttons = rest
+  for (const board of ['master', 'slave'] as const) {
+    const buttons = (config as any)?.[board]?.buttons
+    if (buttons && typeof buttons === 'object' && 'hold_seconds' in buttons) {
+      const { hold_seconds: _retired, ...rest } = buttons
+      ;(config as any)[board].buttons = rest
+    }
   }
   return config
 }

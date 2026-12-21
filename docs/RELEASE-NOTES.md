@@ -11,6 +11,17 @@ repository as a git tag.
 
 ---
 
+## v3.1.1 — stable (2026-12-20)
+
+- **Fixed: a configuration saved by 3.0.x failed validation in 3.1.0** with "Additional
+  properties are not allowed ('hold_seconds' was unexpected)". The old defaults carried the
+  retired `hold_seconds` on the master board's buttons as well as the slave's; the 3.1.0
+  loader migration only stripped the slave copy, so the validator rejected the file. Both
+  boards are now cleaned on load (autosave, import and templates), and the migration test
+  covers a 3.0.x configuration with both. App-only change: no reflash needed for it. Firmware
+  reports 3.1.1 (the next flash picks up the version string; the blink code is unchanged from
+  3.1.0).
+
 ## v3.1.0 — stable (2026-12-20)
 
 Two changes to the keypad, both compiled into the firmware — **generate headers and flash the

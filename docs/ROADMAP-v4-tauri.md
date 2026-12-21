@@ -400,6 +400,16 @@ dialog gone on the next launch.
   fixed), PACKAGING-v4 "Final 3.0.0 bundles" sizes (exe 16.6 MiB, deb 7.1 MiB, AppImage 81.5 MiB,
   dmg 5.7 MiB, app.tar.gz 5.6 MiB, feed 4,751 B), LIVE-TABLE-v4 + ROADMAP-v3 status notes.
 
+**HOTFIX v3.1.1 (2026-12-20):** owner installed 3.1.0 and the banner read "The generator rejects
+  this configuration — Additional properties are not allowed ('hold_seconds' was unexpected)".
+  Root cause: the 3.0.0 defaults seeded `hold_seconds` into BOTH `master.buttons` and
+  `slave.buttons`; `dropRetiredButtonHold` only stripped `slave.buttons`, so a saved config's
+  `master.buttons.hold_seconds` survived and the tightened schema rejected it. Fix: the migration
+  loops `['master','slave']`; hold-delay test now builds model.ts with esbuild, runs
+  mergeOntoDefaults on a 3.0.x-shaped config (both button holds + keypad hold) and validates the
+  result. App-only fix — no reflash needed; version 3.1.1 (kFirmwarePatch 1, deck reports 3.1.1 on
+  the next flash). Released stable; feed rolled to v3.1.0 and v3.0.0.
+
 **Keypad action blink + hold keypad-only (2026-12-20, v3.1.0):** owner asked for a last v3 feature:
 per-keypad-key blink of the action colour while the action is active — 0 solid active, 0.5 = two
 blinks a second (250 ms half period), 1 = one a second (500 ms) — and to remove the hold delay
